@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from app.core import audit
 from app.core.deps import DbSession, require
 from app.core.permissions import Permission
+from app.core.plans_guard import ensure_plan_feature
 from app.core.tenancy import member_of
 from app.models import Exercise, Member, SportProfile, User
 from app.modules.members.router import _visible as visible_member
@@ -26,6 +27,7 @@ def _validate_exercise_refs(db, gym_id, ids: list[uuid.UUID]) -> None:
 
 
 def _save(db, member: Member, body: SportProfileIn, actor: User) -> SportProfile:
+    ensure_plan_feature(db, member.gym_id, "intelligence")
     if set(body.disliked_exercise_ids) & set(body.preferred_exercise_ids):
         raise HTTPException(422, "Un ejercicio no puede ser a la vez preferido y no deseado")
     _validate_exercise_refs(db, member.gym_id, [*body.disliked_exercise_ids, *body.preferred_exercise_ids])

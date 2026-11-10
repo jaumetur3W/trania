@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core import audit
 from app.core.deps import DbSession, require
 from app.core.permissions import Permission, Role
+from app.core.plans_guard import ensure_can_add_trainer
 from app.core.tenancy import GymId, get_scoped
 from app.models import Employee, Member, User
 from app.modules.employees.schemas import EmployeeCreate, EmployeeOut, EmployeeUpdate
@@ -36,6 +37,8 @@ def _flush(db) -> None:
 @router.post("", response_model=EmployeeOut, status_code=201)
 def create_employee(body: EmployeeCreate, db: DbSession, gym_id: GymId,
                     actor: User = Depends(require(Permission.EMPLOYEES_MANAGE))) -> Employee:
+    if body.is_trainer:
+        ensure_can_add_trainer(db, gym_id)
     _check_user(db, gym_id, body.user_id)
     e = Employee(gym_id=gym_id, **body.model_dump())
     db.add(e)

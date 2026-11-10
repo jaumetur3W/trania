@@ -16,6 +16,7 @@ from trania_engines.progression import epley_1rm
 from app.core import audit
 from app.core.deps import DbSession, require
 from app.core.permissions import Permission
+from app.core.plans_guard import ensure_plan_feature
 from app.core.tenancy import member_of
 from app.models import (
     BodyMeasurement,
@@ -58,6 +59,7 @@ def _profile(db, member: Member) -> SportProfile | None:
 
 
 def _require_consent(db, member: Member) -> SportProfile:
+    ensure_plan_feature(db, member.gym_id, "wellness")
     p = _profile(db, member)
     if p is None:  # el perfil solo existe si hubo consentimiento explícito
         raise HTTPException(409, "Completa el perfil deportivo y acepta el tratamiento de datos de salud primero")

@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.core import audit
 from app.core.deps import CurrentUser, DbSession, can_access_gym, has_permission, require
 from app.core.permissions import Permission
+from app.core.plans_guard import ensure_plan_feature
 from app.core.tenancy import member_of
 from app.models import SportProfile, User, WorkoutPlan
 from app.modules.members.router import _visible as visible_member
@@ -23,6 +24,7 @@ def _profile_or_409(db, member) -> SportProfile:
 
 
 def _generate(db, member, actor: User, body: GenerateIn | None) -> PlanOut:
+    ensure_plan_feature(db, member.gym_id, "intelligence")
     plan = generate_for_member(db, member, _profile_or_409(db, member), actor.id, body.name if body else None)
     audit.record(db, action="workout.generate", entity_type="workout_plan", entity_id=plan.id, actor_user_id=actor.id,
                  gym_id=member.gym_id, details={"version": plan.generator_version, "member_id": str(member.id)})

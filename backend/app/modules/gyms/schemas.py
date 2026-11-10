@@ -49,6 +49,27 @@ class GymOut(GymBase):
     id: uuid.UUID
     name: str
     slug: str
+    plan_tier: str
+    plan_expires_at: datetime | None
     is_active: bool
     created_at: datetime
     updated_at: datetime
+
+
+class PlanTierUpdate(BaseModel):
+    plan_tier: str = Field(pattern=r"^(free|pro|elite)$")
+    plan_expires_at: datetime | None = None
+
+
+class PlanUsageOut(BaseModel):
+    gym_id: uuid.UUID
+    gym_name: str
+    plan_tier: str
+    plan_name: str
+    active_members: int
+    max_members: int | None
+    members_quota_reached: bool
+    active_trainers: int
+    max_trainers: int | None
+    trainers_quota_reached: bool
+    features: list[str]

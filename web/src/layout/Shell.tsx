@@ -2,19 +2,65 @@ import { useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
-import type { Gym } from "../api";
+import { http, type Gym, type PlanUsage } from "../api";
 import { Avatar, Button, ChangePassword, Icon, Modal, PhotoUploader, QrCode, Select, type IconName } from "../ui";
 
 export interface NavItem { to: string; label: string; icon: IconName; permission?: string }
 
 function MyPhotoModal({ onClose }: { onClose: () => void }) {
   const { me, refreshMe } = useAuth();
+  const [downloading, setDownloading] = useState(false);
+
+  const handleExport = async () => {
+    setDownloading(true);
+    try {
+      const data = await http.get("/me/export");
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `mis_datos_trania_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      alert("No se pudieron exportar los datos en este momento");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   return (
     <Modal title="Mi cuenta" onClose={onClose}>
       <PhotoUploader path="/me/photo" name={`${me?.first_name} ${me?.last_name}`} hasPhoto={Boolean(me?.has_photo)} onChanged={() => void refreshMe()} />
       <h3>Cambiar contraseña</h3>
       <ChangePassword />
+      {me?.role === "MEMBER" && (
+        <div style={{ marginTop: 24, paddingTop: 16, borderTop: "1px solid var(--border, #e2e8f0)" }}>
+          <h3>Privacidad y RGPD</h3>
+          <p className="muted" style={{ fontSize: "0.85rem", marginBottom: 12 }}>
+            Descarga una copia completa de todos tus datos personales, entrenamientos, marcas y salud (Art. 20 RGPD).
+          </p>
+          <Button variant="secondary" icon="download" onClick={handleExport} disabled={downloading}>
+            {downloading ? "Generando exportación…" : "Descargar mis datos (JSON)"}
+          </Button>
+        </div>
+      )}
     </Modal>
+  );
+}
+
+function GymPlanBadge() {
+  const { gymId } = useAuth();
+  const { data } = useApi<PlanUsage>(gymId ? `/gyms/${gymId}/plan-usage` : null);
+  if (!data) return null;
+  return (
+    <span
+      className={`pill ${data.members_quota_reached ? "warn" : ""}`}
+      title={`Capacidad: ${data.active_members}/${data.max_members ?? "∞"} socios, ${data.active_trainers}/${data.max_trainers ?? "∞"} entrenadores`}
+      style={{ fontSize: "0.75rem", padding: "3px 8px", borderRadius: 4, background: "var(--surface-muted, #f1f5f9)" }}
+    >
+      Plan {data.plan_name} · {data.active_members}/{data.max_members ?? "∞"} socios
+    </span>
   );
 }
 
@@ -60,9 +106,10 @@ export function AdminShell({ items, children }: { items: NavItem[]; children: Re
       </aside>
       <div className="main">
         <header className="topbar">
-          <div className="row">
+          <div className="row" style={{ alignItems: "center", gap: 12 }}>
             <Button className="menu-btn" variant="ghost" icon="menu" aria-label="Abrir menú" onClick={() => setOpen((o) => !o)} />
             {me?.role === "SUPERADMIN" && <GymPicker />}
+            <GymPlanBadge />
           </div>
           <div className="row">
             <button className="avatar" aria-label="Cambiar mi foto" onClick={() => setPhoto(true)}>{me && <Avatar name={`${me.first_name} ${me.last_name}`} path={me.has_photo ? "/me/photo" : null} />}</button>
@@ -94,13 +141,16 @@ export function AdminShell({ items, children }: { items: NavItem[]; children: Re
 /** Vista del socio: pensada para móvil (navegación inferior), misma identidad visual. */
 export function MemberShell({ items, children }: { items: NavItem[]; children: ReactNode }) {
   const { me, logout } = useAuth();
+  const [photo, setPhoto] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   return (
     <div className="main" style={{ maxWidth: 720, margin: "0 auto" }}>
       <header className="topbar">
         <div className="brand" style={{ padding: 0 }}>Tran<span>IA</span></div>
         <div className="row">
-          {me && <Avatar name={`${me.first_name} ${me.last_name}`} path={me.has_photo ? "/me/photo" : null} size={32} />}
+          <button className="avatar" aria-label="Mi cuenta y privacidad" onClick={() => setPhoto(true)} style={{ background: "none", border: "none", padding: 0, cursor: "pointer" }}>
+            {me && <Avatar name={`${me.first_name} ${me.last_name}`} path={me.has_photo ? "/me/photo" : null} size={32} />}
+          </button>
           <span className="muted" style={{ fontSize: ".85rem", display: "flex", alignItems: "center", gap: 6 }}>
             <span>{me?.first_name}</span>
             <Button
@@ -116,6 +166,7 @@ export function MemberShell({ items, children }: { items: NavItem[]; children: R
         </div>
       </header>
       <main className="content" style={{ paddingBottom: 96 }}>{children}</main>
+      {photo && <MyPhotoModal onClose={() => setPhoto(false)} />}
       {qrOpen && <MyQrModal onClose={() => setQrOpen(false)} />}
       <nav className="bottomnav" style={{ display: "grid" }} aria-label="Navegación del socio">
         {items.map((i) => <NavLink key={i.to} to={i.to} end={i.to === "/"}><Icon name={i.icon} />{i.label}</NavLink>)}

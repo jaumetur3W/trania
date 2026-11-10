@@ -16,6 +16,7 @@ class Gym(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint("slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'", name="slug_format"),
         CheckConstraint("char_length(currency) = 3", name="currency_iso"),
+        CheckConstraint("plan_tier IN ('free', 'pro', 'elite')", name="ck_gyms_plan_tier"),
     )
 
     name: Mapped[str] = mapped_column(String(150), nullable=False)
@@ -29,6 +30,8 @@ class Gym(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     country: Mapped[str | None] = mapped_column(String(2))
     timezone: Mapped[str] = mapped_column(String(64), nullable=False, server_default="Europe/Madrid")
     currency: Mapped[str] = mapped_column(String(3), nullable=False, server_default="EUR")
+    plan_tier: Mapped[str] = mapped_column(String(20), nullable=False, server_default="free")
+    plan_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     settings: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )

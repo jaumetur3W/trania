@@ -15,8 +15,9 @@ from app.core.deps import (
     require,
 )
 from app.core.permissions import Permission
+from app.core.plans_guard import get_gym_plan_usage
 from app.models import Gym, User
-from app.modules.gyms.schemas import GymCreate, GymOut, GymUpdate
+from app.modules.gyms.schemas import GymCreate, GymOut, GymUpdate, PlanTierUpdate, PlanUsageOut
 
 router = APIRouter(prefix="/gyms", tags=["gyms"])
 
@@ -82,6 +83,32 @@ def update_gym(gym_id: uuid.UUID, body: GymUpdate, db: DbSession, user: CurrentU
         raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe un gimnasio con ese slug") from None
     audit.record(db, action="gym.update", entity_type="gym", entity_id=gym.id,
                  actor_user_id=user.id, gym_id=gym.id, details={"fields": sorted(changes)})
+    db.commit()
+    return gym
+
+
+@router.get("/{gym_id}/plan-usage", response_model=PlanUsageOut)
+def get_plan_usage(gym_id: uuid.UUID, db: DbSession, user: CurrentUser) -> dict:
+    gym = _get_visible_gym(db, user, gym_id)
+    return get_gym_plan_usage(db, gym)
+
+
+@router.patch("/{gym_id}/plan-tier", response_model=GymOut)
+def update_plan_tier(gym_id: uuid.UUID, body: PlanTierUpdate, db: DbSession, user: CurrentUser) -> Gym:
+    if not is_superadmin(user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo SUPERADMIN puede modificar el plan comercial")
+    gym = _get_visible_gym(db, user, gym_id)
+    gym.plan_tier = body.plan_tier
+    gym.plan_expires_at = body.plan_expires_at
+    audit.record(
+        db,
+        action="gym.update_plan_tier",
+        entity_type="gym",
+        entity_id=gym.id,
+        actor_user_id=user.id,
+        gym_id=gym.id,
+        details={"plan_tier": body.plan_tier},
+    )
     db.commit()
     return gym
 

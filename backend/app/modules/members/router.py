@@ -9,8 +9,10 @@ from sqlalchemy.exc import IntegrityError
 from app.core import audit
 from app.core.deps import CurrentUser, DbSession, require, role_of
 from app.core.permissions import Permission, Role
+from app.core.plans_guard import ensure_can_add_member
 from app.core.tenancy import GymId, employee_of, get_in_gym, get_scoped
 from app.models import Employee, Member, User
+from app.modules.members.rgpd import anonymize_member, export_member_data
 from app.modules.members.schemas import MemberCreate, MemberOut, MemberUpdate, QrOut
 
 router = APIRouter(prefix="/members", tags=["members"])
@@ -53,6 +55,7 @@ def create_member(
     body: MemberCreate, db: DbSession, gym_id: GymId,
     actor: User = Depends(require(Permission.MEMBERS_CREATE)),
 ) -> Member:
+    ensure_can_add_member(db, gym_id)
     _validate_refs(db, gym_id, body.trainer_id, body.user_id)
     m = Member(gym_id=gym_id, access_code=new_access_code(), **body.model_dump())
     db.add(m)
@@ -148,6 +151,29 @@ def rotate_qr(member_id: uuid.UUID, db: DbSession,
     return QrOut(access_code=m.access_code)
 
 
+# ------------------------------ RGPD (artículos 17 y 20) ------------------------------
+@router.get("/{member_id}/export")
+def export_member_rgpd(
+    member_id: uuid.UUID,
+    db: DbSession,
+    actor: User = Depends(require(Permission.MEMBERS_READ)),
+) -> dict:
+    """RGPD Art. 20: Portabilidad de datos del socio solicitada por administración."""
+    m = _visible(db, actor, member_id)
+    return export_member_data(db, m)
+
+
+@router.post("/{member_id}/anonymize")
+def anonymize_member_rgpd(
+    member_id: uuid.UUID,
+    db: DbSession,
+    actor: User = Depends(require(Permission.MEMBERS_DELETE)),
+) -> dict:
+    """RGPD Art. 17: Derecho de supresión / al olvido ejecutado por administración."""
+    m = _visible(db, actor, member_id)
+    return anonymize_member(db, m, actor.id)
+
+
 # ------------------------------ vista del propio socio ------------------------------
 me_router = APIRouter(prefix="/me", tags=["me"])
 
@@ -169,3 +195,17 @@ def my_member(db: DbSession, user: CurrentUser) -> Member:
 @me_router.get("/qr", response_model=QrOut)
 def my_qr(db: DbSession, user: CurrentUser) -> QrOut:
     return QrOut(access_code=_my_member(db, user).access_code)
+
+
+@me_router.get("/export")
+def my_rgpd_export(db: DbSession, user: CurrentUser) -> dict:
+    """RGPD Art. 20: Descarga de los propios datos del socio."""
+    m = _my_member(db, user)
+    return export_member_data(db, m)
+
+
+@me_router.post("/anonymize")
+def my_rgpd_anonymize(db: DbSession, user: CurrentUser) -> dict:
+    """RGPD Art. 17: Derecho al olvido ejercido directamente por el socio."""
+    m = _my_member(db, user)
+    return anonymize_member(db, m, user.id)

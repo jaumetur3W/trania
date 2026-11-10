@@ -75,7 +75,20 @@ export const api = {
 };
 
 /* ---------- Tipos de dominio usados por la UI ---------- */
-export interface Gym { id: string; name: string; slug: string; is_active: boolean; city: string | null }
+export interface Gym { id: string; name: string; slug: string; is_active: boolean; city: string | null; plan_tier?: string }
+export interface PlanUsage {
+  gym_id: string;
+  gym_name: string;
+  plan_tier: "free" | "pro" | "elite";
+  plan_name: string;
+  active_members: number;
+  max_members: number | null;
+  members_quota_reached: boolean;
+  active_trainers: number;
+  max_trainers: number | null;
+  trainers_quota_reached: boolean;
+  features: string[];
+}
 export interface Summary {
   members_total: number; members_active: number; new_members_30d: number; left_members_30d: number;
   active_memberships: number; expiring_memberships_7d: number; revenue_month_cents: number;
