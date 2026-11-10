@@ -9,6 +9,7 @@ from app.core.security_headers import SecurityHeadersMiddleware
 from app.modules.access.router import router as access_router
 from app.modules.ai.router import router as ai_router
 from app.modules.auth.router import router as auth_router
+from app.modules.branding import branding_router
 from app.modules.checkout.router import router as checkout_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.employees.router import router as employees_router
@@ -45,18 +46,21 @@ def create_app() -> FastAPI:
         login_limiter.clear()
 
     app.add_middleware(RequestSizeLimitMiddleware)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins,
-        allow_credentials=False,
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
-    )
+    cors_kwargs = {
+        "allow_origins": settings.cors_origins,
+        "allow_credentials": False,
+        "allow_methods": ["*"],
+        "allow_headers": ["*"],
+    }
+    if settings.env != "production":
+        # Permite abrir el frontend de desarrollo desde otro dispositivo de la LAN.
+        cors_kwargs["allow_origin_regex"] = r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$"
+    app.add_middleware(CORSMiddleware, **cors_kwargs)
     app.add_middleware(SecurityHeadersMiddleware)
     for r in (me_router, health_router, auth_router, gyms_router, users_router, members_router, employees_router,
               plans_router, memberships_router, payments_router, facilities_router,
               scheduling_router, access_router, dashboard_router, checkout_router, exercises_router, sport_router,
-              plans_wk_router, photo_router, tracking_router, onboarding_router, wellness_router, ai_router):
+              plans_wk_router, photo_router, tracking_router, onboarding_router, wellness_router, ai_router, branding_router):
         app.include_router(r)
     return app
 

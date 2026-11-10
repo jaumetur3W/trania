@@ -1,25 +1,54 @@
 export const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const TOKEN_KEY = "trania.token";
+const REFRESH_TOKEN_KEY = "trania.refresh_token";
 const GYM_KEY = "trania.gym";
 
 export type Role = "SUPERADMIN" | "ADMIN" | "TRAINER" | "MEMBER";
 export interface Me {
   id: string; gym_id: string | null; email: string; first_name: string; last_name: string;
   role: Role; permissions: string[]; has_photo?: boolean; gym_name?: string | null;
+  gym_plan_tier?: "free" | "pro" | "elite" | null;
+  gym_plan_features?: string[];
 }
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-const store = (key: string) => ({
-  get: () => { try { return sessionStorage.getItem(key); } catch { return null; } },
-  set: (v: string) => { try { sessionStorage.setItem(key, v); } catch { /* sin storage */ } },
-  clear: () => { try { sessionStorage.removeItem(key); } catch { /* sin storage */ } },
+const localStore = (key: string) => ({
+  get: () => {
+    try {
+      return localStorage.getItem(key) || sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set: (v: string) => {
+    try {
+      localStorage.setItem(key, v);
+      sessionStorage.setItem(key, v);
+    } catch { /* sin storage */ }
+  },
+  clear: () => {
+    try {
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+    } catch { /* sin storage */ }
+  },
 });
-export const tokenStore = store(TOKEN_KEY);
+
+export const tokenStore = localStore(TOKEN_KEY);
+export const refreshTokenStore = localStore(REFRESH_TOKEN_KEY);
 /** Gimnasio de trabajo del SUPERADMIN (se envía como ?gym_id=; el backend lo ignora para el resto). */
-export const gymStore = store(GYM_KEY);
+export const gymStore = localStore(GYM_KEY);
+
+let isRefreshing = false;
+let refreshSubscribers: ((token: string | null) => void)[] = [];
+
+function onRefreshed(token: string | null) {
+  refreshSubscribers.forEach((cb) => cb(token));
+  refreshSubscribers = [];
+}
 
 async function rawRequest(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
@@ -30,7 +59,54 @@ async function rawRequest(path: string, init: RequestInit = {}): Promise<Respons
   if (gym && !path.startsWith("/auth") && !path.startsWith("/gyms") && !path.includes("gym_id=")) {
     url += (path.includes("?") ? "&" : "?") + `gym_id=${encodeURIComponent(gym)}`;
   }
-  const res = await fetch(url, { ...init, headers });
+  let res: Response;
+  try {
+    res = await fetch(url, { ...init, headers });
+  } catch (err) {
+    if (err instanceof TypeError || (err instanceof Error && err.name === "TypeError")) {
+      throw new ApiError(
+        0,
+        `No se pudo conectar con el servidor backend (${API_URL}). Comprueba que el servidor está en ejecución, que el puerto es correcto y que las políticas CORS lo permiten.`
+      );
+    }
+    throw err;
+  }
+
+  // Renovación automática de sesión ante token expirado (401)
+  if (res.status === 401 && !path.startsWith("/auth/login") && !path.startsWith("/auth/refresh")) {
+    const refreshToken = refreshTokenStore.get();
+    if (refreshToken) {
+      if (!isRefreshing) {
+        isRefreshing = true;
+        try {
+          const ok = await api.refreshSession();
+          isRefreshing = false;
+          if (ok) {
+            onRefreshed(tokenStore.get());
+            headers.set("Authorization", `Bearer ${tokenStore.get()}`);
+            return fetch(url, { ...init, headers });
+          } else {
+            onRefreshed(null);
+          }
+        } catch {
+          isRefreshing = false;
+          onRefreshed(null);
+        }
+      } else {
+        return new Promise<Response>((resolve, reject) => {
+          refreshSubscribers.push((newToken) => {
+            if (newToken) {
+              headers.set("Authorization", `Bearer ${newToken}`);
+              resolve(fetch(url, { ...init, headers }));
+            } else {
+              reject(new ApiError(401, "Sesión caducada"));
+            }
+          });
+        });
+      }
+    }
+  }
+
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -67,11 +143,77 @@ export const http = {
 export const api = {
   async login(email: string, password: string): Promise<void> {
     const body = new URLSearchParams({ username: email, password });
-    const r = await request<{ access_token: string }>("/auth/login", { method: "POST", body });
+    const r = await request<{ access_token: string; refresh_token?: string }>("/auth/login", { method: "POST", body });
     tokenStore.set(r.access_token);
+    if (r.refresh_token) refreshTokenStore.set(r.refresh_token);
+  },
+  async refreshSession(): Promise<boolean> {
+    const refreshToken = refreshTokenStore.get();
+    if (!refreshToken) return false;
+    try {
+      const res = await fetch(`${API_URL}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      if (!res.ok) {
+        tokenStore.clear();
+        refreshTokenStore.clear();
+        return false;
+      }
+      const data = await res.json();
+      tokenStore.set(data.access_token);
+      if (data.refresh_token) refreshTokenStore.set(data.refresh_token);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  async logout(): Promise<void> {
+    const refresh = refreshTokenStore.get();
+    try {
+      if (refresh) await http.post("/auth/logout", { refresh_token: refresh });
+      else await http.post("/auth/logout");
+    } catch { /* continua limpieza local */ }
+    tokenStore.clear();
+    refreshTokenStore.clear();
+    gymStore.clear();
   },
   me: () => request<Me>("/auth/me"),
   health: () => request<{ status: string; version: string }>("/health"),
+  branding: {
+    get: (gymId?: string) =>
+      http.get<Branding>(gymId ? `/me/branding?gym_id=${encodeURIComponent(gymId)}` : "/me/branding"),
+    getCurrent: (gymId?: string, slug?: string) => {
+      const params = new URLSearchParams();
+      if (gymId) params.set("gym_id", gymId);
+      if (slug) params.set("slug", slug);
+      const q = params.toString();
+      return http.get<Branding>(`/branding/current${q ? `?${q}` : ""}`);
+    },
+    getAdmin: (gymId: string) => http.get<Branding>(`/gyms/${gymId}/branding`),
+    update: (gymId: string, body: Partial<Branding>) => http.put<Branding>(`/gyms/${gymId}/branding`, body),
+    uploadAsset: async (gymId: string, assetType: string, file: File) => {
+      const fd = new FormData();
+      fd.append("asset_type", assetType);
+      fd.append("file", file);
+      const res = await rawRequest(`/gyms/${gymId}/branding/asset`, { method: "POST", body: fd });
+      if (!res.ok) {
+        let err = "Error al subir el archivo";
+        try {
+          const b = await res.json();
+          if (b.detail) err = b.detail;
+        } catch { /* cuerpo vacio */ }
+        throw new ApiError(res.status, err);
+      }
+      return res.json() as Promise<Branding>;
+    },
+    reset: (gymId: string) => http.post<Branding>(`/gyms/${gymId}/branding/reset`),
+    toggleStatus: (gymId: string, isActive: boolean) =>
+      http.patch<Branding>(`/gyms/${gymId}/branding/status`, { is_active: isActive }),
+    checkContrast: (textColor: string, bgColor: string) =>
+      http.post<ContrastCheckResult>("/branding/contrast-check", { text_color: textColor, bg_color: bgColor }),
+  },
   ai: {
     status: () => http.get<AIStatusOut>("/me/ai/status"),
     conversations: () => http.get<AIConversationItem[]>("/me/ai/conversations"),
@@ -86,8 +228,149 @@ export const api = {
   },
 };
 
+export interface ContrastMetric {
+  ratio: number;
+  wcag_aa: boolean;
+  wcag_aa_large: boolean;
+  wcag_aaa: boolean;
+  level: string;
+  warning: string | null;
+}
+
+export interface ContrastReport {
+  text_on_background: ContrastMetric;
+  text_secondary_on_background: ContrastMetric;
+  text_on_surface: ContrastMetric;
+  button_text_on_button: ContrastMetric;
+  overall_accessible: boolean;
+  warnings: string[];
+}
+
+export interface ContrastCheckResult {
+  text_color: string;
+  bg_color: string;
+  ratio: number;
+  wcag_aa: boolean;
+  wcag_aa_large: boolean;
+  wcag_aaa: boolean;
+  level: string;
+  warning: string | null;
+}
+
+export interface Branding {
+  id?: string;
+  gym_id?: string;
+  name: string;
+  short_name?: string | null;
+  logo_url?: string | null;
+  logo_dark_url?: string | null;
+  logo_light_url?: string | null;
+  icon_url?: string | null;
+  welcome_image_url?: string | null;
+  welcome_title?: string | null;
+  welcome_subtitle?: string | null;
+  primary_color: string;
+  secondary_color: string;
+  accent_color: string;
+  background_color: string;
+  surface_color: string;
+  surface_raised_color: string;
+  border_color: string;
+  text_primary_color: string;
+  text_secondary_color: string;
+  button_primary_color: string;
+  button_primary_text_color: string;
+  is_active: boolean;
+  is_custom: boolean;
+  contrast_report?: ContrastReport | null;
+}
+
 /* ---------- Tipos de dominio usados por la UI ---------- */
-export interface Gym { id: string; name: string; slug: string; admin_email?: string; is_active: boolean; city: string | null; plan_tier?: string }
+export interface Gym {
+  id: string;
+  name: string;
+  slug: string;
+  admin_email?: string;
+  is_active: boolean;
+  city: string | null;
+  plan_tier?: "free" | "pro" | "elite" | string;
+  plan_status?: "active" | "trial" | "past_due" | "cancelled" | string;
+  plan_started_at?: string | null;
+  plan_expires_at?: string | null;
+  plan_price_cents?: number;
+  plan_cancel_at_period_end?: boolean;
+  plan_pending_downgrade?: string | null;
+}
+export interface GymSaaSInvoice {
+  id: string;
+  gym_id: string;
+  number: string;
+  plan_tier: string;
+  amount_cents: number;
+  currency: string;
+  status: string;
+  payment_method: string;
+  reference: string | null;
+  period_start: string;
+  period_end: string;
+  paid_at: string | null;
+  created_at: string;
+}
+export interface GymPlanHistory {
+  id: string;
+  gym_id: string;
+  from_tier: string;
+  to_tier: string;
+  changed_by_user_id: string | null;
+  reason: string;
+  notes: string | null;
+  created_at: string;
+}
+export interface CommercialPlanInfo {
+  tier: "free" | "pro" | "elite";
+  name: string;
+  price_cents: number;
+  currency: string;
+  billing_period: string;
+  max_members: number | null;
+  max_trainers: number | null;
+  features: string[];
+  description: string;
+}
+export interface GymSubscriptionDetail {
+  gym_id: string;
+  gym_name: string;
+  plan_tier: "free" | "pro" | "elite";
+  plan_name: string;
+  plan_status: "active" | "trial" | "past_due" | "cancelled";
+  price_cents: number;
+  currency: string;
+  billing_period: string;
+  plan_started_at: string | null;
+  plan_expires_at: string | null;
+  plan_cancel_at_period_end: boolean;
+  plan_pending_downgrade: string | null;
+  active_members: number;
+  max_members: number | null;
+  members_quota_reached: boolean;
+  active_trainers: number;
+  max_trainers: number | null;
+  trainers_quota_reached: boolean;
+  features: string[];
+  description: string;
+  invoices: GymSaaSInvoice[];
+  history: GymPlanHistory[];
+  available_plans: Record<string, CommercialPlanInfo>;
+}
+export interface SaaSCheckoutResult {
+  id: string;
+  checkout_url: string;
+  target_tier: string;
+  amount_cents: number;
+  currency: string;
+  simulated: boolean;
+  status: string;
+}
 export interface PlanUsage {
   gym_id: string;
   gym_name: string;

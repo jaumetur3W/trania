@@ -1,7 +1,17 @@
 import { API_URL } from "./config";
 
 export type Role = "SUPERADMIN" | "ADMIN" | "TRAINER" | "MEMBER";
-export interface Me { id: string; email: string; first_name: string; last_name: string; role: Role; permissions: string[]; has_photo?: boolean }
+export interface Me {
+  id: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  role: Role;
+  permissions: string[];
+  has_photo?: boolean;
+  gym_plan_tier?: "free" | "pro" | "elite" | null;
+  gym_plan_features?: string[];
+}
 export interface MemberInfo { id: string; first_name: string; last_name: string; email: string | null; phone: string | null; status: string; joined_at: string }
 export type PlanCategory = "access" | "classes" | "addon";
 export interface Plan { id: string; name: string; description: string | null; price_cents: number; currency: string; duration_days: number; is_active: boolean; category: PlanCategory }
@@ -198,6 +208,31 @@ export interface AIPlateauAnalysisOut {
   tokens_used: number;
 }
 
+export interface Branding {
+  gym_id: string;
+  is_active: boolean;
+  brand_name: string | null;
+  short_name: string | null;
+  logo_url: string | null;
+  logo_dark_url: string | null;
+  logo_light_url: string | null;
+  icon_url: string | null;
+  welcome_image_url: string | null;
+  primary_color: string;
+  secondary_color: string;
+  accent_color: string;
+  background_color: string;
+  surface_color: string;
+  text_primary_color: string;
+  text_secondary_color: string;
+  button_primary_color: string;
+  button_primary_text_color: string;
+  welcome_title: string | null;
+  welcome_subtitle: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface AIStatusOut {
   enabled: boolean;
   provider: string;
@@ -239,6 +274,7 @@ export function createClient(opts: ClientOptions = {}) {
   const baseUrl = (opts.baseUrl ?? API_URL).replace(/\/+$/, "");
   const doFetch: FetchFn = opts.fetchImpl ?? ((...a) => fetch(...a));
   let token: string | null = null;
+  let lastRefreshToken: string | null = null;
 
   async function raw(path: string, init: RequestInit = {}, auth = true): Promise<Response> {
     const headers = new Headers(init.headers);
@@ -272,14 +308,37 @@ export function createClient(opts: ClientOptions = {}) {
   return {
     setToken: (t: string | null) => { token = t; },
     getToken: () => token,
+    getLastRefreshToken: () => lastRefreshToken,
     request,
 
     /** Devuelve el token (sin guardarlo). */
     async login(email: string, password: string): Promise<string> {
       const body = new URLSearchParams({ username: email, password }).toString();
-      const r = await request<{ access_token: string }>("/auth/login", { method: "POST", body, headers: { "Content-Type": "application/x-www-form-urlencoded" } }, false);
+      const r = await request<{ access_token: string; refresh_token?: string }>("/auth/login", { method: "POST", body, headers: { "Content-Type": "application/x-www-form-urlencoded" } }, false);
+      if (r.refresh_token) {
+        lastRefreshToken = r.refresh_token;
+      }
       return r.access_token;
     },
+    async refreshSession(refreshToken: string): Promise<{ access_token: string; refresh_token: string } | null> {
+      try {
+        const r = await request<{ access_token: string; refresh_token: string }>("/auth/refresh", send("POST", { refresh_token: refreshToken }), false);
+        token = r.access_token;
+        lastRefreshToken = r.refresh_token;
+        return r;
+      } catch {
+        return null;
+      }
+    },
+    async logout(refreshToken?: string): Promise<void> {
+      try {
+        await request<void>("/auth/logout", send("POST", { refresh_token: refreshToken ?? lastRefreshToken ?? "" }), false);
+      } catch {
+        // Silencio en logout
+      }
+    },
+    myBranding: () => request<Branding>("/me/branding"),
+    currentBranding: (gymId?: string) => request<Branding>(gymId ? `/branding/current?gym_id=${gymId}` : "/branding/current", {}, false),
     me: () => request<Me>("/auth/me"),
     member: () => request<MemberInfo>("/me/member"),
     memberships: () => request<Membership[]>("/me/memberships"),

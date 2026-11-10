@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { http, type Gym } from "../api";
+import { http, type Gym, type GymSubscriptionDetail } from "../api";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, Field, Input, Modal, Table } from "../ui";
-import { FormBody, Loading, PageHead, useAction } from "./common";
+import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Table } from "../ui";
+import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
 import GymOnboardingWizard from "./GymOnboardingWizard";
 
 function GymForm({ onCreated, onClose }: { onCreated: (gym: Gym) => void; onClose: () => void }) {
@@ -104,11 +104,124 @@ function RenameGymForm({ gym, onDone, onClose }: { gym: Gym; onDone: () => void;
   );
 }
 
+function SuperadminSubscriptionModal({
+  gym,
+  onDone,
+  onClose,
+}: {
+  gym: Gym;
+  onDone: () => void;
+  onClose: () => void;
+}) {
+  const sub = useApi<GymSubscriptionDetail>(`/gyms/${gym.id}/subscription`);
+  const [tier, setTier] = useState<string>(gym.plan_tier ?? "free");
+  const [status, setStatus] = useState<string>(gym.plan_status ?? "active");
+  const [expiresAt, setExpiresAt] = useState<string>(
+    gym.plan_expires_at ? gym.plan_expires_at.slice(0, 10) : ""
+  );
+  const [notes, setNotes] = useState<string>("");
+  const { run, busy, error } = useAction();
+
+  return (
+    <Modal title={`Suscripción SaaS: ${gym.name}`} onClose={onClose}>
+      <Loading loading={sub.loading} error={sub.error} />
+      <FormBody
+        busy={busy}
+        error={error}
+        submitLabel="Guardar cambios de suscripción"
+        onSubmit={async () => {
+          const payload = {
+            plan_tier: tier,
+            plan_status: status,
+            plan_expires_at: expiresAt ? new Date(expiresAt).toISOString() : null,
+            notes: notes.trim() || undefined,
+          };
+          if (await run(() => http.patch(`/gyms/${gym.id}/plan-tier`, payload))) {
+            onDone();
+            onClose();
+          }
+        }}
+      >
+        <div className="grid two" style={{ gap: "var(--space-3)" }}>
+          <Field label="Nivel de Plan (SaaS)">
+            <Select value={tier} onChange={(e) => setTier(e.target.value)}>
+              <option value="free">FREE (Básico, hasta 50 socios)</option>
+              <option value="pro">PRO (IA + Wellness, hasta 250 socios - 49 €/mes)</option>
+              <option value="elite">ELITE (Ilimitado + White Label - 99 €/mes)</option>
+            </Select>
+          </Field>
+          <Field label="Estado de suscripción">
+            <Select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="active">Activa (active)</option>
+              <option value="trial">Prueba / Promoción (trial)</option>
+              <option value="past_due">Pago pendiente (past_due)</option>
+              <option value="cancelled">Cancelada (cancelled)</option>
+            </Select>
+          </Field>
+        </div>
+
+        <Field label="Fecha de expiración o fin de promoción (opcional)">
+          <Input
+            type="date"
+            value={expiresAt}
+            onChange={(e) => setExpiresAt(e.target.value)}
+          />
+        </Field>
+
+        <Field label="Motivo o notas del cambio (auditoría)">
+          <Input
+            placeholder="Ej: Promoción de apertura 6 meses / Asignación manual"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </Field>
+
+        {sub.data && sub.data.history && sub.data.history.length > 0 && (
+          <div style={{ marginTop: "var(--space-3)" }}>
+            <h4 style={{ margin: "8px 0" }}>Historial de cambios de plan</h4>
+            <div style={{ maxHeight: 150, overflowY: "auto", fontSize: ".82rem" }}>
+              <Table
+                rows={sub.data.history}
+                rowKey={(h) => h.id}
+                columns={[
+                  { header: "Fecha", cell: (h) => dateFmt(h.created_at) },
+                  { header: "Cambio", cell: (h) => `${h.from_tier.toUpperCase()} → ${h.to_tier.toUpperCase()}` },
+                  { header: "Motivo", cell: (h) => h.reason },
+                  { header: "Notas", cell: (h) => h.notes ?? "—" },
+                ]}
+              />
+            </div>
+          </div>
+        )}
+
+        {sub.data && sub.data.invoices && sub.data.invoices.length > 0 && (
+          <div style={{ marginTop: "var(--space-3)" }}>
+            <h4 style={{ margin: "8px 0" }}>Facturas SaaS registradas</h4>
+            <div style={{ maxHeight: 150, overflowY: "auto", fontSize: ".82rem" }}>
+              <Table
+                rows={sub.data.invoices}
+                rowKey={(inv) => inv.id}
+                columns={[
+                  { header: "Nº Factura", cell: (inv) => inv.number },
+                  { header: "Fecha", cell: (inv) => dateFmt(inv.created_at) },
+                  { header: "Importe", cell: (inv) => `${(inv.amount_cents / 100).toFixed(2)} ${inv.currency}` },
+                  { header: "Estado", cell: (inv) => <Badge tone={inv.status === "paid" ? "success" : "warning"}>{inv.status}</Badge> },
+                ]}
+              />
+            </div>
+          </div>
+        )}
+      </FormBody>
+    </Modal>
+  );
+}
+
 export default function Gyms() {
   const { setGymId, gymId } = useAuth();
   const { data, error, loading, reload } = useApi<Gym[]>("/gyms");
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<Gym | null>(null);
+  const [subGym, setSubGym] = useState<Gym | null>(null);
   const [wizardGym, setWizardGym] = useState<Gym | null>(null);
   const act = useAction();
   return (
@@ -122,10 +235,16 @@ export default function Gyms() {
         </div> },
         { header: "Identificador", cell: (g) => <code>{g.slug}</code> },
         { header: "Administrador", cell: (g) => <code style={{ fontSize: ".82rem" }}>{g.admin_email || `admin@${g.slug}.trania`}</code> },
+        { header: "Plan SaaS", cell: (g) => (
+          <Badge tone={g.plan_tier === "elite" ? "accent" : g.plan_tier === "pro" ? "primary" : "neutral"}>
+            {(g.plan_tier || "free").toUpperCase()}
+          </Badge>
+        ) },
         { header: "Ciudad", cell: (g) => g.city ?? "—" },
         { header: "Estado", cell: (g) => <Badge tone={g.is_active ? "success" : "neutral"}>{g.is_active ? "Activo" : "Desactivado"}</Badge> },
         { header: "", cell: (g) => (
-          <div className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
+          <div className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap", gap: 6 }}>
+            <Button size="sm" variant="ghost" icon="tag" aria-label={`Suscripción SaaS de ${g.name}`} title="Gestionar suscripción y plan SaaS" onClick={() => setSubGym(g)}>Plan</Button>
             <Button size="sm" variant="ghost" icon="wrench" aria-label={`Asistente guiado de ${g.name}`} title="Asistente guiado de configuración" onClick={() => { setGymId(g.id); setWizardGym(g); }}>Asistente</Button>
             <Button size="sm" variant={gymId === g.id ? "primary" : "secondary"} onClick={() => setGymId(g.id)}>{gymId === g.id ? "Seleccionado" : "Gestionar"}</Button>
             {g.is_active ? <Button size="sm" variant="danger" onClick={async () => { if (confirm(`¿Desactivar ${g.name}? Sus usuarios no podrán acceder.`) && await act.run(() => http.del(`/gyms/${g.id}`))) reload(); }}>Desactivar</Button>
@@ -143,6 +262,7 @@ export default function Gyms() {
         />
       )}
       {renaming && <RenameGymForm gym={renaming} onDone={reload} onClose={() => setRenaming(null)} />}
+      {subGym && <SuperadminSubscriptionModal gym={subGym} onDone={reload} onClose={() => setSubGym(null)} />}
       {wizardGym && (
         <GymOnboardingWizard
           gym={wizardGym}

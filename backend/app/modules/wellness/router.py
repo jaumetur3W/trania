@@ -116,12 +116,14 @@ def _save_measurement(db, member: Member, body: MeasurementIn, actor: User) -> M
 
 
 def _list_measurements(db, member: Member, limit: int) -> list[MeasurementOut]:
+    ensure_plan_feature(db, member.gym_id, "wellness")
     rows = db.scalars(select(BodyMeasurement).where(BodyMeasurement.member_id == member.id)
                       .order_by(BodyMeasurement.measured_on.desc()).limit(max(1, min(limit, 500))))
     return [_m_out(r) for r in rows]
 
 
 def _summary(db, member: Member) -> BodySummary:
+    ensure_plan_feature(db, member.gym_id, "wellness")
     rows = list(db.scalars(select(BodyMeasurement).where(BodyMeasurement.member_id == member.id)
                            .order_by(BodyMeasurement.measured_on)))
     prof = _profile(db, member)
@@ -165,6 +167,7 @@ def my_measurements(db: DbSession, limit: int = Query(120, ge=1, le=500), user: 
 @router.delete("/me/measurements/{measurement_id}", status_code=204)
 def my_delete_measurement(measurement_id: uuid.UUID, db: DbSession, user: User = SELF) -> Response:
     member = _me(db, user)
+    ensure_plan_feature(db, member.gym_id, "wellness")
     row = db.get(BodyMeasurement, measurement_id)
     if row is None or row.member_id != member.id:
         raise HTTPException(404, "Medida no encontrada")
@@ -229,6 +232,7 @@ def my_checkin(body: CheckinIn, db: DbSession, user: User = SELF) -> CheckinOut:
 
 
 def _checkins(db, member: Member, days: int) -> list[CheckinOut]:
+    ensure_plan_feature(db, member.gym_id, "wellness")
     since = datetime.now(UTC).date() - timedelta(days=days)
     rows = db.scalars(select(RecoveryCheckin).where(RecoveryCheckin.member_id == member.id, RecoveryCheckin.checkin_on >= since)
                       .order_by(RecoveryCheckin.checkin_on.desc()))
@@ -252,6 +256,7 @@ def _monday(d: date) -> date:
 
 
 def _adaptation(db, member: Member) -> AdaptationOut:
+    ensure_plan_feature(db, member.gym_id, "wellness")
     today = datetime.now(UTC).date()
     first = _monday(today) - timedelta(weeks=ADAPT_WEEKS - 1)
     since = datetime.combine(first, datetime.min.time(), tzinfo=UTC)
@@ -319,6 +324,7 @@ def my_autoregulation(db: DbSession, user: User = SELF) -> dict | None:
     member = member_of(db, user)
     if not member:
         return None
+    ensure_plan_feature(db, member.gym_id, "wellness")
 
     today = date.today()
     checkin = db.scalar(

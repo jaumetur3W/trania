@@ -5,6 +5,7 @@ import {
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 import QRCode from "react-native-qrcode-svg";
+import { useBrand } from "../brand";
 import { color, radius, space } from "../theme/tokens";
 import { alpha, fontFamily } from "../theme/typography";
 
@@ -33,12 +34,16 @@ export function Button({ children, onPress, variant = "primary", size = "md", ic
   disabled?: boolean; busy?: boolean; accessibilityLabel?: string; style?: StyleProp<ViewStyle>;
 }) {
   const off = Boolean(disabled || busy);
-  const fg = variant === "primary" ? color["primary-contrast"] : variant === "danger" ? color.danger : variant === "ghost" ? color["text-secondary"] : color["text-primary"];
+  const { colors } = useBrand();
+  const isPrimary = variant === "primary";
+  const fg = isPrimary ? colors.buttonText : variant === "danger" ? color.danger : variant === "ghost" ? color["text-secondary"] : color["text-primary"];
+  const dynamicBg = isPrimary ? { backgroundColor: colors.button } : undefined;
+
   return (
     <Pressable
       accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled: off, busy: Boolean(busy) }}
       disabled={off} onPress={onPress} hitSlop={size === "sm" ? 4 : 0}
-      style={({ pressed }) => [b.base, b[size], b[variant], pressed && b.pressed, off && b.off, style]}
+      style={({ pressed }) => [b.base, b[size], b[variant], dynamicBg, pressed && b.pressed, off && b.off, style]}
     >
       {busy ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={18} tint={fg} /> : null}
       {children != null && <Text style={[b.label, { color: fg }]}>{children}</Text>}

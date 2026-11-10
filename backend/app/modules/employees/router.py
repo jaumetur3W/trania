@@ -70,6 +70,8 @@ def update_employee(employee_id: uuid.UUID, body: EmployeeUpdate, db: DbSession,
     e = get_scoped(db, Employee, employee_id, actor, "Empleado")
     changes = body.model_dump(exclude_unset=True)
     _check_user(db, e.gym_id, changes.get("user_id"))
+    if changes.get("is_trainer") is True and not e.is_trainer:
+        ensure_can_add_trainer(db, e.gym_id)
     if changes.get("is_trainer") is False:
         # dejar de ser entrenador desasigna a sus clientes
         for m in db.scalars(select(Member).where(Member.trainer_id == e.id)):

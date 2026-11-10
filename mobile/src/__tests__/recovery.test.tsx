@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { RecoveryCard, RecoveryModal } from "../screens/RecoveryModal";
-import { SessionProvider } from "../session";
+import { SessionProvider, useSession } from "../session";
 import type { ApiClient, RecoveryCheckin } from "../api";
 
 const mockCheckin: RecoveryCheckin = {
@@ -74,6 +74,49 @@ describe("RecoveryCheckin en móvil", () => {
       expect(mockSave).toHaveBeenCalledTimes(1);
       expect(onSaved).toHaveBeenCalledWith(mockCheckin);
       expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("bloquea la tarjeta cuando el gimnasio tiene asignado el plan FREE", async () => {
+    const fakeClient = {
+      setToken: jest.fn(),
+      getToken: () => "jwt",
+      login: jest.fn(async () => "jwt"),
+      me: jest.fn(async () => ({
+        id: "m-1",
+        email: "socio@olimpo.trania",
+        first_name: "Carlos",
+        last_name: "Socio",
+        role: "MEMBER",
+        permissions: [],
+        gym_plan_tier: "free",
+        gym_plan_features: ["members", "classes"],
+      })),
+    } as unknown as ApiClient;
+
+    let sessionContext: ReturnType<typeof useSession> | undefined;
+    const SessionInitializer = () => {
+      sessionContext = useSession();
+      return null;
+    };
+
+    render(
+      <SessionProvider client={fakeClient}>
+        <SessionInitializer />
+        <RecoveryCard checkin={null} onOpenModal={jest.fn()} />
+      </SessionProvider>
+    );
+
+    await act(async () => {
+      await sessionContext?.login("socio@olimpo.trania", "secret");
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Recuperación diaria (Wellness)")).toBeTruthy();
+      expect(screen.getByText("Plan PRO")).toBeTruthy();
+      expect(
+        screen.getByText(/Módulo exclusivo para gimnasios con plan PRO o ELITE/)
+      ).toBeTruthy();
     });
   });
 });

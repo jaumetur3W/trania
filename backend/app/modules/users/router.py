@@ -11,6 +11,7 @@ from app.core.config import get_settings
 from app.core.deps import DbSession, can_access_gym, is_superadmin, require, role_of
 from app.core.permissions import ASSIGNABLE_ROLES, Permission, Role
 from app.core.security import hash_password
+from app.core.sessions import revoke_all_user_sessions
 from app.models import Gym, Member, User
 from app.models import Role as RoleModel
 from app.modules.users.schemas import (
@@ -163,6 +164,7 @@ def delete_user(
         raise HTTPException(400, "No puedes darte de baja a ti mismo")
     target.is_active = False
     target.deleted_at = datetime.now(UTC)
+    revoke_all_user_sessions(db, target.id)
     audit.record(db, action="user.delete", entity_type="user", entity_id=target.id,
                  actor_user_id=actor.id, gym_id=target.gym_id)
     db.commit()
@@ -190,7 +192,31 @@ def reset_password(
         new = secrets.token_urlsafe(12)  # 16 caracteres, ~96 bits
     target.password_hash = hash_password(new)
     target.password_changed_at = datetime.now(UTC)
+    revoke_all_user_sessions(db, target.id)
     audit.record(db, action="user.password_reset", entity_type="user", entity_id=target.id, actor_user_id=actor.id,
                  gym_id=target.gym_id, details={"generated": generated})
     db.commit()
     return ResetPasswordOut(temporary_password=new if generated else None)
+
+
+@router.post("/{user_id}/revoke-sessions")
+def revoke_user_sessions_endpoint(
+    user_id: uuid.UUID,
+    db: DbSession,
+    actor: User = Depends(require(Permission.USERS_UPDATE)),
+) -> dict:
+    """Revoca inmediatamente todas las sesiones persistentes y refresh tokens activos de un usuario."""
+    target = _get_visible_user(db, actor, user_id)
+    _check_assignable(actor, role_of(target))
+    count = revoke_all_user_sessions(db, target.id)
+    audit.record(
+        db,
+        action="user.sessions_revoked",
+        entity_type="user",
+        entity_id=target.id,
+        actor_user_id=actor.id,
+        gym_id=target.gym_id,
+        details={"revoked_count": count},
+    )
+    db.commit()
+    return {"status": "ok", "revoked_sessions": count}

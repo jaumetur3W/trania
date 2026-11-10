@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, createClient, type ApiClient, type Me } from "./api";
-import { tokenStore } from "./lib/tokenStore";
+import { refreshTokenStore, tokenStore } from "./lib/tokenStore";
 
 export const NOT_MEMBER_MSG = "Esta aplicación es solo para socios. Usa el panel web si eres personal del gimnasio.";
 
@@ -23,8 +23,13 @@ export function SessionProvider({ children, client }: { children: ReactNode; cli
   const api = useMemo(() => client ?? createClient({ onUnauthorized: () => expired.current() }), [client]);
 
   const dropSession = useCallback(async (notice?: string) => {
+    const rf = await refreshTokenStore.get();
+    if (rf && api.logout) {
+      await api.logout(rf);
+    }
     api.setToken(null);
     await tokenStore.clear();
+    await refreshTokenStore.clear();
     setState({ status: "out", notice });
   }, [api]);
 
@@ -34,18 +39,56 @@ export function SessionProvider({ children, client }: { children: ReactNode; cli
     let alive = true;
     (async () => {
       const t = await tokenStore.get();
-      if (!t) { if (alive) setState({ status: "out" }); return; }
-      api.setToken(t);
-      try {
-        const user = await api.me();
-        if (!alive) return;
-        if (user.role !== "MEMBER") await dropSession(NOT_MEMBER_MSG); else setState({ status: "in", user });
-      } catch (e) {
-        if (!alive) return;
-        // Sin red no cerramos la sesión guardada: se pide reintentar.
-        if (e instanceof ApiError && e.status === 0) setState({ status: "out", notice: e.message });
-        else await dropSession();
+      const rf = await refreshTokenStore.get();
+
+      if (!t && !rf) {
+        if (alive) setState({ status: "out" });
+        return;
       }
+
+      if (t) {
+        api.setToken(t);
+        try {
+          const user = await api.me();
+          if (!alive) return;
+          if (user.role !== "MEMBER") {
+            await dropSession(NOT_MEMBER_MSG);
+          } else {
+            setState({ status: "in", user });
+          }
+          return;
+        } catch (e) {
+          if (!alive) return;
+          if (e instanceof ApiError && e.status === 0) {
+            setState({ status: "out", notice: e.message });
+            return;
+          }
+        }
+      }
+
+      // Si el access token falló o no existía pero hay refresh token (sesión persistente hasta 365 días)
+      if (rf && api.refreshSession) {
+        const renewed = await api.refreshSession(rf);
+        if (renewed) {
+          await tokenStore.set(renewed.access_token);
+          await refreshTokenStore.set(renewed.refresh_token);
+          api.setToken(renewed.access_token);
+          try {
+            const user = await api.me();
+            if (!alive) return;
+            if (user.role !== "MEMBER") {
+              await dropSession(NOT_MEMBER_MSG);
+            } else {
+              setState({ status: "in", user });
+            }
+            return;
+          } catch {
+            // fallo definitivo
+          }
+        }
+      }
+
+      await dropSession();
     })();
     return () => { alive = false; };
   }, [api, dropSession]);
@@ -54,14 +97,29 @@ export function SessionProvider({ children, client }: { children: ReactNode; cli
     const token = await api.login(email.trim(), password);
     api.setToken(token);
     let user: Me;
-    try { user = await api.me(); } catch (e) { api.setToken(null); throw e; }
-    if (user.role !== "MEMBER") { api.setToken(null); throw new ApiError(403, NOT_MEMBER_MSG); }
+    try {
+      user = await api.me();
+    } catch (e) {
+      api.setToken(null);
+      throw e;
+    }
+    if (user.role !== "MEMBER") {
+      api.setToken(null);
+      throw new ApiError(403, NOT_MEMBER_MSG);
+    }
     await tokenStore.set(token);
+    const rf = api.getLastRefreshToken ? api.getLastRefreshToken() : null;
+    if (rf) {
+      await refreshTokenStore.set(rf);
+    }
     setState({ status: "in", user });
   }, [api]);
 
   const logout = useCallback(() => dropSession(), [dropSession]);
-  const refreshUser = useCallback(async () => { const user = await api.me(); setState({ status: "in", user }); }, [api]);
+  const refreshUser = useCallback(async () => {
+    const user = await api.me();
+    setState({ status: "in", user });
+  }, [api]);
 
   const value = useMemo(() => ({ state, api, login, logout, refreshUser }), [state, api, login, logout, refreshUser]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

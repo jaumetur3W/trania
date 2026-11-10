@@ -18,6 +18,12 @@ from app.core.security import (
     revoke_jwt,
     verify_password,
 )
+from app.core.sessions import (
+    create_user_session,
+    revoke_all_user_sessions,
+    revoke_user_session,
+    rotate_user_session,
+)
 from app.models import Role as RoleModel
 from app.models import User
 from app.modules.users.schemas import PASSWORD_MIN, UserOut, user_out
@@ -28,6 +34,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    refresh_token: str | None = None
+    expires_in: int = 3600
 
 
 @router.post("/login", response_model=Token)
@@ -60,10 +68,53 @@ def login(request: Request, form: Annotated[OAuth2PasswordRequestForm, Depends()
 
     login_limiter.reset(request, form.username)
     user.last_login_at = datetime.now(UTC)
+
+    # Creación de sesión persistente con Refresh Token (soporta hasta 365 días)
+    client_host = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+    raw_refresh, _ = create_user_session(db, user.id, user_agent=user_agent, ip_address=client_host)
+
     audit.record(db, action="auth.login", entity_type="user", entity_id=user.id,
                  actor_user_id=user.id, gym_id=user.gym_id)
     db.commit()
-    return Token(access_token=create_access_token(user.id))
+    s = get_settings()
+    return Token(
+        access_token=create_access_token(user.id),
+        refresh_token=raw_refresh,
+        expires_in=s.access_token_minutes * 60,
+    )
+
+
+class RefreshIn(BaseModel):
+    refresh_token: str
+
+
+@router.post("/refresh", response_model=Token)
+def refresh(body: RefreshIn, request: Request, db: DbSession) -> Token:
+    """Renueva automáticamente el token de acceso mediante un refresh token rotado."""
+    client_host = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+    new_refresh_token, session = rotate_user_session(
+        db,
+        body.refresh_token,
+        user_agent=user_agent,
+        ip_address=client_host,
+    )
+    user = session.user
+    if not (user and user.is_active and (user.gym is None or user.gym.is_active)):
+        session.revoked_at = datetime.now(UTC)
+        db.commit()
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuario o gimnasio inactivo")
+
+    audit.record(db, action="auth.session_refreshed", entity_type="user", entity_id=user.id,
+                 actor_user_id=user.id, gym_id=user.gym_id)
+    db.commit()
+    s = get_settings()
+    return Token(
+        access_token=create_access_token(user.id),
+        refresh_token=new_refresh_token,
+        expires_in=s.access_token_minutes * 60,
+    )
 
 
 class RegisterIn(BaseModel):
@@ -99,17 +150,24 @@ def me(user: CurrentUser) -> UserOut:
     return user_out(user)
 
 
+class LogoutIn(BaseModel):
+    refresh_token: str | None = None
+
+
 @router.post("/logout")
-def logout(db: DbSession, user: CurrentUser, request: Request) -> dict[str, str]:
+def logout(db: DbSession, user: CurrentUser, request: Request, body: LogoutIn | None = None) -> dict[str, str]:
     auth_header = request.headers.get("Authorization", "")
-    if not auth_header.lower().startswith("bearer "):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Credenciales no válidas")
-    token = auth_header.split(" ", 1)[1].strip()
-    try:
-        _, _, jti = decode_access_token_claims(token)
-    except (ValueError, Exception):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Credenciales no válidas") from None
-    revoke_jwt(jti)
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header.split(" ", 1)[1].strip()
+        try:
+            _, _, jti = decode_access_token_claims(token)
+            revoke_jwt(jti)
+        except Exception:
+            pass
+
+    if body and body.refresh_token:
+        revoke_user_session(db, body.refresh_token)
+
     audit.record(db, action="auth.logout", entity_type="user", entity_id=user.id,
                  actor_user_id=user.id, gym_id=user.gym_id)
     db.commit()
@@ -122,7 +180,7 @@ class ChangePasswordIn(BaseModel):
 
 
 @router.post("/change-password", response_model=Token)
-def change_password(body: ChangePasswordIn, db: DbSession, user: CurrentUser) -> Token:
+def change_password(body: ChangePasswordIn, db: DbSession, user: CurrentUser, request: Request) -> Token:
     """Cambia la contraseña propia. Cierra las demás sesiones y devuelve un token nuevo para esta."""
     if get_settings().auth_provider != "local":
         raise HTTPException(status.HTTP_409_CONFLICT, "Las contraseñas se gestionan en el proveedor de autenticación externo")
@@ -135,6 +193,23 @@ def change_password(body: ChangePasswordIn, db: DbSession, user: CurrentUser) ->
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "La nueva contraseña debe ser distinta")
     user.password_hash = hash_password(body.new_password)
     user.password_changed_at = datetime.now(UTC)
+
+    # Invalida todas las sesiones previas
+    revoke_all_user_sessions(db, user.id)
+
+    # Crea nueva sesión persistente para este cliente
+    raw_refresh, _ = create_user_session(
+        db,
+        user.id,
+        user_agent=request.headers.get("user-agent"),
+        ip_address=request.client.host if request.client else None,
+    )
+
     audit.record(db, action="auth.change_password", entity_type="user", entity_id=user.id, actor_user_id=user.id, gym_id=user.gym_id)
     db.commit()
-    return Token(access_token=create_access_token(user.id))
+    s = get_settings()
+    return Token(
+        access_token=create_access_token(user.id),
+        refresh_token=raw_refresh,
+        expires_in=s.access_token_minutes * 60,
+    )

@@ -10,7 +10,7 @@ from app.core.config import get_settings
 from app.core.deps import DbSession, require
 from app.core.permissions import Permission
 from app.core.tenancy import member_of
-from app.models import CheckoutSession, Gym, Member, Membership, MembershipPlan, Payment, User
+from app.models import CheckoutSession, Gym, GymPlanHistory, GymSaaSInvoice, Member, Membership, MembershipPlan, Payment, User
 from app.modules.checkout.providers import CheckoutProvider, get_provider, verify_stripe_signature
 from app.modules.memberships.logic import end_date_for, has_overlap, latest_end
 
@@ -170,12 +170,56 @@ async def stripe_webhook(request: Request, db: DbSession,
     obj = event.get("data", {}).get("object", {})
     c = db.scalar(select(CheckoutSession).where(CheckoutSession.provider == "stripe",
                                                 CheckoutSession.provider_session_id == obj.get("id")))
-    if c is None:
-        return {"received": True}  # evento de otra cosa: se confirma para que Stripe no reintente
-    if event.get("type") == "checkout.session.completed" and obj.get("payment_status") == "paid":
-        fulfill(db, c, reference=obj.get("payment_intent"), amount_cents=obj.get("amount_total"))
-    elif event.get("type") == "checkout.session.expired" and c.status == "open":
-        c.status = "expired"
-        db.get(Payment, c.payment_id).status = "failed"
-    db.commit()
+    if c is not None:
+        if event.get("type") == "checkout.session.completed" and obj.get("payment_status") == "paid":
+            fulfill(db, c, reference=obj.get("payment_intent"), amount_cents=obj.get("amount_total"))
+        elif event.get("type") == "checkout.session.expired" and c.status == "open":
+            c.status = "expired"
+            db.get(Payment, c.payment_id).status = "failed"
+        db.commit()
+        return {"received": True}
+
+    # 2. Comprobar si es un intento de pago de suscripción SaaS del gimnasio
+    inv = db.scalar(select(GymSaaSInvoice).where(GymSaaSInvoice.payment_method == "card",
+                                                 GymSaaSInvoice.reference == obj.get("id")))
+    if inv is not None and inv.status == "pending":
+        if event.get("type") == "checkout.session.completed" and obj.get("payment_status") == "paid":
+            gym = db.get(Gym, inv.gym_id)
+            if gym:
+                old_tier = gym.plan_tier
+                now = datetime.now(UTC)
+                gym.plan_tier = inv.plan_tier
+                gym.plan_status = "active"
+                gym.plan_started_at = now
+                gym.plan_expires_at = now + timedelta(days=30)
+                gym.plan_price_cents = inv.amount_cents
+                gym.plan_cancel_at_period_end = False
+                gym.plan_pending_downgrade = None
+
+                inv.status = "paid"
+                inv.paid_at = now
+                inv.reference = obj.get("payment_intent") or inv.reference
+
+                history = GymPlanHistory(
+                    gym_id=gym.id,
+                    from_tier=old_tier,
+                    to_tier=inv.plan_tier,
+                    changed_by_user_id=None,
+                    reason="checkout_payment",
+                    notes=f"Stripe Checkout webhook completado ({obj.get('payment_intent')})",
+                )
+                db.add(history)
+                audit.record(
+                    db,
+                    action="gym.subscription_activated",
+                    entity_type="gym",
+                    entity_id=gym.id,
+                    gym_id=gym.id,
+                    details={"from_tier": old_tier, "to_tier": inv.plan_tier, "provider": "stripe"},
+                )
+        elif event.get("type") == "checkout.session.expired":
+            inv.status = "failed"
+        db.commit()
+        return {"received": True}
+
     return {"received": True}

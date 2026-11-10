@@ -1,11 +1,35 @@
 import { useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../auth";
+import { useBrand } from "../brand";
 import { useApi } from "../hooks";
 import { http, type Gym, type PlanUsage } from "../api";
 import { Avatar, Button, ChangePassword, Icon, Modal, PhotoUploader, QrCode, Select, type IconName } from "../ui";
 
 export interface NavItem { to: string; label: string; icon: IconName; permission?: string }
+
+export function BrandHeaderLogo({ style }: { style?: React.CSSProperties }) {
+  const { brand } = useBrand();
+  if (brand.logo_url) {
+    return (
+      <div className="brand" style={{ padding: 0, display: "flex", alignItems: "center", ...style }}>
+        <img
+          src={brand.logo_url}
+          alt={brand.name}
+          style={{ maxHeight: 36, maxWidth: 160, objectFit: "contain" }}
+        />
+      </div>
+    );
+  }
+  if (brand.is_custom && brand.name) {
+    return (
+      <div className="brand" style={{ padding: 0, ...style }}>
+        {brand.name}
+      </div>
+    );
+  }
+  return <div className="brand" style={{ padding: 0, ...style }}>Tran<span>IA</span></div>;
+}
 
 function MyPhotoModal({ onClose }: { onClose: () => void }) {
   const { me, refreshMe } = useAuth();
@@ -50,13 +74,13 @@ function MyPhotoModal({ onClose }: { onClose: () => void }) {
 }
 
 function GymPlanBadge() {
-  const { gymId } = useAuth();
+  const { gymId, can } = useAuth();
   const { data } = useApi<PlanUsage>(gymId ? `/gyms/${gymId}/plan-usage` : null);
   if (!data) return null;
   const isWarn = Boolean(data.members_quota_reached);
-  return (
+  const badge = (
     <span
-      title={`Capacidad: ${data.active_members}/${data.max_members ?? "∞"} socios, ${data.active_trainers}/${data.max_trainers ?? "∞"} entrenadores`}
+      title={`Capacidad: ${data.active_members}/${data.max_members ?? "∞"} socios, ${data.active_trainers}/${data.max_trainers ?? "∞"} entrenadores (Clic para gestionar suscripción)`}
       style={{
         fontSize: "0.78rem",
         fontWeight: 600,
@@ -74,6 +98,7 @@ function GymPlanBadge() {
         display: "inline-flex",
         alignItems: "center",
         gap: 6,
+        cursor: "pointer",
       }}
     >
       <span
@@ -88,6 +113,15 @@ function GymPlanBadge() {
       Plan {data.plan_name} · {data.active_members}/{data.max_members ?? "∞"} socios
     </span>
   );
+
+  if (can("gyms:update_own")) {
+    return (
+      <NavLink to="/subscription" style={{ textDecoration: "none" }}>
+        {badge}
+      </NavLink>
+    );
+  }
+  return badge;
 }
 
 function MyQrModal({ onClose }: { onClose: () => void }) {
@@ -127,7 +161,7 @@ export function AdminShell({ items, children }: { items: NavItem[]; children: Re
   return (
     <div className="app">
       <aside className={`sidebar${open ? " open" : ""}`}>
-        <div className="brand">Tran<span>IA</span></div>
+        <BrandHeaderLogo style={{ padding: "var(--space-4) var(--space-5)" }} />
         {links()}
       </aside>
       <div className="main">
@@ -172,7 +206,7 @@ export function MemberShell({ items, children }: { items: NavItem[]; children: R
   return (
     <div className="main" style={{ maxWidth: 720, margin: "0 auto" }}>
       <header className="topbar">
-        <div className="brand" style={{ padding: 0 }}>Tran<span>IA</span></div>
+        <BrandHeaderLogo />
         <div className="row">
           <button className="avatar" aria-label="Mi cuenta y privacidad" onClick={() => setPhoto(true)} style={{ background: "none", border: "none", padding: 0, cursor: "pointer" }}>
             {me && <Avatar name={`${me.first_name} ${me.last_name}`} path={me.has_photo ? "/me/photo" : null} size={32} />}

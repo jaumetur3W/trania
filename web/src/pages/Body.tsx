@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { http } from "../api";
+import { useAuth } from "../auth";
 import { useApi } from "../hooks";
 import { Alert, Badge, Button, Card, Field, Input, LineChart, Select, StatCard, Table } from "../ui";
 import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
@@ -77,14 +78,68 @@ function CheckinForm({ onDone }: { onDone: (c: Checkin) => void }) {
   );
 }
 
+function useSafeAuth() {
+  try {
+    return useAuth();
+  } catch {
+    return { me: null };
+  }
+}
+
 /** Cuerpo y recuperación del socio: medidas, tendencia, cuestionario diario y estado de adaptación. */
 export default function Body() {
+  const { me } = useSafeAuth();
   const sum = useApi<Summary>("/me/body-summary");
   const list = useApi<Measurement[]>("/me/measurements?limit=30");
   const adapt = useApi<Adaptation>("/me/adaptation");
   const [today, setToday] = useState<Checkin | null>(null);
   const [metric, setMetric] = useState<"weight" | "waist" | "fat">("weight");
   const reload = () => { sum.reload(); list.reload(); };
+
+  const isPlanGated =
+    me?.gym_plan_tier === "free" ||
+    (me?.gym_plan_features && !me.gym_plan_features.includes("wellness")) ||
+    (sum.error && (sum.error.toLowerCase().includes("wellness") || sum.error.includes("403")));
+
+  if (isPlanGated) {
+    return (
+      <>
+        <PageHead
+          title="Cuerpo y recuperación (Wellness)"
+          subtitle="Módulo exclusivo para centros deportivos con suscripción TranIA PRO o ELITE"
+        />
+        <Card>
+          <div
+            className="stack"
+            style={{
+              textAlign: "center",
+              padding: "var(--space-6) var(--space-4)",
+              gap: "var(--space-3)",
+              maxWidth: 540,
+              margin: "0 auto",
+            }}
+          >
+            <div style={{ fontSize: "2.6rem" }}>🔒</div>
+            <h2>Módulo Wellness bloqueado por el plan de tu gimnasio</h2>
+            <p className="muted">
+              Tu centro deportivo actual ({me?.gym_name ?? "tu gimnasio"}) cuenta con el plan{" "}
+              <strong>FREE</strong> de TranIA, el cual incluye gestión básica pero no dispone del motor
+              de Wellness y Recuperación deportiva.
+            </p>
+            <Alert tone="info">
+              <strong>Tus datos están a salvo:</strong> Tu historial previo de medidas corporales y registros
+              de salud se conserva seguro y no se ha eliminado. Se reactivará de forma instantánea en cuanto
+              el gimnasio mejore a un plan PRO o ELITE.
+            </Alert>
+            <p style={{ fontSize: ".85rem", color: "var(--color-text-muted)" }}>
+              Para desbloquear este módulo, el administrador del centro puede actualizar a <strong>TranIA PRO</strong> o <strong>ELITE</strong> desde el apartado de suscripción.
+            </p>
+          </div>
+        </Card>
+      </>
+    );
+  }
+
   const noProfile = (sum.error ?? "").toLowerCase().includes("perfil");
   const s = sum.data;
 

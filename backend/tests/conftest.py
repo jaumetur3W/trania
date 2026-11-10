@@ -24,6 +24,7 @@ import tempfile  # noqa: E402
 os.environ["TRANIA_MEDIA_DIR"] = tempfile.mkdtemp(prefix="trania-test-media-")
 os.environ["TRANIA_JWT_SECRET"] = "test-secret-test-secret-test-secret-123456"
 
+from pathlib import Path
 import pytest  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -44,7 +45,10 @@ PASSWORD = "correct-horse-battery"
 @pytest.fixture(scope="session", autouse=True)
 def migrated_db():
     """Reconstruye el esquema desde cero con las migraciones (así también se prueban)."""
-    cfg = Config("alembic.ini")
+    backend_dir = Path(__file__).resolve().parent.parent
+    ini_path = backend_dir / "alembic.ini"
+    cfg = Config(str(ini_path))
+    cfg.set_main_option("script_location", str(backend_dir / "alembic"))
     command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")
     yield

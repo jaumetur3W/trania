@@ -31,6 +31,16 @@ Ambos scripts realizan de forma automatizada e idempotente todo el flujo necesar
 .\docs\deploy-local.bat
 ```
 
+Para usar TranIA también desde un teléfono conectado a la misma Wi-Fi, ejecuta:
+
+```cmd
+.\docs\deploy-wifi.bat
+```
+
+El modo Wi-Fi detecta la IP privada del PC, expone la API y la web en la red local, y abre Expo en modo LAN para conectar la app móvil. Instala **Expo Go** en el teléfono, escanea el QR que aparece en la ventana de Expo y acepta en el Firewall de Windows el acceso a redes privadas si lo solicita. Para la web, abre en el móvil la dirección `http://<IP-del-PC>:5173` que muestra el script. Ambos dispositivos deben seguir en la misma Wi-Fi; una red de invitados puede impedir que se vean.
+
+El modo Wi-Fi acepta los mismos parámetros del script normal, incluido `-NoLaunch` para preparar sin iniciar los servidores.
+
 **Opción B: Con PowerShell omitiendo la directiva de ejecución:**
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\docs\deploy-local.ps1

@@ -20,6 +20,9 @@
 
 .PARAMETER DbPort
     Puerto especifico de PostgreSQL si se desea forzar (por defecto: 0 = autodetecta 5432 o 5433)
+
+.PARAMETER Lan
+    Expone web y API en la red local e inicia Expo para conectarse desde un telefono con Expo Go.
 #>
 
 [CmdletBinding()]
@@ -27,7 +30,8 @@ param (
     [string]$SuperadminEmail = "admin@trania.local",
     [string]$SuperadminPassword = "I0RUMxv1d9updye5aztUOXX933Rnmux6",
     [int]$DbPort = 0,
-    [switch]$NoLaunch
+    [switch]$NoLaunch,
+    [switch]$Lan
 )
 
 $ErrorActionPreference = "Stop"
@@ -37,6 +41,18 @@ Write-Host "==========================================================" -Foregro
 Write-Host "       Despliegue Local de TranIA - Entorno Completo      " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "Directorio raiz: $RootDir" -ForegroundColor Gray
+
+$LanAddress = $null
+if ($Lan) {
+    $LanAddress = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+        Where-Object { $_.IPAddress -match '^192\.168\.|^10\.|^172\.(1[6-9]|2[0-9]|3[01])\.' -and $_.InterfaceAlias -notmatch 'Loopback|vEthernet|WSL|Docker' } |
+        Sort-Object @{ Expression = { if ($_.InterfaceAlias -match 'Wi-?Fi|Wireless|WLAN') { 0 } else { 1 } } } |
+        Select-Object -First 1 -ExpandProperty IPAddress
+    if (-not $LanAddress) {
+        throw "No se encontro una IP IPv4 privada activa. Conecta el PC a la misma red Wi-Fi que el telefono y vuelve a intentarlo."
+    }
+    Write-Host "Modo Wi-Fi activado. IP de este PC: $LanAddress" -ForegroundColor Cyan
+}
 
 # -----------------------------------------------------------------------------
 # 1. Python y Entorno Virtual
@@ -194,6 +210,12 @@ if (-not (Test-Path (Join-Path $WebDir "node_modules"))) {
     npm.cmd --prefix $WebDir install
 }
 
+$MobileDir = Join-Path $RootDir "mobile"
+if ($Lan -and -not (Test-Path (Join-Path $MobileDir "node_modules"))) {
+    Write-Host "Instalando paquetes npm de la app movil..." -ForegroundColor Gray
+    npm.cmd --prefix $MobileDir install --install-links=false
+}
+
 $RunDir = Join-Path $RootDir ".run"
 if (-not (Test-Path $RunDir)) { New-Item -ItemType Directory -Path $RunDir -Force | Out-Null }
 
@@ -201,8 +223,14 @@ Write-Host "`n==========================================================" -Foreg
 Write-Host "         TranIA Desplegado y Listo para Usar              " -ForegroundColor Green
 Write-Host "==========================================================" -ForegroundColor Green
 Write-Host ""
-Write-Host "  Frontend Web:       http://localhost:5173" -ForegroundColor Cyan
-Write-Host "  Backend API Docs:   http://127.0.0.1:8000/docs" -ForegroundColor Cyan
+if ($Lan) {
+    Write-Host "  Web en el telefono: http://${LanAddress}:5173" -ForegroundColor Cyan
+    Write-Host "  API desde telefono: http://${LanAddress}:8000" -ForegroundColor Cyan
+    Write-Host "  Expo Go:            escanea el QR de Expo que aparecera en una ventana nueva" -ForegroundColor Cyan
+} else {
+    Write-Host "  Frontend Web:       http://localhost:5173" -ForegroundColor Cyan
+    Write-Host "  Backend API Docs:   http://127.0.0.1:8000/docs" -ForegroundColor Cyan
+}
 Write-Host "  Base de datos:      $DatabaseUrl" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "  Credenciales de Acceso Superadministrador:" -ForegroundColor Yellow
@@ -219,14 +247,23 @@ if ($NoLaunch) {
 
 Write-Host "`nIniciando servidores en segundo plano..." -ForegroundColor Gray
 
-$apiProcess = Start-Process -FilePath $Python -ArgumentList "-m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload" -WorkingDirectory "$RootDir\backend" -PassThru -WindowStyle Hidden
+$apiHost = if ($Lan) { "0.0.0.0" } else { "127.0.0.1" }
+$apiProcess = Start-Process -FilePath $Python -ArgumentList "-m uvicorn app.main:app --host $apiHost --port 8000 --reload" -WorkingDirectory "$RootDir\backend" -PassThru -WindowStyle Hidden
 $apiProcess.Id | Out-File (Join-Path $RunDir "api.pid")
 Write-Host "[OK] Servidor Backend iniciado (PID: $($apiProcess.Id))" -ForegroundColor Green
+
+if ($Lan) {
+    Write-Host "Abriendo Expo para el telefono. Asegurate de tener Expo Go instalado y estar en la misma Wi-Fi." -ForegroundColor Yellow
+    $env:EXPO_PUBLIC_API_URL = "http://${LanAddress}:8000"
+    Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "set EXPO_PUBLIC_API_URL=http://${LanAddress}:8000&& node node_modules/expo/bin/cli start --lan" -WorkingDirectory $MobileDir
+    $env:VITE_API_URL = "http://${LanAddress}:8000"
+}
 
 Write-Host "[OK] Iniciando Frontend Web (Vite)..." -ForegroundColor Green
 Push-Location $WebDir
 try {
-    npm.cmd run dev
+    if ($Lan) { npm.cmd run dev -- --host 0.0.0.0 }
+    else { npm.cmd run dev }
 } finally {
     Pop-Location
     if (-not $apiProcess.HasExited) {

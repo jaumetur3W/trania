@@ -28,7 +28,10 @@ async function login() {
   await userEvent.click(screen.getByRole("button", { name: /entrar/i }));
 }
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => {
+  sessionStorage.clear();
+  localStorage.clear();
+});
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 describe("App", () => {

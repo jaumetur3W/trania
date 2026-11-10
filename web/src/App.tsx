@@ -20,12 +20,16 @@ import Users from "./pages/Users";
 import WorkoutRunner from "./pages/Workout";
 import { MemberTraining, MyTraining } from "./pages/Training";
 import CoachPage from "./pages/Coach";
+import Customization from "./pages/Customization";
+import GymSubscription from "./pages/GymSubscription";
 import { CheckoutResult, DevCheckout, MemberSubscriptions } from "./pages/Subscriptions";
 import UserOnboardingWizard from "./pages/UserOnboardingWizard";
 
 const ADMIN_NAV: NavItem[] = [
   { to: "/", label: "Panel", icon: "dashboard", permission: "dashboard:read" },
   { to: "/gyms", label: "Gimnasios", icon: "home", permission: "gyms:create" },
+  { to: "/subscription", label: "Mi suscripción", icon: "wallet", permission: "gyms:update_own" },
+  { to: "/customization", label: "Personalizar app cliente", icon: "sparkles", permission: "gyms:update_own" },
   { to: "/members", label: "Socios", icon: "users", permission: "members:read" },
   { to: "/plans", label: "Membresías", icon: "tag", permission: "plans:manage" },
   { to: "/payments", label: "Pagos", icon: "wallet", permission: "payments:read" },
@@ -110,6 +114,7 @@ export default function App() {
           <Route path="/checkout/dev/:id" element={<DevCheckout />} />
           <Route path="/checkout/result" element={<CheckoutResult />} />
           <Route path="/body" element={<Body />} />
+          <Route path="/wellness" element={<Body />} />
           <Route path="/profile" element={<MemberProfile />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
@@ -126,6 +131,8 @@ export default function App() {
       <Routes key={gymId ?? "own"}>
         <Route path="/" element={home} />
         <Route path="/gyms" element={can("gyms:create") ? <Gyms /> : <Navigate to="/" replace />} />
+        <Route path="/subscription" element={<GymSubscription />} />
+        <Route path="/customization" element={<Customization />} />
         <Route path="/members" element={<Members />} />
         <Route path="/members/:id" element={<MemberTraining />} />
         <Route path="/exercises" element={<Exercises />} />

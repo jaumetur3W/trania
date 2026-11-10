@@ -76,7 +76,12 @@ class GymOut(GymBase):
     slug: str
     admin_email: str | None = None
     plan_tier: str
-    plan_expires_at: datetime | None
+    plan_status: str = "active"
+    plan_started_at: datetime | None = None
+    plan_expires_at: datetime | None = None
+    plan_price_cents: int = 0
+    plan_cancel_at_period_end: bool = False
+    plan_pending_downgrade: str | None = None
     is_active: bool
     created_at: datetime
     updated_at: datetime
@@ -85,6 +90,8 @@ class GymOut(GymBase):
 class PlanTierUpdate(BaseModel):
     plan_tier: str = Field(pattern=r"^(free|pro|elite)$")
     plan_expires_at: datetime | None = None
+    plan_status: str | None = Field(None, pattern=r"^(active|trial|past_due|cancelled)$")
+    notes: str | None = Field(None, max_length=500)
 
 
 class PlanUsageOut(BaseModel):
@@ -99,3 +106,78 @@ class PlanUsageOut(BaseModel):
     max_trainers: int | None
     trainers_quota_reached: bool
     features: list[str]
+
+
+class GymSaaSInvoiceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    gym_id: uuid.UUID
+    number: str
+    plan_tier: str
+    amount_cents: int
+    currency: str
+    status: str
+    payment_method: str
+    reference: str | None
+    period_start: datetime
+    period_end: datetime
+    paid_at: datetime | None
+    created_at: datetime
+
+
+class GymPlanHistoryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    gym_id: uuid.UUID
+    from_tier: str
+    to_tier: str
+    changed_by_user_id: uuid.UUID | None
+    reason: str
+    notes: str | None
+    created_at: datetime
+
+
+class GymSubscriptionDetailOut(BaseModel):
+    gym_id: uuid.UUID
+    gym_name: str
+    plan_tier: str
+    plan_name: str
+    plan_status: str
+    price_cents: int
+    currency: str
+    billing_period: str
+    plan_started_at: datetime | None
+    plan_expires_at: datetime | None
+    plan_cancel_at_period_end: bool
+    plan_pending_downgrade: str | None
+    active_members: int
+    max_members: int | None
+    members_quota_reached: bool
+    active_trainers: int
+    max_trainers: int | None
+    trainers_quota_reached: bool
+    features: list[str]
+    description: str
+    invoices: list[GymSaaSInvoiceOut]
+    history: list[GymPlanHistoryOut]
+    available_plans: dict[str, Any]
+
+
+class SaaSCheckoutIn(BaseModel):
+    target_tier: str = Field(pattern=r"^(pro|elite)$")
+
+
+class SaaSCheckoutOut(BaseModel):
+    id: uuid.UUID
+    checkout_url: str
+    target_tier: str
+    amount_cents: int
+    currency: str
+    simulated: bool
+    status: str
+
+
+class SaaSDowngradeIn(BaseModel):
+    target_tier: str = Field(pattern=r"^(free|pro)$")

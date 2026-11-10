@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { Alert, Badge, Button, Chip, Field, Heading, Input, ModalDialog, Muted } from "../ui";
-import { useSession } from "../session";
+import { useSession, useUser } from "../session";
 import { useAction } from "../lib/useLoad";
 import { RECOVERY_BAND } from "../lib/labels";
 import { color, space } from "../theme/tokens";
 import { fontFamily } from "../theme/typography";
-import type { CheckinInput, RecoveryCheckin } from "../api";
+import type { CheckinInput, Me, RecoveryCheckin } from "../api";
 
 const QUALITY_LABELS: Record<number, string> = { 1: "1 · Muy mala", 2: "2 · Mala", 3: "3 · Normal", 4: "4 · Buena", 5: "5 · Excelente" };
 const SORENESS_LABELS: Record<number, string> = { 1: "1 · Ninguna", 2: "2 · Leves", 3: "3 · Medias", 4: "4 · Fuertes", 5: "5 · Severas" };
@@ -150,6 +150,35 @@ export function RecoveryCard({
   checkin: RecoveryCheckin | null;
   onOpenModal: () => void;
 }) {
+  let user: Me | null = null;
+  try {
+    user = useUser();
+  } catch {
+    // Fuera de sesión
+  }
+
+  const isGated =
+    user?.gym_plan_tier === "free" ||
+    (user?.gym_plan_features && !user.gym_plan_features.includes("wellness"));
+
+  if (isGated) {
+    return (
+      <View style={st.cardContainer}>
+        <View style={st.cardInner}>
+          <View style={st.rowBetween}>
+            <View style={{ flex: 1 }}>
+              <Heading level={2}>Recuperación diaria (Wellness)</Heading>
+              <Muted>
+                Módulo exclusivo para gimnasios con plan PRO o ELITE. Tus datos históricos se conservan intactos.
+              </Muted>
+            </View>
+            <Badge tone="neutral">Plan PRO</Badge>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
   const band = checkin?.band ? RECOVERY_BAND[checkin.band] ?? { label: checkin.band, tone: "info" as const } : null;
 
   return (
