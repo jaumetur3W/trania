@@ -1,0 +1,2 @@
+# ADR 0005 – Design System basado en tokens compartidos
+Los tokens viven en `design/tokens.json` y se compilan a CSS (web) y TS (móvil). Se descartó una librería de componentes externa para mantener identidad propia y control total de accesibilidad. Los gráficos son SVG propios (sin dependencia) mientras las necesidades sean simples; se reevaluará una librería si se requieren gráficos complejos (Fase 4/5).

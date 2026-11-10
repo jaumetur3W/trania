@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "TranIA",
+    "slug": "trania",
+    "version": "0.2.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#101418",
+    "plugins": [
+      "expo-secure-store",
+      "expo-font",
+      ["expo-image-picker", { "photosPermission": "TranIA necesita acceso a tus fotos para elegir tu foto de perfil." }]
+    ],
+    "android": { "package": "tech.trania.app" },
+    "ios": { "bundleIdentifier": "tech.trania.app" }
+  }
+}

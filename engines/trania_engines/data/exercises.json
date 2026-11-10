@@ -1,0 +1,1706 @@
+{
+ "version": 1,
+ "exercises": [
+  {
+   "slug": "barbell-bench-press",
+   "name": "Press de banca con barra",
+   "description": "Empuje horizontal básico con barra tumbado en banco.",
+   "primary": "chest",
+   "secondary": [
+    "shoulders",
+    "triceps"
+   ],
+   "pattern": "horizontal_push",
+   "type": "compound",
+   "equipment": [
+    "barbell",
+    "bench"
+   ],
+   "difficulty": 2,
+   "joint_stress": [
+    "shoulder",
+    "elbow"
+   ],
+   "reps": [
+    5,
+    10
+   ],
+   "rest_seconds": 150,
+   "rir": 2,
+   "sets": [
+    3,
+    5
+   ],
+   "technique": "Escápulas juntas y abajo, pies firmes, baja la barra al pecho con control y empuja en línea ligeramente diagonal.",
+   "common_mistakes": [
+    "Rebotar la barra en el pecho",
+    "Despegar los glúteos del banco",
+    "Codos demasiado abiertos"
+   ]
+  },
+  {
+   "slug": "dumbbell-incline-press",
+   "name": "Press inclinado con mancuernas",
+   "description": "Press en banco inclinado que enfatiza la parte superior del pecho.",
+   "primary": "chest",
+   "secondary": [
+    "shoulders",
+    "triceps"
+   ],
+   "pattern": "horizontal_push",
+   "type": "compound",
+   "equipment": [
+    "dumbbell",
+    "bench"
+   ],
+   "difficulty": 1,
+   "joint_stress": [
+    "shoulder"
+   ],
+   "reps": [
+    6,
+    12
+   ],
+   "rest_seconds": 120,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Banco a 30°, mancuernas a la altura del pecho, empuja hacia arriba juntando ligeramente las manos sin chocarlas.",
+   "common_mistakes": [
+    "Inclinación excesiva que sobrecarga el hombro",
+    "Rango de movimiento corto"
+   ]
+  },
+  {
+   "slug": "machine-chest-press",
+   "name": "Press de pecho en máquina",
+   "description": "Press guiado, ideal para aprender el patrón y entrenar cerca del fallo con seguridad.",
+   "primary": "chest",
+   "secondary": [
+    "shoulders",
+    "triceps"
+   ],
+   "pattern": "horizontal_push",
+   "type": "compound",
+   "equipment": [
+    "machine"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    8,
+    15
+   ],
+   "rest_seconds": 90,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Ajusta el asiento para que los agarres queden a la altura del pecho; espalda apoyada y escápulas retraídas.",
+   "common_mistakes": [
+    "Asiento mal regulado",
+    "Encoger los hombros hacia las orejas"
+   ]
+  },
+  {
+   "slug": "push-up",
+   "name": "Flexiones",
+   "description": "Empuje con el peso corporal; escalable apoyando manos en una superficie elevada.",
+   "primary": "chest",
+   "secondary": [
+    "shoulders",
+    "triceps",
+    "abs"
+   ],
+   "pattern": "horizontal_push",
+   "type": "compound",
+   "equipment": [
+    "bodyweight"
+   ],
+   "difficulty": 1,
+   "joint_stress": [
+    "wrist",
+    "shoulder"
+   ],
+   "reps": [
+    6,
+    20
+   ],
+   "rest_seconds": 90,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Cuerpo en línea recta de cabeza a talones, codos a unos 45° del tronco, pecho cerca del suelo.",
+   "common_mistakes": [
+    "Caderas caídas",
+    "Mover solo la cabeza",
+    "Rango incompleto"
+   ]
+  },
+  {
+   "slug": "cable-fly",
+   "name": "Aperturas en polea",
+   "description": "Aislamiento de pecho con tensión constante.",
+   "primary": "chest",
+   "secondary": [
+    "shoulders"
+   ],
+   "pattern": "fly",
+   "type": "isolation",
+   "equipment": [
+    "cable"
+   ],
+   "difficulty": 1,
+   "joint_stress": [
+    "shoulder"
+   ],
+   "reps": [
+    10,
+    15
+   ],
+   "rest_seconds": 75,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Ligera flexión de codos fija, abraza hacia delante y vuelve controlando el estiramiento.",
+   "common_mistakes": [
+    "Convertirlo en press",
+    "Estirar en exceso el hombro"
+   ]
+  },
+  {
+   "slug": "pec-deck",
+   "name": "Contractora (pec deck)",
+   "description": "Aislamiento guiado de pecho.",
+   "primary": "chest",
+   "secondary": [],
+   "pattern": "fly",
+   "type": "isolation",
+   "equipment": [
+    "machine"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    10,
+    15
+   ],
+   "rest_seconds": 75,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Espalda apoyada, codos a la altura del pecho, junta los brazos sin encoger los hombros.",
+   "common_mistakes": [
+    "Peso excesivo con rango corto"
+   ]
+  },
+  {
+   "slug": "parallel-bar-dip",
+   "name": "Fondos en paralelas",
+   "description": "Empuje con peso corporal, exigente para hombros y codos.",
+   "primary": "chest",
+   "secondary": [
+    "triceps",
+    "shoulders"
+   ],
+   "pattern": "vertical_push",
+   "type": "compound",
+   "equipment": [
+    "bodyweight"
+   ],
+   "difficulty": 3,
+   "joint_stress": [
+    "shoulder",
+    "elbow"
+   ],
+   "reps": [
+    6,
+    12
+   ],
+   "rest_seconds": 120,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Inclina el tronco hacia delante para implicar el pecho, baja hasta que el hombro quede cerca del codo y sube sin bloquear de golpe.",
+   "common_mistakes": [
+    "Bajar demasiado",
+    "Balancearse"
+   ]
+  },
+  {
+   "slug": "lat-pulldown",
+   "name": "Jalón al pecho",
+   "description": "Tracción vertical en polea alta.",
+   "primary": "lats",
+   "secondary": [
+    "biceps",
+    "upper_back"
+   ],
+   "pattern": "vertical_pull",
+   "type": "compound",
+   "equipment": [
+    "cable"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    8,
+    12
+   ],
+   "rest_seconds": 90,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Agarre algo más ancho que los hombros, pecho alto, lleva la barra a la clavícula tirando con los codos.",
+   "common_mistakes": [
+    "Tirar con los brazos",
+    "Balancear el tronco",
+    "Bajar la barra tras la nuca"
+   ]
+  },
+  {
+   "slug": "assisted-pull-up",
+   "name": "Dominadas asistidas en máquina",
+   "description": "Dominada con ayuda ajustable, progresión hacia la dominada libre.",
+   "primary": "lats",
+   "secondary": [
+    "biceps",
+    "upper_back"
+   ],
+   "pattern": "vertical_pull",
+   "type": "compound",
+   "equipment": [
+    "machine"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    6,
+    12
+   ],
+   "rest_seconds": 120,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Parte desde brazos extendidos con hombros activos y sube hasta pasar la barbilla.",
+   "common_mistakes": [
+    "Impulso con las piernas",
+    "Rango parcial"
+   ]
+  },
+  {
+   "slug": "pull-up",
+   "name": "Dominadas",
+   "description": "Tracción vertical con peso corporal.",
+   "primary": "lats",
+   "secondary": [
+    "biceps",
+    "upper_back"
+   ],
+   "pattern": "vertical_pull",
+   "type": "compound",
+   "equipment": [
+    "bodyweight"
+   ],
+   "difficulty": 3,
+   "joint_stress": [
+    "shoulder",
+    "elbow"
+   ],
+   "reps": [
+    4,
+    10
+   ],
+   "rest_seconds": 150,
+   "rir": 2,
+   "sets": [
+    3,
+    5
+   ],
+   "technique": "Desde colgado activo, sube llevando el pecho hacia la barra y baja controlando.",
+   "common_mistakes": [
+    "Kipping descontrolado",
+    "Medias repeticiones"
+   ]
+  },
+  {
+   "slug": "straight-arm-pulldown",
+   "name": "Pullover en polea con brazos rectos",
+   "description": "Aislamiento de dorsal.",
+   "primary": "lats",
+   "secondary": [],
+   "pattern": "shoulder_extension",
+   "type": "isolation",
+   "equipment": [
+    "cable"
+   ],
+   "difficulty": 2,
+   "joint_stress": [],
+   "reps": [
+    10,
+    15
+   ],
+   "rest_seconds": 75,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Brazos casi rectos, baja la barra hasta los muslos contrayendo el dorsal, sin balancear.",
+   "common_mistakes": [
+    "Doblar los codos",
+    "Usar la espalda baja"
+   ]
+  },
+  {
+   "slug": "seated-cable-row",
+   "name": "Remo sentado en polea",
+   "description": "Tracción horizontal guiada.",
+   "primary": "upper_back",
+   "secondary": [
+    "lats",
+    "biceps",
+    "rear_delts"
+   ],
+   "pattern": "horizontal_pull",
+   "type": "compound",
+   "equipment": [
+    "cable"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    8,
+    12
+   ],
+   "rest_seconds": 90,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Tronco erguido, lleva el agarre al abdomen juntando escápulas y vuelve estirando sin redondear.",
+   "common_mistakes": [
+    "Balancear el tronco",
+    "Encoger hombros"
+   ]
+  },
+  {
+   "slug": "barbell-row",
+   "name": "Remo con barra",
+   "description": "Remo inclinado con barra.",
+   "primary": "upper_back",
+   "secondary": [
+    "lats",
+    "biceps",
+    "rear_delts"
+   ],
+   "pattern": "horizontal_pull",
+   "type": "compound",
+   "equipment": [
+    "barbell"
+   ],
+   "difficulty": 2,
+   "joint_stress": [
+    "lower_back"
+   ],
+   "reps": [
+    6,
+    10
+   ],
+   "rest_seconds": 120,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Bisagra de cadera con espalda neutra, tira de la barra al abdomen sin impulsarte con el tronco.",
+   "common_mistakes": [
+    "Espalda redondeada",
+    "Usar impulso"
+   ]
+  },
+  {
+   "slug": "one-arm-dumbbell-row",
+   "name": "Remo con mancuerna a una mano",
+   "description": "Remo unilateral apoyado en banco.",
+   "primary": "upper_back",
+   "secondary": [
+    "lats",
+    "biceps"
+   ],
+   "pattern": "horizontal_pull",
+   "type": "compound",
+   "equipment": [
+    "dumbbell",
+    "bench"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    8,
+    12
+   ],
+   "rest_seconds": 90,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Apoya mano y rodilla, tira del codo hacia la cadera con el tronco estable.",
+   "common_mistakes": [
+    "Rotar el tronco",
+    "Tirar con el bíceps"
+   ]
+  },
+  {
+   "slug": "chest-supported-row",
+   "name": "Remo con apoyo pectoral en máquina",
+   "description": "Remo guiado que elimina la carga lumbar.",
+   "primary": "upper_back",
+   "secondary": [
+    "lats",
+    "biceps",
+    "rear_delts"
+   ],
+   "pattern": "horizontal_pull",
+   "type": "compound",
+   "equipment": [
+    "machine"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    8,
+    14
+   ],
+   "rest_seconds": 90,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Pecho apoyado, tira de los agarres juntando escápulas y vuelve con control.",
+   "common_mistakes": [
+    "Despegar el pecho",
+    "Rango corto"
+   ]
+  },
+  {
+   "slug": "face-pull",
+   "name": "Face pull en polea",
+   "description": "Trabajo de deltoides posterior y escapular.",
+   "primary": "rear_delts",
+   "secondary": [
+    "upper_back"
+   ],
+   "pattern": "shoulder_horizontal_abduction",
+   "type": "isolation",
+   "equipment": [
+    "cable"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    12,
+    20
+   ],
+   "rest_seconds": 60,
+   "rir": 2,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Polea a la altura de la cara, tira hacia la frente separando las manos y rotando externamente.",
+   "common_mistakes": [
+    "Cargar demasiado y tirar con el tronco"
+   ]
+  },
+  {
+   "slug": "reverse-pec-deck",
+   "name": "Contractora inversa",
+   "description": "Aislamiento de deltoides posterior.",
+   "primary": "rear_delts",
+   "secondary": [
+    "upper_back"
+   ],
+   "pattern": "shoulder_horizontal_abduction",
+   "type": "isolation",
+   "equipment": [
+    "machine"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    12,
+    20
+   ],
+   "rest_seconds": 60,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Pecho apoyado, abre los brazos en horizontal sin encoger los hombros.",
+   "common_mistakes": [
+    "Usar impulso",
+    "Subir los hombros"
+   ]
+  },
+  {
+   "slug": "barbell-overhead-press",
+   "name": "Press militar con barra",
+   "description": "Empuje vertical de pie con barra.",
+   "primary": "shoulders",
+   "secondary": [
+    "triceps"
+   ],
+   "pattern": "vertical_push",
+   "type": "compound",
+   "equipment": [
+    "barbell",
+    "rack"
+   ],
+   "difficulty": 2,
+   "joint_stress": [
+    "shoulder",
+    "lower_back"
+   ],
+   "reps": [
+    5,
+    10
+   ],
+   "rest_seconds": 150,
+   "rir": 2,
+   "sets": [
+    3,
+    5
+   ],
+   "technique": "Glúteos y abdomen firmes, barra cerca de la cara, empuja hasta bloquear sobre la cabeza.",
+   "common_mistakes": [
+    "Arquear en exceso la zona lumbar",
+    "Empujar la barra hacia delante"
+   ]
+  },
+  {
+   "slug": "dumbbell-shoulder-press",
+   "name": "Press de hombros con mancuernas",
+   "description": "Press vertical sentado con mancuernas.",
+   "primary": "shoulders",
+   "secondary": [
+    "triceps"
+   ],
+   "pattern": "vertical_push",
+   "type": "compound",
+   "equipment": [
+    "dumbbell",
+    "bench"
+   ],
+   "difficulty": 1,
+   "joint_stress": [
+    "shoulder"
+   ],
+   "reps": [
+    6,
+    12
+   ],
+   "rest_seconds": 120,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Respaldo casi vertical, antebrazos verticales, sube sin chocar las mancuernas.",
+   "common_mistakes": [
+    "Arco lumbar excesivo",
+    "Codos muy atrás"
+   ]
+  },
+  {
+   "slug": "machine-shoulder-press",
+   "name": "Press de hombros en máquina",
+   "description": "Press vertical guiado.",
+   "primary": "shoulders",
+   "secondary": [
+    "triceps"
+   ],
+   "pattern": "vertical_push",
+   "type": "compound",
+   "equipment": [
+    "machine"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    8,
+    15
+   ],
+   "rest_seconds": 90,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Ajusta el asiento para empezar a la altura de las orejas y empuja sin encoger los hombros.",
+   "common_mistakes": [
+    "Asiento bajo o alto",
+    "Rango parcial"
+   ]
+  },
+  {
+   "slug": "dumbbell-lateral-raise",
+   "name": "Elevaciones laterales con mancuernas",
+   "description": "Aislamiento del deltoides lateral.",
+   "primary": "shoulders",
+   "secondary": [],
+   "pattern": "shoulder_abduction",
+   "type": "isolation",
+   "equipment": [
+    "dumbbell"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    10,
+    20
+   ],
+   "rest_seconds": 60,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Eleva los brazos hasta la altura de los hombros con codos ligeramente flexionados y baja lento.",
+   "common_mistakes": [
+    "Usar impulso",
+    "Subir por encima de los hombros encogiendo trapecios"
+   ]
+  },
+  {
+   "slug": "cable-lateral-raise",
+   "name": "Elevaciones laterales en polea",
+   "description": "Elevación lateral con tensión constante.",
+   "primary": "shoulders",
+   "secondary": [],
+   "pattern": "shoulder_abduction",
+   "type": "isolation",
+   "equipment": [
+    "cable"
+   ],
+   "difficulty": 2,
+   "joint_stress": [],
+   "reps": [
+    10,
+    20
+   ],
+   "rest_seconds": 60,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Polea baja cruzada, eleva el brazo lateralmente con el hombro relajado.",
+   "common_mistakes": [
+    "Balancear el cuerpo"
+   ]
+  },
+  {
+   "slug": "dumbbell-curl",
+   "name": "Curl con mancuernas",
+   "description": "Flexión de codo con mancuernas.",
+   "primary": "biceps",
+   "secondary": [],
+   "pattern": "elbow_flexion",
+   "type": "isolation",
+   "equipment": [
+    "dumbbell"
+   ],
+   "difficulty": 1,
+   "joint_stress": [
+    "elbow"
+   ],
+   "reps": [
+    8,
+    15
+   ],
+   "rest_seconds": 60,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Codos pegados al tronco, sube sin balancear y baja controlando.",
+   "common_mistakes": [
+    "Balanceo del cuerpo",
+    "Codos adelantados"
+   ]
+  },
+  {
+   "slug": "barbell-curl",
+   "name": "Curl con barra",
+   "description": "Flexión de codo con barra.",
+   "primary": "biceps",
+   "secondary": [],
+   "pattern": "elbow_flexion",
+   "type": "isolation",
+   "equipment": [
+    "barbell"
+   ],
+   "difficulty": 1,
+   "joint_stress": [
+    "elbow",
+    "wrist"
+   ],
+   "reps": [
+    6,
+    12
+   ],
+   "rest_seconds": 75,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Agarre al ancho de los hombros, codos fijos, sube sin impulso.",
+   "common_mistakes": [
+    "Usar la espalda",
+    "Rango corto"
+   ]
+  },
+  {
+   "slug": "cable-curl",
+   "name": "Curl en polea",
+   "description": "Curl con tensión constante.",
+   "primary": "biceps",
+   "secondary": [],
+   "pattern": "elbow_flexion",
+   "type": "isolation",
+   "equipment": [
+    "cable"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    10,
+    15
+   ],
+   "rest_seconds": 60,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Codos pegados y muñecas neutras, contrae arriba un instante.",
+   "common_mistakes": [
+    "Dejar caer la carga"
+   ]
+  },
+  {
+   "slug": "hammer-curl",
+   "name": "Curl martillo",
+   "description": "Curl con agarre neutro, implica braquial y braquiorradial.",
+   "primary": "biceps",
+   "secondary": [],
+   "pattern": "elbow_flexion",
+   "type": "isolation",
+   "equipment": [
+    "dumbbell"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    8,
+    15
+   ],
+   "rest_seconds": 60,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Agarre neutro, codos quietos, sube sin rotar la muñeca.",
+   "common_mistakes": [
+    "Balanceo"
+   ]
+  },
+  {
+   "slug": "triceps-pushdown",
+   "name": "Extensión de tríceps en polea",
+   "description": "Extensión de codo en polea alta.",
+   "primary": "triceps",
+   "secondary": [],
+   "pattern": "elbow_extension",
+   "type": "isolation",
+   "equipment": [
+    "cable"
+   ],
+   "difficulty": 1,
+   "joint_stress": [
+    "elbow"
+   ],
+   "reps": [
+    10,
+    15
+   ],
+   "rest_seconds": 60,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Codos pegados al tronco, extiende por completo sin mover los hombros.",
+   "common_mistakes": [
+    "Inclinar el cuerpo sobre la barra",
+    "Codos abiertos"
+   ]
+  },
+  {
+   "slug": "overhead-cable-extension",
+   "name": "Extensión de tríceps sobre la cabeza en polea",
+   "description": "Extensión con el brazo elevado que estira la cabeza larga.",
+   "primary": "triceps",
+   "secondary": [],
+   "pattern": "elbow_extension",
+   "type": "isolation",
+   "equipment": [
+    "cable"
+   ],
+   "difficulty": 2,
+   "joint_stress": [
+    "elbow",
+    "shoulder"
+   ],
+   "reps": [
+    10,
+    15
+   ],
+   "rest_seconds": 60,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Codos apuntando al frente, extiende sin arquear la espalda.",
+   "common_mistakes": [
+    "Arquear la zona lumbar",
+    "Abrir los codos"
+   ]
+  },
+  {
+   "slug": "ez-skull-crusher",
+   "name": "Press francés con barra",
+   "description": "Extensión de tríceps tumbado.",
+   "primary": "triceps",
+   "secondary": [],
+   "pattern": "elbow_extension",
+   "type": "isolation",
+   "equipment": [
+    "barbell",
+    "bench"
+   ],
+   "difficulty": 2,
+   "joint_stress": [
+    "elbow"
+   ],
+   "reps": [
+    8,
+    12
+   ],
+   "rest_seconds": 75,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Codos fijos apuntando al techo, baja la barra hacia la frente y extiende.",
+   "common_mistakes": [
+    "Abrir los codos",
+    "Carga excesiva"
+   ]
+  },
+  {
+   "slug": "bench-dip",
+   "name": "Fondos en banco",
+   "description": "Fondos con apoyo de manos en banco.",
+   "primary": "triceps",
+   "secondary": [
+    "chest",
+    "shoulders"
+   ],
+   "pattern": "elbow_extension",
+   "type": "compound",
+   "equipment": [
+    "bodyweight",
+    "bench"
+   ],
+   "difficulty": 1,
+   "joint_stress": [
+    "shoulder",
+    "wrist"
+   ],
+   "reps": [
+    8,
+    15
+   ],
+   "rest_seconds": 75,
+   "rir": 2,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Espalda cerca del banco, baja hasta unos 90° de codo sin elevar los hombros.",
+   "common_mistakes": [
+    "Bajar demasiado",
+    "Alejarse del banco"
+   ]
+  },
+  {
+   "slug": "barbell-back-squat",
+   "name": "Sentadilla trasera con barra",
+   "description": "Sentadilla básica con barra en la espalda.",
+   "primary": "quads",
+   "secondary": [
+    "glutes",
+    "hamstrings"
+   ],
+   "pattern": "squat",
+   "type": "compound",
+   "equipment": [
+    "barbell",
+    "rack"
+   ],
+   "difficulty": 2,
+   "joint_stress": [
+    "knee",
+    "lower_back",
+    "hip"
+   ],
+   "reps": [
+    5,
+    10
+   ],
+   "rest_seconds": 180,
+   "rir": 2,
+   "sets": [
+    3,
+    5
+   ],
+   "technique": "Pies al ancho de hombros, tronco firme, baja con rodillas siguiendo la línea de los pies y sube empujando el suelo.",
+   "common_mistakes": [
+    "Rodillas hacia dentro",
+    "Redondear la zona lumbar",
+    "Talones despegados"
+   ]
+  },
+  {
+   "slug": "goblet-squat",
+   "name": "Sentadilla goblet",
+   "description": "Sentadilla con mancuerna al pecho, muy buena para aprender el patrón.",
+   "primary": "quads",
+   "secondary": [
+    "glutes"
+   ],
+   "pattern": "squat",
+   "type": "compound",
+   "equipment": [
+    "dumbbell"
+   ],
+   "difficulty": 1,
+   "joint_stress": [
+    "knee"
+   ],
+   "reps": [
+    8,
+    15
+   ],
+   "rest_seconds": 90,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Mancuerna pegada al pecho, tronco erguido, baja entre las rodillas.",
+   "common_mistakes": [
+    "Inclinarse hacia delante",
+    "Rodillas hacia dentro"
+   ]
+  },
+  {
+   "slug": "leg-press",
+   "name": "Prensa de piernas",
+   "description": "Empuje de piernas guiado.",
+   "primary": "quads",
+   "secondary": [
+    "glutes",
+    "hamstrings"
+   ],
+   "pattern": "squat",
+   "type": "compound",
+   "equipment": [
+    "machine"
+   ],
+   "difficulty": 1,
+   "joint_stress": [
+    "knee"
+   ],
+   "reps": [
+    8,
+    15
+   ],
+   "rest_seconds": 120,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Espalda y glúteos apoyados, baja hasta unos 90° de rodilla sin que la pelvis se levante.",
+   "common_mistakes": [
+    "Despegar la pelvis",
+    "Bloquear rodillas bruscamente"
+   ]
+  },
+  {
+   "slug": "hack-squat",
+   "name": "Sentadilla hack en máquina",
+   "description": "Sentadilla guiada con énfasis en cuádriceps.",
+   "primary": "quads",
+   "secondary": [
+    "glutes"
+   ],
+   "pattern": "squat",
+   "type": "compound",
+   "equipment": [
+    "machine"
+   ],
+   "difficulty": 2,
+   "joint_stress": [
+    "knee"
+   ],
+   "reps": [
+    8,
+    12
+   ],
+   "rest_seconds": 120,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Espalda apoyada, pies a media altura, baja controlando y sube sin bloquear.",
+   "common_mistakes": [
+    "Rango corto",
+    "Talones despegados"
+   ]
+  },
+  {
+   "slug": "bodyweight-squat",
+   "name": "Sentadilla con peso corporal",
+   "description": "Sentadilla sin carga, base para progresar.",
+   "primary": "quads",
+   "secondary": [
+    "glutes"
+   ],
+   "pattern": "squat",
+   "type": "compound",
+   "equipment": [
+    "bodyweight"
+   ],
+   "difficulty": 1,
+   "joint_stress": [
+    "knee"
+   ],
+   "reps": [
+    10,
+    25
+   ],
+   "rest_seconds": 60,
+   "rir": 3,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Pies al ancho de hombros, pecho alto, baja con control.",
+   "common_mistakes": [
+    "Rodillas hacia dentro"
+   ]
+  },
+  {
+   "slug": "leg-extension",
+   "name": "Extensión de cuádriceps",
+   "description": "Aislamiento de cuádriceps.",
+   "primary": "quads",
+   "secondary": [],
+   "pattern": "knee_extension",
+   "type": "isolation",
+   "equipment": [
+    "machine"
+   ],
+   "difficulty": 1,
+   "joint_stress": [
+    "knee"
+   ],
+   "reps": [
+    10,
+    15
+   ],
+   "rest_seconds": 75,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Ajusta el respaldo, extiende hasta casi bloquear y baja lento.",
+   "common_mistakes": [
+    "Balanceo",
+    "Carga excesiva"
+   ]
+  },
+  {
+   "slug": "walking-lunge",
+   "name": "Zancadas caminando con mancuernas",
+   "description": "Zancada dinámica.",
+   "primary": "quads",
+   "secondary": [
+    "glutes",
+    "hamstrings"
+   ],
+   "pattern": "lunge",
+   "type": "compound",
+   "equipment": [
+    "dumbbell"
+   ],
+   "difficulty": 2,
+   "joint_stress": [
+    "knee",
+    "hip"
+   ],
+   "reps": [
+    8,
+    14
+   ],
+   "rest_seconds": 90,
+   "rir": 2,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Paso largo, tronco erguido, rodilla delantera alineada con el pie.",
+   "common_mistakes": [
+    "Paso demasiado corto",
+    "Rodilla colapsando hacia dentro"
+   ]
+  },
+  {
+   "slug": "bulgarian-split-squat",
+   "name": "Sentadilla búlgara",
+   "description": "Sentadilla unilateral con pie trasero elevado.",
+   "primary": "quads",
+   "secondary": [
+    "glutes",
+    "hamstrings"
+   ],
+   "pattern": "lunge",
+   "type": "compound",
+   "equipment": [
+    "dumbbell",
+    "bench"
+   ],
+   "difficulty": 3,
+   "joint_stress": [
+    "knee",
+    "hip"
+   ],
+   "reps": [
+    8,
+    12
+   ],
+   "rest_seconds": 90,
+   "rir": 2,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Pie trasero en banco, desciende en vertical con la pierna delantera cargando.",
+   "common_mistakes": [
+    "Pie delantero demasiado cerca",
+    "Perder el equilibrio por carga excesiva"
+   ]
+  },
+  {
+   "slug": "barbell-romanian-deadlift",
+   "name": "Peso muerto rumano con barra",
+   "description": "Bisagra de cadera con barra, énfasis en isquios y glúteos.",
+   "primary": "hamstrings",
+   "secondary": [
+    "glutes",
+    "lower_back"
+   ],
+   "pattern": "hinge",
+   "type": "compound",
+   "equipment": [
+    "barbell"
+   ],
+   "difficulty": 2,
+   "joint_stress": [
+    "lower_back",
+    "hip"
+   ],
+   "reps": [
+    6,
+    12
+   ],
+   "rest_seconds": 150,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Rodillas ligeramente flexionadas, lleva la cadera atrás con la barra pegada a las piernas y espalda neutra.",
+   "common_mistakes": [
+    "Redondear la espalda",
+    "Flexionar demasiado las rodillas (se convierte en sentadilla)"
+   ]
+  },
+  {
+   "slug": "dumbbell-romanian-deadlift",
+   "name": "Peso muerto rumano con mancuernas",
+   "description": "Bisagra de cadera accesible con mancuernas.",
+   "primary": "hamstrings",
+   "secondary": [
+    "glutes",
+    "lower_back"
+   ],
+   "pattern": "hinge",
+   "type": "compound",
+   "equipment": [
+    "dumbbell"
+   ],
+   "difficulty": 1,
+   "joint_stress": [
+    "lower_back"
+   ],
+   "reps": [
+    8,
+    15
+   ],
+   "rest_seconds": 120,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Empuja la cadera atrás, mancuernas cerca del cuerpo, baja hasta sentir estiramiento en isquios.",
+   "common_mistakes": [
+    "Espalda redondeada",
+    "Mancuernas alejadas"
+   ]
+  },
+  {
+   "slug": "conventional-deadlift",
+   "name": "Peso muerto convencional",
+   "description": "Levantamiento del suelo con barra; ejercicio de cuerpo completo.",
+   "primary": "hamstrings",
+   "secondary": [
+    "glutes",
+    "lower_back",
+    "upper_back"
+   ],
+   "pattern": "hinge",
+   "type": "compound",
+   "equipment": [
+    "barbell"
+   ],
+   "difficulty": 3,
+   "joint_stress": [
+    "lower_back",
+    "hip"
+   ],
+   "reps": [
+    3,
+    8
+   ],
+   "rest_seconds": 180,
+   "rir": 2,
+   "sets": [
+    3,
+    5
+   ],
+   "technique": "Barra sobre el medio del pie, espalda neutra, empuja el suelo y bloquea cadera y rodillas a la vez.",
+   "common_mistakes": [
+    "Tirar con la espalda",
+    "Barra alejada del cuerpo"
+   ]
+  },
+  {
+   "slug": "seated-leg-curl",
+   "name": "Curl femoral sentado",
+   "description": "Aislamiento de isquiotibiales.",
+   "primary": "hamstrings",
+   "secondary": [],
+   "pattern": "knee_flexion",
+   "type": "isolation",
+   "equipment": [
+    "machine"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    8,
+    15
+   ],
+   "rest_seconds": 75,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Ajusta el respaldo y el rodillo, flexiona hasta el máximo y vuelve lento.",
+   "common_mistakes": [
+    "Levantar la cadera",
+    "Carga excesiva con rango corto"
+   ]
+  },
+  {
+   "slug": "lying-leg-curl",
+   "name": "Curl femoral tumbado",
+   "description": "Aislamiento de isquiotibiales tumbado.",
+   "primary": "hamstrings",
+   "secondary": [],
+   "pattern": "knee_flexion",
+   "type": "isolation",
+   "equipment": [
+    "machine"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    8,
+    15
+   ],
+   "rest_seconds": 75,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Cadera pegada al banco, flexiona sin arquear la espalda.",
+   "common_mistakes": [
+    "Despegar la cadera",
+    "Balanceo"
+   ]
+  },
+  {
+   "slug": "barbell-hip-thrust",
+   "name": "Hip thrust con barra",
+   "description": "Extensión de cadera con la espalda apoyada en banco.",
+   "primary": "glutes",
+   "secondary": [
+    "hamstrings"
+   ],
+   "pattern": "hip_extension",
+   "type": "compound",
+   "equipment": [
+    "barbell",
+    "bench"
+   ],
+   "difficulty": 2,
+   "joint_stress": [
+    "lower_back"
+   ],
+   "reps": [
+    6,
+    12
+   ],
+   "rest_seconds": 120,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Escápulas en el borde del banco, barbilla recogida, sube hasta alinear tronco y muslos y contrae.",
+   "common_mistakes": [
+    "Hiperextender la zona lumbar",
+    "Pies demasiado lejos o cerca"
+   ]
+  },
+  {
+   "slug": "glute-bridge",
+   "name": "Puente de glúteos",
+   "description": "Extensión de cadera con peso corporal.",
+   "primary": "glutes",
+   "secondary": [
+    "hamstrings"
+   ],
+   "pattern": "hip_extension",
+   "type": "compound",
+   "equipment": [
+    "bodyweight"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    10,
+    20
+   ],
+   "rest_seconds": 60,
+   "rir": 2,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Tumbado, pies cerca de los glúteos, sube la cadera contrayendo y baja con control.",
+   "common_mistakes": [
+    "Arquear la zona lumbar"
+   ]
+  },
+  {
+   "slug": "cable-glute-kickback",
+   "name": "Patada de glúteo en polea",
+   "description": "Aislamiento de glúteo en polea baja.",
+   "primary": "glutes",
+   "secondary": [],
+   "pattern": "hip_extension",
+   "type": "isolation",
+   "equipment": [
+    "cable"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    10,
+    20
+   ],
+   "rest_seconds": 60,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Cuerpo estable, lleva la pierna atrás sin rotar ni arquear la espalda.",
+   "common_mistakes": [
+    "Balancear el tronco"
+   ]
+  },
+  {
+   "slug": "standing-calf-raise",
+   "name": "Elevación de talones de pie en máquina",
+   "description": "Trabajo de gemelos con la rodilla extendida.",
+   "primary": "calves",
+   "secondary": [],
+   "pattern": "plantar_flexion",
+   "type": "isolation",
+   "equipment": [
+    "machine"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    8,
+    15
+   ],
+   "rest_seconds": 60,
+   "rir": 1,
+   "sets": [
+    3,
+    5
+   ],
+   "technique": "Estira completamente abajo, sube a la máxima altura y pausa un instante.",
+   "common_mistakes": [
+    "Rebotes",
+    "Rango corto"
+   ]
+  },
+  {
+   "slug": "seated-calf-raise",
+   "name": "Elevación de talones sentado",
+   "description": "Trabajo de sóleo con la rodilla flexionada.",
+   "primary": "calves",
+   "secondary": [],
+   "pattern": "plantar_flexion",
+   "type": "isolation",
+   "equipment": [
+    "machine"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    10,
+    20
+   ],
+   "rest_seconds": 60,
+   "rir": 1,
+   "sets": [
+    3,
+    5
+   ],
+   "technique": "Rodillas a 90°, recorrido completo y controlado.",
+   "common_mistakes": [
+    "Rebotes",
+    "Rango parcial"
+   ]
+  },
+  {
+   "slug": "bodyweight-calf-raise",
+   "name": "Elevación de talones con peso corporal",
+   "description": "Elevación de talones sin carga, en escalón o suelo.",
+   "primary": "calves",
+   "secondary": [],
+   "pattern": "plantar_flexion",
+   "type": "isolation",
+   "equipment": [
+    "bodyweight"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    12,
+    25
+   ],
+   "rest_seconds": 45,
+   "rir": 2,
+   "sets": [
+    3,
+    4
+   ],
+   "technique": "Sube de puntillas todo lo posible y baja lento.",
+   "common_mistakes": [
+    "Movimientos rápidos"
+   ]
+  },
+  {
+   "slug": "plank",
+   "name": "Plancha",
+   "description": "Isométrico de core (las 'repeticiones' son segundos).",
+   "primary": "abs",
+   "secondary": [],
+   "pattern": "trunk_stability",
+   "type": "isolation",
+   "equipment": [
+    "bodyweight"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    20,
+    60
+   ],
+   "rest_seconds": 45,
+   "rir": 3,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Cuerpo en línea recta, abdomen y glúteos contraídos, respira de forma continua.",
+   "common_mistakes": [
+    "Caderas caídas o elevadas",
+    "Aguantar la respiración"
+   ]
+  },
+  {
+   "slug": "cable-crunch",
+   "name": "Crunch en polea",
+   "description": "Flexión de tronco con resistencia.",
+   "primary": "abs",
+   "secondary": [],
+   "pattern": "trunk_flexion",
+   "type": "isolation",
+   "equipment": [
+    "cable"
+   ],
+   "difficulty": 1,
+   "joint_stress": [
+    "lower_back"
+   ],
+   "reps": [
+    10,
+    20
+   ],
+   "rest_seconds": 60,
+   "rir": 1,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "De rodillas, flexiona la columna llevando las costillas hacia la pelvis, sin tirar con los brazos.",
+   "common_mistakes": [
+    "Tirar con los brazos",
+    "Mover solo la cadera"
+   ]
+  },
+  {
+   "slug": "hanging-knee-raise",
+   "name": "Elevación de rodillas colgado",
+   "description": "Flexión de cadera y tronco colgado de una barra.",
+   "primary": "abs",
+   "secondary": [],
+   "pattern": "trunk_flexion",
+   "type": "isolation",
+   "equipment": [
+    "bodyweight"
+   ],
+   "difficulty": 2,
+   "joint_stress": [
+    "shoulder"
+   ],
+   "reps": [
+    8,
+    15
+   ],
+   "rest_seconds": 60,
+   "rir": 2,
+   "sets": [
+    2,
+    4
+   ],
+   "technique": "Evita balancearte, sube las rodillas curvando la pelvis.",
+   "common_mistakes": [
+    "Balanceo",
+    "Solo flexionar cadera"
+   ]
+  },
+  {
+   "slug": "dead-bug",
+   "name": "Dead bug",
+   "description": "Control del core tumbado, muy apto para empezar.",
+   "primary": "abs",
+   "secondary": [],
+   "pattern": "trunk_stability",
+   "type": "isolation",
+   "equipment": [
+    "bodyweight"
+   ],
+   "difficulty": 1,
+   "joint_stress": [],
+   "reps": [
+    8,
+    16
+   ],
+   "rest_seconds": 45,
+   "rir": 3,
+   "sets": [
+    2,
+    3
+   ],
+   "technique": "Lumbar pegada al suelo, extiende brazo y pierna contrarios lentamente.",
+   "common_mistakes": [
+    "Despegar la zona lumbar",
+    "Ir demasiado rápido"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,169 @@
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { http, type Member, type PlanSession, type PlanSummary, type SportProfile, type WorkoutLogData, type WorkoutPlan } from "../api";
+import { useApi } from "../hooks";
+import { Alert, Badge, Button, Card, Field, Input, ProgressBar, Select, StatCard, Textarea, WorkoutCard } from "../ui";
+import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
+import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE, ROLE } from "./labels";
+import { ProgressPanel } from "./Progress";
+
+/** Formulario del perfil deportivo. `base` = "/members/{id}" (personal) o "/me" (socio). */
+export function ProfileForm({ base, profile, onSaved }: { base: string; profile: SportProfile | null; onSaved: () => void }) {
+  const [f, setF] = useState({
+    goal: profile?.goal ?? "hypertrophy", experience_level: profile?.experience_level ?? "beginner",
+    days_per_week: String(profile?.days_per_week ?? 3), session_minutes: String(profile?.session_minutes ?? 60),
+    equipment: profile?.equipment ?? Object.keys(EQUIPMENT), limitations: profile?.limitations ?? [],
+    limitations_note: profile?.limitations_note ?? "", height_cm: profile?.height_cm?.toString() ?? "", weight_kg: profile?.weight_kg?.toString() ?? "",
+    sports_history: profile?.sports_history ?? "", consent: Boolean(profile),
+  });
+  const { run, busy, error } = useAction();
+  const toggle = (key: "equipment" | "limitations", v: string) => setF({ ...f, [key]: f[key].includes(v) ? f[key].filter((x) => x !== v) : [...f[key], v] });
+  const submit = async () => {
+    const body = {
+      goal: f.goal, experience_level: f.experience_level, days_per_week: Number(f.days_per_week), session_minutes: Number(f.session_minutes),
+      equipment: f.equipment, limitations: f.limitations, limitations_note: f.limitations_note || null,
+      height_cm: f.height_cm ? Number(f.height_cm) : null, weight_kg: f.weight_kg ? Number(f.weight_kg) : null,
+      sports_history: f.sports_history || null, health_data_consent: f.consent,
+    };
+    if (await run(() => http.put(`${base}/sport-profile`, body))) onSaved();
+  };
+  const chips = (key: "equipment" | "limitations", labels: Record<string, string>) => (
+    <div className="row">{Object.entries(labels).map(([k, v]) => (
+      <label key={k} className={`badge ${f[key].includes(k) ? "primary" : ""}`} style={{ cursor: "pointer" }}>
+        <input type="checkbox" className="sr-only" checked={f[key].includes(k)} onChange={() => toggle(key, k)} />{v}
+      </label>))}</div>
+  );
+  return (
+    <FormBody onSubmit={submit} busy={busy} error={error} submitLabel="Guardar perfil">
+      <div className="grid two" style={{ gap: "var(--space-3)" }}>
+        <Field label="Objetivo"><Select value={f.goal} onChange={(e) => setF({ ...f, goal: e.target.value })}>{Object.entries(GOALS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+        <Field label="Experiencia"><Select value={f.experience_level} onChange={(e) => setF({ ...f, experience_level: e.target.value })}>{Object.entries(LEVELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+        <Field label="Días por semana"><Input type="number" min="1" max="7" required value={f.days_per_week} onChange={(e) => setF({ ...f, days_per_week: e.target.value })} /></Field>
+        <Field label="Minutos por sesión"><Input type="number" min="15" max="240" required value={f.session_minutes} onChange={(e) => setF({ ...f, session_minutes: e.target.value })} /></Field>
+        <Field label="Altura (cm)"><Input type="number" min="80" max="250" step="0.1" value={f.height_cm} onChange={(e) => setF({ ...f, height_cm: e.target.value })} /></Field>
+        <Field label="Peso (kg)"><Input type="number" min="25" max="400" step="0.1" value={f.weight_kg} onChange={(e) => setF({ ...f, weight_kg: e.target.value })} /></Field>
+      </div>
+      <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="muted" style={{ fontSize: ".85rem", marginBottom: 6 }}>Material disponible</legend>{chips("equipment", EQUIPMENT)}</fieldset>
+      <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="muted" style={{ fontSize: ".85rem", marginBottom: 6 }}>Zonas con molestias o limitaciones (se evitarán ejercicios que las carguen)</legend>{chips("limitations", JOINTS)}</fieldset>
+      <Field label="Notas sobre limitaciones"><Input value={f.limitations_note} onChange={(e) => setF({ ...f, limitations_note: e.target.value })} /></Field>
+      <Field label="Historial deportivo"><Textarea value={f.sports_history} onChange={(e) => setF({ ...f, sports_history: e.target.value })} /></Field>
+      <label className="row"><input type="checkbox" required checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} />
+        <span>Consiento el tratamiento de mis datos de salud (peso, altura, limitaciones) para personalizar mi entrenamiento.</span></label>
+      <Alert tone="info">Las rutinas son orientativas y no sustituyen a un profesional sanitario. TranIA no realiza diagnósticos.</Alert>
+    </FormBody>
+  );
+}
+
+/** Rutina completa con las sesiones, series y justificación de las decisiones. */
+export function PlanView({ plan, onStart }: { plan: WorkoutPlan; onStart?: (s: PlanSession) => void }) {
+  return (
+    <div className="stack">
+      <div className="row between"><div><h2>{plan.name}</h2><p className="muted">Generada el {dateFmt(plan.created_at)} · motor {plan.generator_version}</p></div><Badge tone={plan.status === "active" ? "success" : "neutral"}>{plan.status === "active" ? "Activa" : "Archivada"}</Badge></div>
+      <div className="grid two">
+        {plan.sessions.map((s) => (
+          <Card key={s.id} title={<>Día {s.day_index} · {s.name}</>} action={<span className="muted num">{s.est_minutes} min</span>}>
+            {onStart && plan.status === "active" && <Button style={{ marginBottom: "var(--space-3)" }} onClick={() => onStart(s)}>Empezar sesión</Button>}
+            <ol style={{ margin: 0, paddingLeft: "1.1rem", display: "grid", gap: "var(--space-3)" }}>
+              {s.exercises.map((e) => (
+                <li key={e.id}>
+                  <div className="row between"><strong>{e.exercise_name}</strong><Badge tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>{ROLE[e.role]}</Badge></div>
+                  <div className="muted" style={{ fontSize: ".85rem" }}><span className="num" style={{ color: "var(--color-text-primary)" }}>{e.sets} × {e.reps_min === e.reps_max ? e.reps_min : `${e.reps_min}–${e.reps_max}`}</span> · descanso {e.rest_seconds}s · RIR {e.rir_target}</div>
+                </li>))}
+            </ol>
+          </Card>))}
+      </div>
+      <Card title="Series semanales por músculo">
+        <div className="stack" style={{ gap: "var(--space-3)" }}>{Object.entries(plan.weekly_sets).map(([m, v]) => (
+          <div key={m}><div className="row between"><span>{MUSCLE[m] ?? m}</span><span className="num">{v}</span></div><ProgressBar tone="info" label={`Series de ${MUSCLE[m] ?? m}`} value={v} max={20} /></div>))}</div>
+      </Card>
+      <Card title="¿Por qué esta rutina?">
+        <ul style={{ margin: 0, paddingLeft: "1.1rem", display: "grid", gap: "var(--space-2)" }}>{plan.rationale.map((d, i) => <li key={i}>{d.message}</li>)}</ul>
+      </Card>
+      {plan.warnings.length > 0 && <div className="stack" style={{ gap: "var(--space-2)" }}>{plan.warnings.map((w, i) => <Alert key={i} tone={i === plan.warnings.length - 1 ? "info" : "warning"}>{w}</Alert>)}</div>}
+    </div>
+  );
+}
+
+function usePlanBlock(base: string) {
+  const profile = useApi<SportProfile>(`${base}/sport-profile`);
+  const plans = useApi<PlanSummary[]>(`${base === "/me" ? "/me" : base}/workout-plans`);
+  const active = plans.data?.find((p) => p.status === "active");
+  const full = useApi<WorkoutPlan>(active ? `/workout-plans/${active.id}` : null);
+  const act = useAction();
+  const generate = async () => { if (await act.run(() => http.post(`${base}/workout-plans/generate`))) { plans.reload(); full.reload(); } };
+  const noProfile = profile.error !== null && /perfil/i.test(profile.error);
+  return { profile, plans, active, full, act, generate, noProfile };
+}
+
+/** Pantalla del personal: perfil deportivo + rutina de un socio. */
+export function MemberTraining() {
+  const { id } = useParams();
+  const member = useApi<Member>(`/members/${id}`);
+  const t = usePlanBlock(`/members/${id}`);
+  const [editing, setEditing] = useState(false);
+  return (
+    <>
+      <PageHead title={member.data ? `${member.data.first_name} ${member.data.last_name}` : "Socio"} subtitle="Perfil deportivo y rutina" action={<Link className="btn secondary" to="/members">Volver a socios</Link>} />
+      <Loading error={member.error} loading={member.loading} />
+      <Card title="Perfil deportivo" action={t.profile.data && !editing && <Button size="sm" variant="secondary" icon="edit" onClick={() => setEditing(true)}>Editar</Button>}>
+        {t.profile.loading ? <p className="muted">Cargando…</p> : (editing || t.noProfile) ? (
+          <ProfileForm base={`/members/${id}`} profile={t.profile.data} onSaved={() => { setEditing(false); t.profile.reload(); }} />
+        ) : t.profile.data ? (
+          <div className="grid kpis">
+            <StatCard label="Objetivo" value={GOALS[t.profile.data.goal]} tone="accent" />
+            <StatCard label="Experiencia" value={LEVELS[t.profile.data.experience_level]} />
+            <StatCard label="Disponibilidad" value={`${t.profile.data.days_per_week} d`} hint={`${t.profile.data.session_minutes} min por sesión`} tone="info" />
+            <StatCard label="Limitaciones" value={t.profile.data.limitations.length || "—"} hint={t.profile.data.limitations.map((l) => JOINTS[l]).join(", ")} />
+          </div>
+        ) : <Alert tone="danger">{t.profile.error}</Alert>}
+      </Card>
+      {t.profile.data && !editing && (
+        <>
+          <div className="row"><Button icon="activity" disabled={t.act.busy} onClick={t.generate}>{t.active ? "Generar nueva rutina" : "Generar rutina"}</Button>
+            {t.active && <span className="muted">La rutina activa actual se archivará.</span>}</div>
+          {t.act.error && <Alert tone="danger">{t.act.error}</Alert>}
+          {t.full.data && <PlanView plan={t.full.data} />}
+          <ProgressPanel base={`/members/${id}`} canResolve />
+        </>
+      )}
+    </>
+  );
+}
+
+/** Pestaña «Entrenar» del socio. */
+export function MyTraining() {
+  const t = usePlanBlock("/me");
+  const [editing, setEditing] = useState(false);
+  const nav = useNavigate();
+  const current = useApi<WorkoutLogData | null>("/me/workouts/current");
+  const plan = t.full.data;
+  const next = plan?.sessions[0];
+  const startAct = useAction();
+  const start = async (s: PlanSession) => {
+    let id: string | null = null;
+    if (await startAct.run(async () => { id = (await http.post<WorkoutLogData>("/me/workouts/start", { session_id: s.id })).id; }) && id) nav(`/training/session/${id}`);
+  };
+  return (
+    <>
+      <PageHead title="Entrenar" subtitle="Tu plan personalizado" />
+      {t.profile.loading ? <p className="muted">Cargando…</p> : (editing || t.noProfile) ? (
+        <Card title={t.noProfile ? "Cuéntanos sobre ti" : "Editar perfil"}><ProfileForm base="/me" profile={t.profile.data} onSaved={() => { setEditing(false); t.profile.reload(); }} /></Card>
+      ) : t.profile.error ? <Alert tone="danger">{t.profile.error}</Alert> : (
+        <>
+          {current.data && <Alert tone="info">Tienes una sesión en curso: <strong>{current.data.session_name}</strong>. <Button size="sm" onClick={() => nav(`/training/session/${current.data!.id}`)}>Continuar</Button></Alert>}
+          {startAct.error && <Alert tone="danger">{startAct.error}</Alert>}
+          {next && <WorkoutCard title={next.name} exercises={next.exercises.length} minutes={next.est_minutes} action={<Button size="lg" onClick={() => start(next)}>Empezar sesión</Button>} />}
+          <div className="row">
+            <Button icon="activity" disabled={t.act.busy} onClick={t.generate}>{t.active ? "Regenerar mi rutina" : "Generar mi rutina"}</Button>
+            <Button variant="secondary" icon="edit" onClick={() => setEditing(true)}>Editar perfil</Button>
+          </div>
+          {t.act.error && <Alert tone="danger">{t.act.error}</Alert>}
+          {plan && <PlanView plan={plan} onStart={start} />}
+          {plan && <ProgressPanel base="/me" canResolve />}
+          {!plan && !t.plans.loading && <Alert tone="info">Aún no tienes rutina. Genera la primera con el botón de arriba.</Alert>}
+        </>
+      )}
+    </>
+  );
+}
+

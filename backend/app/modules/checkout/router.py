@@ -1,0 +1,171 @@
+import uuid
+from datetime import UTC, date, datetime, timedelta
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import BaseModel
+from sqlalchemy import select
+
+from app.core import audit
+from app.core.config import get_settings
+from app.core.deps import DbSession, require
+from app.core.permissions import Permission
+from app.core.tenancy import member_of
+from app.models import CheckoutSession, Gym, Member, Membership, MembershipPlan, Payment, User
+from app.modules.checkout.providers import CheckoutProvider, get_provider, verify_stripe_signature
+from app.modules.memberships.logic import end_date_for, has_overlap, latest_end
+
+router = APIRouter(tags=["checkout"])
+
+
+class CheckoutIn(BaseModel):
+    plan_id: uuid.UUID
+
+
+class CheckoutOut(BaseModel):
+    id: uuid.UUID
+    status: str
+    provider: str
+    checkout_url: str | None
+    plan_id: uuid.UUID
+    amount_cents: int
+    currency: str
+    simulated: bool
+
+
+def _out(c: CheckoutSession, p: Payment) -> CheckoutOut:
+    return CheckoutOut(id=c.id, status=c.status, provider=c.provider, checkout_url=c.checkout_url, plan_id=c.plan_id,
+                       amount_cents=p.amount_cents, currency=p.currency, simulated=c.provider == "dev")
+
+
+def fulfill(db, c: CheckoutSession, *, reference: str | None, amount_cents: int | None = None) -> bool:
+    """Marca el pago como cobrado y crea la membresía. Idempotente: un webhook repetido no duplica nada.
+    Devuelve True si esta llamada hizo la activación."""
+    c = db.scalar(select(CheckoutSession).where(CheckoutSession.id == c.id).with_for_update())
+    if c.status != "open":
+        return False  # completada, caducada (intento reemplazado) o fallida
+    pay = db.get(Payment, c.payment_id)
+    if amount_cents is not None and amount_cents != pay.amount_cents:
+        c.status, pay.status = "failed", "failed"  # nunca activar si el importe cobrado no coincide
+        audit.record(db, action="checkout.amount_mismatch", entity_type="checkout", entity_id=c.id, gym_id=c.gym_id,
+                     details={"expected": pay.amount_cents, "received": amount_cents})
+        return False
+    plan = db.get(MembershipPlan, c.plan_id)
+    member = db.get(Member, c.member_id)
+    if member.status == "inactive" and member.user_id is not None:  # alta autónoma: el pago confirma la unión al gimnasio
+        owner = db.get(User, member.user_id)
+        if owner.gym_id is None:
+            owner.gym_id, member.status, member.joined_at = c.gym_id, "active", date.today()
+            audit.record(db, action="member.self_joined", entity_type="member", entity_id=member.id,
+                         actor_user_id=owner.id, gym_id=c.gym_id)
+    today = date.today()
+    prev_end = latest_end(db, c.member_id, plan.category)
+    start = max(today, prev_end + timedelta(days=1)) if prev_end else today  # renovar = continuar tras la vigente
+    end = end_date_for(start, plan.duration_days)
+    if has_overlap(db, c.member_id, plan.category, start, end):  # no debería ocurrir; protege el invariante
+        start = max(start, (latest_end(db, c.member_id, plan.category) or start) + timedelta(days=1))
+        end = end_date_for(start, plan.duration_days)
+    ms = Membership(gym_id=c.gym_id, member_id=c.member_id, plan_id=plan.id, category=plan.category,
+                    start_date=start, end_date=end, price_cents=pay.amount_cents, currency=pay.currency)
+    db.add(ms)
+    db.flush()
+    pay.status, pay.paid_at, pay.membership_id = "paid", datetime.now(UTC), ms.id
+    pay.reference = reference or pay.reference
+    c.status, c.membership_id = "completed", ms.id
+    audit.record(db, action="checkout.completed", entity_type="checkout", entity_id=c.id, gym_id=c.gym_id,
+                 details={"membership_id": str(ms.id), "provider": c.provider})
+    return True
+
+
+def create_checkout(db, user: User, member, plan: MembershipPlan, provider: CheckoutProvider) -> CheckoutOut:
+    """Crea el cobro pendiente y la sesión del proveedor para `member` y `plan` (ya validados por el llamador)."""
+    gym = db.get(Gym, plan.gym_id)
+    base = get_settings().app_base_url.rstrip("/")
+    cid = uuid.uuid4()
+    session = provider.create_session(
+        amount_cents=plan.price_cents, currency=plan.currency, description=f"{plan.name} · {gym.name}",
+        success_url=f"{base}/checkout/result?checkout={cid}", cancel_url=f"{base}/checkout/result?checkout={cid}&cancelled=1",
+        reference=str(cid), customer_email=user.email)
+    pay = Payment(gym_id=plan.gym_id, member_id=member.id, amount_cents=plan.price_cents, currency=plan.currency,
+                  method="card", status="pending", concept=f"Compra online: {plan.name}", reference=session.id)
+    db.add(pay)
+    db.flush()
+    c = CheckoutSession(id=cid, gym_id=plan.gym_id, member_id=member.id, plan_id=plan.id, payment_id=pay.id,
+                        provider=provider.name, provider_session_id=session.id, checkout_url=session.url)
+    db.add(c)
+    audit.record(db, action="checkout.start", entity_type="checkout", entity_id=cid, actor_user_id=user.id,
+                 gym_id=plan.gym_id, details={"plan_id": str(plan.id), "provider": provider.name})
+    db.commit()
+    return _out(c, pay)
+
+
+@router.post("/me/checkout", response_model=CheckoutOut, status_code=201)
+def start_checkout(body: CheckoutIn, db: DbSession, user: User = Depends(require(Permission.CHECKOUT_SELF)),
+                   provider: CheckoutProvider = Depends(get_provider)) -> CheckoutOut:
+    """El socio inicia la compra online de una tarifa de su gimnasio."""
+    member = member_of(db, user)
+    if member is None or member.status != "active" or user.gym_id is None:
+        raise HTTPException(403, "Tu cuenta no está vinculada a un socio activo")
+    plan = db.get(MembershipPlan, body.plan_id)
+    if plan is None or plan.gym_id != member.gym_id or not plan.is_active:
+        raise HTTPException(404, "Tarifa no encontrada")
+    if plan.price_cents <= 0:
+        raise HTTPException(422, "Esta tarifa no requiere pago online")
+    return create_checkout(db, user, member, plan, provider)
+
+
+def _mine(db, user: User, checkout_id: uuid.UUID) -> CheckoutSession:
+    member = member_of(db, user)
+    c = db.get(CheckoutSession, checkout_id)
+    if member is None or c is None or c.member_id != member.id:
+        raise HTTPException(404, "Compra no encontrada")
+    return c
+
+
+@router.get("/me/checkout/{checkout_id}", response_model=CheckoutOut)
+def checkout_status(checkout_id: uuid.UUID, db: DbSession,
+                    user: User = Depends(require(Permission.CHECKOUT_SELF))) -> CheckoutOut:
+    c = _mine(db, user, checkout_id)
+    return _out(c, db.get(Payment, c.payment_id))
+
+
+@router.post("/me/checkout/{checkout_id}/simulate", response_model=CheckoutOut)
+def simulate(checkout_id: uuid.UUID, db: DbSession, approve: bool = True,
+             user: User = Depends(require(Permission.CHECKOUT_SELF))) -> CheckoutOut:
+    """SOLO modo simulador (desarrollo): confirma o rechaza el pago sin cobrar nada."""
+    s = get_settings()
+    c = _mine(db, user, checkout_id)
+    if c.provider != "dev" or s.payment_provider != "dev" or s.env == "production":
+        raise HTTPException(403, "La simulación solo existe con el proveedor de desarrollo")
+    if c.status == "open":
+        if approve:
+            fulfill(db, c, reference=f"sim_{c.provider_session_id}")
+        else:
+            c.status = "failed"
+            db.get(Payment, c.payment_id).status = "failed"
+    db.commit()
+    return _out(c, db.get(Payment, c.payment_id))
+
+
+@router.post("/webhooks/stripe", include_in_schema=False)
+async def stripe_webhook(request: Request, db: DbSession,
+                         stripe_signature: str | None = Header(default=None, alias="Stripe-Signature")) -> dict:
+    s = get_settings()
+    if s.payment_provider != "stripe":
+        raise HTTPException(404, "No encontrado")
+    payload = await request.body()
+    try:
+        event = verify_stripe_signature(payload, stripe_signature, s.stripe_webhook_secret)
+    except ValueError:
+        raise HTTPException(400, "Firma no válida") from None
+    obj = event.get("data", {}).get("object", {})
+    c = db.scalar(select(CheckoutSession).where(CheckoutSession.provider == "stripe",
+                                                CheckoutSession.provider_session_id == obj.get("id")))
+    if c is None:
+        return {"received": True}  # evento de otra cosa: se confirma para que Stripe no reintente
+    if event.get("type") == "checkout.session.completed" and obj.get("payment_status") == "paid":
+        fulfill(db, c, reference=obj.get("payment_intent"), amount_cents=obj.get("amount_total"))
+    elif event.get("type") == "checkout.session.expired" and c.status == "open":
+        c.status = "expired"
+        db.get(Payment, c.payment_id).status = "failed"
+    db.commit()
+    return {"received": True}

@@ -1,0 +1,12 @@
+# Alternativa a infra/scripts/dev-db.sh. NO verificada en este entorno (sin acceso a Docker).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: trania
+      POSTGRES_PASSWORD: ${TRANIA_DB_PASSWORD:-trania_dev_pw}
+      POSTGRES_DB: trania
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["trania_pg:/var/lib/postgresql/data"]
+volumes:
+  trania_pg:

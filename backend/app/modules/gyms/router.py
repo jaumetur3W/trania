@@ -1,0 +1,99 @@
+import uuid
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from app.core import audit
+from app.core.deps import (
+    CurrentUser,
+    DbSession,
+    can_access_gym,
+    has_permission,
+    is_superadmin,
+    require,
+)
+from app.core.permissions import Permission
+from app.models import Gym, User
+from app.modules.gyms.schemas import GymCreate, GymOut, GymUpdate
+
+router = APIRouter(prefix="/gyms", tags=["gyms"])
+
+SUPERADMIN_ONLY_FIELDS = {"slug", "is_active"}
+
+
+def _get_visible_gym(db: DbSession, user: User, gym_id: uuid.UUID) -> Gym:
+    gym = db.get(Gym, gym_id)
+    # 404 (no 403) para no revelar la existencia de gimnasios de otros tenants.
+    if gym is None or not can_access_gym(user, gym.id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Gimnasio no encontrado")
+    return gym
+
+
+@router.post("", response_model=GymOut, status_code=status.HTTP_201_CREATED)
+def create_gym(
+    body: GymCreate, db: DbSession, user: User = Depends(require(Permission.GYMS_CREATE))
+) -> Gym:
+    gym = Gym(**body.model_dump())
+    db.add(gym)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe un gimnasio con ese slug") from None
+    audit.record(db, action="gym.create", entity_type="gym", entity_id=gym.id,
+                 actor_user_id=user.id, gym_id=gym.id)
+    db.commit()
+    return gym
+
+
+@router.get("", response_model=list[GymOut])
+def list_gyms(db: DbSession, user: CurrentUser) -> list[Gym]:
+    if is_superadmin(user):
+        return list(db.scalars(select(Gym).order_by(Gym.name)))
+    return [user.gym] if user.gym else []
+
+
+@router.get("/{gym_id}", response_model=GymOut)
+def get_gym(gym_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Gym:
+    return _get_visible_gym(db, user, gym_id)
+
+
+@router.patch("/{gym_id}", response_model=GymOut)
+def update_gym(gym_id: uuid.UUID, body: GymUpdate, db: DbSession, user: CurrentUser) -> Gym:
+    gym = _get_visible_gym(db, user, gym_id)
+    changes = body.model_dump(exclude_unset=True)
+    if not is_superadmin(user):
+        if not has_permission(user, Permission.GYMS_UPDATE_OWN):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Permiso insuficiente")
+        if changes.keys() & SUPERADMIN_ONLY_FIELDS:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN, "Solo SUPERADMIN puede cambiar slug o estado"
+            )
+    for k, v in changes.items():
+        setattr(gym, k, v)
+    if "is_active" in changes:
+        gym.deactivated_at = None if changes["is_active"] else datetime.now(UTC)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe un gimnasio con ese slug") from None
+    audit.record(db, action="gym.update", entity_type="gym", entity_id=gym.id,
+                 actor_user_id=user.id, gym_id=gym.id, details={"fields": sorted(changes)})
+    db.commit()
+    return gym
+
+
+@router.delete("/{gym_id}", status_code=status.HTTP_204_NO_CONTENT)
+def deactivate_gym(
+    gym_id: uuid.UUID, db: DbSession, user: User = Depends(require(Permission.GYMS_DEACTIVATE))
+) -> Response:
+    gym = _get_visible_gym(db, user, gym_id)
+    gym.is_active = False
+    gym.deactivated_at = datetime.now(UTC)
+    audit.record(db, action="gym.deactivate", entity_type="gym", entity_id=gym.id,
+                 actor_user_id=user.id, gym_id=gym.id)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -1,0 +1,34 @@
+# Fase 4 · Seguimiento y progresión
+
+## Flujo
+1. El socio (o su rutina activa) → **Empezar sesión** (`POST /me/workouts/start`). Se crea un `workout_log` con una instantánea de lo previsto (series, repeticiones, descanso, RIR). Solo una sesión abierta por socio; empezar la misma dos veces devuelve la abierta.
+2. **Registrar series** (`POST …/exercises/{id}/sets`): repeticiones, peso, RIR/RPE, calentamiento. Se pueden corregir o borrar mientras la sesión esté abierta. Cada serie de trabajo se compara con las marcas personales (peso máximo, 1RM estimado de Epley hasta 12 reps, repeticiones máximas sin carga).
+3. **Consultar la última vez**, la mejor marca y la carga sugerida al abrir cada ejercicio. **Temporizador de descanso** visible tras cada serie; control con botones grandes (±) y contraste alto.
+4. **Sustituir ejercicio** (antes de registrar series): mismo músculo principal, compatible con el material y las limitaciones del perfil; queda constancia de cuál sustituye.
+5. **Terminar** (sensación 1–5 + notas) → el motor de progresión evalúa cada ejercicio y se guardan **recomendaciones**. Abandonar conserva lo anotado pero no evalúa.
+
+## Motor de progresión (`trania_engines.progression`, `progression-1.0`)
+Doble progresión con reglas prudentes y explicadas. Recomienda, nunca aplica solo:
+| Situación | Recomendación |
+|---|---|
+| Tope de repeticiones en todas las series **dos sesiones seguidas**, sin fatiga y sin esfuerzo excesivo | Subir carga (+2,5 % tren superior / +5 % inferior, redondeado al salto disponible) |
+| Tope en una sola sesión | Mantener («una más y subimos») |
+| Dentro del rango | Más repeticiones (+1 por serie) |
+| Por debajo del mínimo | Mantener; si ocurre dos sesiones seguidas → bajar ~5 % |
+| Señales de fatiga (sensación baja ×2, RIR ≥2 por debajo del objetivo ×2, caída del 1RM estimado ≥5 % ×2) | Menos volumen / descarga (−10 %, −1 serie). **Nunca subir carga** |
+| Demasiado fácil (RIR ≥2 por encima del objetivo ×2) | Subir carga |
+| Sin mejora del 1RM estimado en 4 sesiones | Cambiar rango de repeticiones; en 6 sesiones, sustituir ejercicio |
+| Adherencia < 75 % en 2 semanas (planes con ≥14 días) | Revisar la frecuencia del plan |
+Cada recomendación incluye **motivos** y **confianza** (1 sesión baja, 2 media, ≥3 alta). Los ejercicios con peso corporal progresan por repeticiones/variantes.
+
+## Aceptar o descartar
+`POST /recommendations/{id}/apply|dismiss` (el socio o su entrenador). Aceptar un cambio de carga lo propone como peso inicial en la siguiente sesión; queda en auditoría con motivo y cifras. Una recomendación nueva sustituye (`superseded`) a la pendiente anterior del mismo ejercicio.
+
+## Datos
+`workout_logs`, `exercise_logs`, `sets`, `personal_records` (historial de marcas), `recommendations` (migración 0007). El personal consulta sesiones, marcas, recomendaciones y progreso de sus socios (un TRAINER, solo sus clientes).
+
+## Limitaciones
+- Reglas generales sin validar por un especialista; los porcentajes y umbrales son configurables en el código del motor pero no por gimnasio.
+- No hay offline en la web (el móvil aún no registra series).
+- El 1RM estimado pierde fiabilidad por encima de ~12 repeticiones y no se calcula.
+- La «carga» nunca se prescribe al generar la rutina: nace de las primeras sesiones.

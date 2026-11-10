@@ -1,0 +1,55 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { http, type Checkout } from "../api";
+import { useApi } from "../hooks";
+import { Alert, Button, Card, money } from "../ui";
+import { Loading, PageHead, useAction } from "./common";
+
+interface GymCard { id: string; name: string; city: string | null }
+interface PlanCard { id: string; name: string; description: string | null; price_cents: number; currency: string; duration_days: number }
+
+/** Pantalla de un usuario registrado que aún no es socio de ningún gimnasio: elige gimnasio y tarifa y paga online. */
+export default function JoinGym() {
+  const gyms = useApi<GymCard[]>("/onboarding/gyms");
+  const [gym, setGym] = useState<GymCard | null>(null);
+  const plans = useApi<PlanCard[]>(gym ? `/onboarding/gyms/${gym.id}/plans` : null);
+  const act = useAction();
+  const nav = useNavigate();
+  const join = async (plan: PlanCard) => {
+    let url: string | null = null;
+    const ok = await act.run(async () => { const c = await http.post<Checkout>("/onboarding/join", { gym_id: gym!.id, plan_id: plan.id }); url = c.checkout_url; });
+    if (!ok || !url) return;
+    const target = new URL(url, window.location.origin);
+    if (target.protocol === "https:" && target.origin !== window.location.origin) window.location.href = target.href;
+    else nav(target.pathname + target.search);
+  };
+  return (
+    <>
+      <PageHead title="Únete a un gimnasio" subtitle="Elige tu gimnasio y tu tarifa. Serás socio en cuanto se confirme el pago." />
+      {act.error && <Alert tone="danger">{act.error}</Alert>}
+      {!gym ? (
+        <>
+          <Loading error={gyms.error} loading={gyms.loading} />
+          {gyms.data?.length === 0 && <p className="muted">Todavía no hay gimnasios disponibles.</p>}
+          <div className="stack">
+            {gyms.data?.map((g) => (
+              <Card key={g.id}><div className="row between"><div><h3>{g.name}</h3><span className="muted">{g.city ?? ""}</span></div><Button onClick={() => setGym(g)}>Ver tarifas</Button></div></Card>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <Button variant="ghost" onClick={() => setGym(null)}>← Cambiar de gimnasio</Button>
+          <h2>{gym.name}</h2>
+          <Loading error={plans.error} loading={plans.loading} />
+          {plans.data?.length === 0 && <p className="muted">Este gimnasio no tiene tarifas disponibles online.</p>}
+          <div className="stack">
+            {plans.data?.map((p) => (
+              <Card key={p.id}><div className="row between"><div><h3>{p.name}</h3><span className="muted">{p.duration_days} días · {money(p.price_cents, p.currency)}</span>{p.description && <p className="muted">{p.description}</p>}</div><Button onClick={() => join(p)}>Pagar y unirme</Button></div></Card>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}

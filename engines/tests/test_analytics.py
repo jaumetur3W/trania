@@ -1,0 +1,121 @@
+from datetime import date, timedelta
+
+from trania_engines.analytics import (
+    CheckIn,
+    WeekLoad,
+    adaptation,
+    baseline_resting_hr,
+    bmi,
+    navy_body_fat,
+    readiness,
+    trend_per_week,
+    waist_hip_ratio,
+    weight_goal_feedback,
+)
+
+D0 = date(2026, 1, 5)
+
+
+def test_bmi_and_ratios():
+    assert bmi(180, 81) == 25.0
+    assert bmi(None, 80) is None and bmi(170, 0) is None
+    assert waist_hip_ratio(80, 100) == 0.8 and waist_hip_ratio(80, None) is None
+
+
+def test_navy_body_fat_plausible_and_guards():
+    m = navy_body_fat("male", 178, 90, 38)
+    assert m is not None and 15 <= m <= 25
+    f = navy_body_fat("female", 165, 75, 32, 98)
+    assert f is not None and 18 <= f <= 35
+    assert navy_body_fat("female", 165, 75, 32) is None  # falta cadera
+    assert navy_body_fat("male", 178, 40, 45) is None  # cintura < cuello: incoherente
+    assert navy_body_fat(None, 178, 90, 38) is None
+
+
+def test_trend_needs_enough_points_and_span():
+    pts = [(D0 + timedelta(days=i * 7), 80 - i * 0.5) for i in range(5)]
+    t = trend_per_week(pts)
+    assert t and abs(t.slope_per_week + 0.5) < 1e-6 and t.confidence == "medium"
+    assert trend_per_week(pts[:2]) is None
+    assert (
+        trend_per_week(
+            [(D0, 80), (D0 + timedelta(days=3), 79), (D0 + timedelta(days=6), 78)]
+        )
+        is None
+    )  # span < 14
+
+
+def test_goal_feedback_flags_too_fast_loss_and_missing_data():
+    fast = trend_per_week(
+        [(D0 + timedelta(days=i * 7), 90 - i * 1.5) for i in range(4)]
+    )
+    assert "muy rápido" in weight_goal_feedback("fat_loss", fast, 85)
+    slow = trend_per_week(
+        [(D0 + timedelta(days=i * 7), 90 - i * 0.5) for i in range(4)]
+    )
+    assert "gradual y sostenible" in weight_goal_feedback("fat_loss", slow, 88)
+    assert "al menos 3 veces" in weight_goal_feedback("fat_loss", None, 88)
+    up = trend_per_week([(D0 + timedelta(days=i * 7), 70 + i * 0.2) for i in range(4)])
+    assert "compatible con ganar masa" in weight_goal_feedback("hypertrophy", up, 70.6)
+
+
+def test_readiness_bands_and_factors():
+    good = readiness(CheckIn(8, 5, 1, 1, 5))
+    assert good.band == "good" and good.score >= 90 and not good.factors
+    mid = readiness(CheckIn(7, 3, 3, 3, 3))
+    assert mid.band == "moderate"
+    low = readiness(CheckIn(4.5, 1, 5, 5, 1))
+    assert low.band == "low" and len(low.factors) >= 4
+    assert (
+        "profesional sanitario" in low.advice
+    )  # nunca consejo clínico: remite a un profesional
+    assert 0 <= low.score <= 100
+
+
+def test_resting_hr_penalty_needs_baseline():
+    c = CheckIn(8, 4, 2, 2, 4, resting_hr=70)
+    base = baseline_resting_hr([60, 61, 59, 60, 62])
+    assert readiness(c, base).score < readiness(c, None).score
+    assert baseline_resting_hr([60, 61]) is None
+
+
+def wk(i, vol=5000, s=3, f=3.5):
+    return WeekLoad(D0 + timedelta(weeks=i), s, vol, f)
+
+
+def test_adaptation_insufficient_data():
+    assert adaptation([wk(0), wk(1)], 3.0, 70).status == "insufficient_data"
+    assert (
+        adaptation([wk(0), wk(1), wk(2, s=0, vol=0)], 3.0, 70).status
+        == "insufficient_data"
+    )
+
+
+def test_adaptation_adapting_plateau_and_fatigue():
+    weeks = [wk(i) for i in range(4)]
+    assert adaptation(weeks, 3.0, 70).status == "adapting"
+    assert adaptation(weeks, 0.2, 70).status == "plateau"
+    tired = [wk(0), wk(1), wk(2, f=2.0), wk(3, f=2.0)]
+    r = adaptation(tired, -3.0, 40)
+    assert r.status == "accumulating_fatigue" and any(
+        "descarga" in s for s in r.suggestions
+    )
+
+
+def test_adaptation_deload_due_and_reset_by_deload_week():
+    long = [wk(i) for i in range(7)]
+    assert adaptation(long, 0.5, 70).status == "deload_due"
+    with_deload = [wk(i) for i in range(4)] + [wk(4, vol=2500)] + [wk(5), wk(6)]
+    assert adaptation(with_deload, 2.0, 70).status == "adapting"
+
+
+def test_adaptation_volume_jump_warns():
+    weeks = [wk(0), wk(1), wk(2), wk(3, vol=9000)]
+    r = adaptation(weeks, 2.0, 70)
+    assert any("30 %" in x for x in r.reasons)
+
+
+def test_adaptation_never_claims_without_strength_data():
+    assert (
+        adaptation([wk(i) for i in range(4)], None, None).status == "insufficient_data"
+    )

@@ -1,0 +1,143 @@
+export const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+const TOKEN_KEY = "trania.token";
+const GYM_KEY = "trania.gym";
+
+export type Role = "SUPERADMIN" | "ADMIN" | "TRAINER" | "MEMBER";
+export interface Me {
+  id: string; gym_id: string | null; email: string; first_name: string; last_name: string;
+  role: Role; permissions: string[]; has_photo?: boolean; gym_name?: string | null;
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+const store = (key: string) => ({
+  get: () => { try { return sessionStorage.getItem(key); } catch { return null; } },
+  set: (v: string) => { try { sessionStorage.setItem(key, v); } catch { /* sin storage */ } },
+  clear: () => { try { sessionStorage.removeItem(key); } catch { /* sin storage */ } },
+});
+export const tokenStore = store(TOKEN_KEY);
+/** Gimnasio de trabajo del SUPERADMIN (se envía como ?gym_id=; el backend lo ignora para el resto). */
+export const gymStore = store(GYM_KEY);
+
+async function rawRequest(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  const token = tokenStore.get();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  let url = `${API_URL}${path}`;
+  const gym = gymStore.get();
+  if (gym && !path.startsWith("/auth") && !path.startsWith("/gyms") && !path.includes("gym_id=")) {
+    url += (path.includes("?") ? "&" : "?") + `gym_id=${encodeURIComponent(gym)}`;
+  }
+  const res = await fetch(url, { ...init, headers });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const b = await res.json();
+      if (typeof b.detail === "string") detail = b.detail;
+      else if (Array.isArray(b.detail)) detail = b.detail.map((d: { msg: string }) => d.msg).join("; ");
+    } catch { /* sin cuerpo */ }
+    throw new ApiError(res.status, detail);
+  }
+  return res;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await rawRequest(path, init);
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+const json = (method: string, body?: unknown): RequestInit => ({
+  method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body),
+});
+
+export const http = {
+  get: <T,>(path: string) => request<T>(path),
+  post: <T,>(path: string, body?: unknown) => request<T>(path, json("POST", body)),
+  patch: <T,>(path: string, body: unknown) => request<T>(path, json("PATCH", body)),
+  put: <T,>(path: string, body: unknown) => request<T>(path, json("PUT", body)),
+  del: <T = void,>(path: string) => request<T>(path, { method: "DELETE" }),
+  /** Descarga un recurso protegido (p. ej. una foto) como Blob, enviando el token. */
+  blob: async (path: string) => (await rawRequest(path)).blob(),
+  /** Sube un archivo (multipart, campo `file`). */
+  upload: (path: string, file: File) => { const fd = new FormData(); fd.append("file", file); return request<void>(path, { method: "PUT", body: fd }); },
+};
+
+export const api = {
+  async login(email: string, password: string): Promise<void> {
+    const body = new URLSearchParams({ username: email, password });
+    const r = await request<{ access_token: string }>("/auth/login", { method: "POST", body });
+    tokenStore.set(r.access_token);
+  },
+  me: () => request<Me>("/auth/me"),
+  health: () => request<{ status: string; version: string }>("/health"),
+};
+
+/* ---------- Tipos de dominio usados por la UI ---------- */
+export interface Gym { id: string; name: string; slug: string; is_active: boolean; city: string | null }
+export interface Summary {
+  members_total: number; members_active: number; new_members_30d: number; left_members_30d: number;
+  active_memberships: number; expiring_memberships_7d: number; revenue_month_cents: number;
+  pending_payments_cents: number; occupancy_now: number; upcoming_sessions_7d: number;
+  bookings_upcoming: number; equipment_out_of_order: number;
+  recent_activity: { action: string; entity_type: string; created_at: string }[];
+}
+export interface MonthPoint { month: string; revenue_cents: number; new_members: number }
+export interface Member {
+  access_code?: string;
+  id: string; first_name: string; last_name: string; email: string | null; phone: string | null;
+  status: string; joined_at: string; trainer_id: string | null; notes: string | null; has_photo?: boolean;
+}
+export type PlanCategory = "access" | "classes" | "addon";
+export interface Plan { id: string; name: string; description: string | null; price_cents: number; currency: string; duration_days: number; is_active: boolean; category: PlanCategory }
+export interface Membership { category: PlanCategory; id: string; member_id: string; plan_id: string; start_date: string; end_date: string; status: string; price_cents: number; currency: string }
+export interface Payment { membership_id?: string | null; id: string; member_id: string; amount_cents: number; refunded_cents: number; currency: string; method: string; status: string; concept: string | null; created_at: string }
+export interface GymClass { id: string; name: string; duration_minutes: number; default_capacity: number | null; default_trainer_id: string | null }
+export interface Employee { id: string; first_name: string; last_name: string; email: string | null; job_title: string | null; is_trainer: boolean; specialties: string[]; is_active: boolean; user_id: string | null }
+export interface Checkout { id: string; status: string; provider: string; checkout_url: string | null; plan_id: string; amount_cents: number; currency: string; simulated: boolean }
+export interface Room { id: string; name: string; capacity: number }
+export interface Schedule { id: string; class_id: string; room_id: string | null; trainer_id: string | null; starts_at: string; ends_at: string; capacity: number; status: string; booked_count: number; waitlist_count: number }
+export interface Booking { id: string; schedule_id: string; member_id: string; status: string; created_at: string }
+export interface Equipment { id: string; name: string; category: string; status: string; room_id: string | null }
+export interface AccessLog { id: string; member_id: string | null; direction: string; result: string; reason: string | null; created_at: string }
+
+export interface Exercise {
+  id: string; gym_id: string | null; slug: string; name: string; description: string | null; primary_muscle: string;
+  secondary_muscles: string[]; movement_pattern: string; exercise_type: "compound" | "isolation"; equipment: string[];
+  difficulty: number; joint_stress: string[]; technique: string | null; common_mistakes: string[];
+  sets_min: number; sets_max: number; reps_min: number; reps_max: number; rest_seconds: number; rir_recommended: number;
+}
+export interface SportProfile {
+  member_id: string; goal: string; experience_level: string; days_per_week: number; session_minutes: number;
+  equipment: string[]; limitations: string[]; limitations_note: string | null; height_cm: number | null;
+  weight_kg: number | null; sports_history: string | null; health_data_consent_at: string;
+}
+export interface PlanExercise { id: string; exercise_id: string; exercise_name: string; primary_muscle: string; position: number; role: string; sets: number; reps_min: number; reps_max: number; rest_seconds: number; rir_target: number; justification: string | null }
+export interface PlanSession { id: string; day_index: number; name: string; focus: string[]; est_minutes: number; status: string; exercises: PlanExercise[] }
+export interface WorkoutPlan {
+  id: string; member_id: string; name: string; goal: string; status: string; generator_version: string; created_at: string;
+  rationale: { code: string; message: string }[]; warnings: string[]; weekly_sets: Record<string, number>; sessions: PlanSession[];
+}
+export interface PlanSummary { id: string; name: string; goal: string; status: string; created_at: string }
+
+export interface UserAccount { id: string; gym_id: string | null; gym_name?: string | null; email: string; first_name: string; last_name: string; phone: string | null; role: Role; is_active: boolean; has_photo?: boolean }
+
+export interface LoggedSet { id: string; set_number: number; reps: number; weight_kg: number; rir: number | null; rpe: number | null; is_warmup: boolean; new_records: string[] }
+export interface ExerciseLog {
+  id: string; exercise_id: string; exercise_name: string; primary_muscle: string; position: number; target_sets: number;
+  reps_min: number; reps_max: number; rest_seconds: number; rir_target: number; sets: LoggedSet[];
+  last_session: { on: string; sets: { reps: number; weight_kg: number; rir: number | null }[] } | null;
+  best: Record<string, number>; suggested_weight_kg: number | null; suggestion_note: string | null; substituted_for_exercise_id: string | null;
+}
+export interface Recommendation {
+  id: string; member_id: string; exercise_id: string | null; exercise_name: string | null; kind: string; message: string;
+  reasons: string[]; confidence: "low" | "medium" | "high"; details: Record<string, unknown>; status: string; created_at: string;
+}
+export interface WorkoutLogData {
+  id: string; session_name: string; status: "in_progress" | "completed" | "abandoned"; started_at: string; finished_at: string | null;
+  feeling: number | null; exercises: ExerciseLog[]; recommendations: Recommendation[]; new_records: string[];
+}
+export interface WorkoutSummary { id: string; session_name: string; status: string; started_at: string; finished_at: string | null; feeling: number | null; working_sets: number; volume_kg: number }
+export interface RecordRow { exercise_id: string; exercise_name: string; kind: string; value: number; reps: number; weight_kg: number; achieved_at: string }
+export interface ProgressPointData { on: string; top_weight_kg: number; est_1rm: number | null; volume_kg: number; working_sets: number }

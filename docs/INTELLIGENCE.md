@@ -1,0 +1,25 @@
+# TranIA Intelligence · Fase 3
+
+## Qué hace
+1. **Biblioteca de ejercicios** (`exercises`): catálogo global de 53 ejercicios (`engines/trania_engines/data/exercises.json`, sembrado con `python -m app.cli seed-exercises`, idempotente) más ejercicios propios de cada gimnasio. Cada uno incluye músculo principal y secundarios, patrón de movimiento, tipo, material, dificultad, articulaciones que carga, técnica, errores frecuentes y valores orientativos de series/repeticiones/descanso/RIR. Añadir ejercicios **no requiere tocar el motor**.
+2. **Perfil deportivo** (`sport_profiles`): objetivo, experiencia, disponibilidad, material, limitaciones declaradas, preferencias, antropometría básica e historial. **Exige consentimiento explícito** (datos de salud); la auditoría no registra los valores.
+3. **Generador de rutinas** (`trania_engines.routine`): reglas deportivas deterministas y explicables. Cada rutina guarda la instantánea de entradas, el motor/versión, las **decisiones razonadas** y los avisos.
+
+## Cómo decide el motor (`rules-1.0`)
+- **Estructura**: cuerpo completo (1–3 días), torso/pierna (4), híbrido (5), empuje/tirón/pierna (6). Principiantes: máximo 4 días.
+- **Selección**: filtra por material, dificultad según nivel, articulaciones limitadas y ejercicios no deseados; prioriza compuestos en los principales, aislamiento en accesorios y preferidos; evita repetir ejercicios en el plan.
+- **Volumen**: series semanales por músculo dentro de rangos por objetivo/nivel (los secundarios cuentan 0,5), ajustadas al tiempo por sesión; se retiran accesorios antes que principales.
+- **Prescripción**: repeticiones, descanso y RIR por objetivo; principiante RIR +1; edad ≥ 50 más conservador.
+- **No prescribe cargas**: la carga inicial se ajustará con el RIR en el seguimiento (Fase 4).
+- Si faltan ejercicios para un hueco (material/limitaciones), lo **avisa** en lugar de inventar.
+
+## Seguridad y alcance
+No es consejo médico: las limitaciones solo excluyen ejercicios; toda rutina incluye el aviso correspondiente. Un TRAINER solo trabaja con sus clientes asignados; el socio gestiona su propio perfil y rutinas (`workouts:self`).
+
+## API principal
+`GET /exercises` (filtros) · `GET /exercises/{id}/alternatives` · `POST/PATCH/DELETE /exercises` · `PUT/GET /members/{id}/sport-profile` y `/me/sport-profile` · `POST /members/{id}/workout-plans/generate` y `/me/workout-plans/generate` · `GET /workout-plans/{id}`.
+
+## Limitaciones
+- Sin sustitución de ejercicios dentro de una rutina ni registro de series (Fase 4).
+- Reglas no validadas por un especialista en ciencias del deporte: los rangos de volumen y descanso son criterios generales de la literatura y deben revisarse antes de uso comercial.
+- Sin periodización a varias semanas (la rutina es un bloque semanal repetible).

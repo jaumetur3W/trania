@@ -1,0 +1,90 @@
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+
+from app.core import audit
+from app.core.deps import CurrentUser, DbSession, can_access_gym, has_permission, require
+from app.core.permissions import Permission
+from app.core.tenancy import member_of
+from app.models import SportProfile, User, WorkoutPlan
+from app.modules.members.router import _visible as visible_member
+from app.modules.training.schemas import GenerateIn, PlanOut, PlanSummary
+from app.modules.training.service import generate_for_member, plan_out
+
+router = APIRouter(tags=["workout-plans"])
+
+
+def _profile_or_409(db, member) -> SportProfile:
+    prof = db.scalar(select(SportProfile).where(SportProfile.member_id == member.id))
+    if prof is None:
+        raise HTTPException(409, "Antes de generar una rutina hay que completar el perfil deportivo")
+    return prof
+
+
+def _generate(db, member, actor: User, body: GenerateIn | None) -> PlanOut:
+    plan = generate_for_member(db, member, _profile_or_409(db, member), actor.id, body.name if body else None)
+    audit.record(db, action="workout.generate", entity_type="workout_plan", entity_id=plan.id, actor_user_id=actor.id,
+                 gym_id=member.gym_id, details={"version": plan.generator_version, "member_id": str(member.id)})
+    db.commit()
+    return plan_out(db, plan)
+
+
+@router.post("/members/{member_id}/workout-plans/generate", response_model=PlanOut, status_code=201)
+def generate(member_id: uuid.UUID, db: DbSession, body: GenerateIn | None = None,
+             actor: User = Depends(require(Permission.WORKOUTS_GENERATE))) -> PlanOut:
+    """Genera una rutina con el motor de reglas a partir del perfil deportivo. Archiva la rutina activa anterior."""
+    return _generate(db, visible_member(db, actor, member_id), actor, body)
+
+
+@router.get("/members/{member_id}/workout-plans", response_model=list[PlanSummary])
+def list_plans(member_id: uuid.UUID, db: DbSession, actor: User = Depends(require(Permission.WORKOUTS_READ))) -> list[WorkoutPlan]:
+    m = visible_member(db, actor, member_id)
+    return list(db.scalars(select(WorkoutPlan).where(WorkoutPlan.member_id == m.id).order_by(WorkoutPlan.created_at.desc())))
+
+
+def _plan_for(db, actor: User, plan_id: uuid.UUID) -> WorkoutPlan:
+    """Personal con WORKOUTS_READ: solo rutinas de socios de su alcance (un TRAINER, sus clientes).
+    Socio con WORKOUTS_SELF: solo las suyas. Cualquier otro caso: 404 (no se revela la existencia)."""
+    plan = db.get(WorkoutPlan, plan_id)
+    if plan is None or not can_access_gym(actor, plan.gym_id):
+        raise HTTPException(404, "Rutina no encontrada")
+    if has_permission(actor, Permission.WORKOUTS_READ):
+        visible_member(db, actor, plan.member_id)
+    elif has_permission(actor, Permission.WORKOUTS_SELF):
+        mine = member_of(db, actor)
+        if mine is None or mine.id != plan.member_id:
+            raise HTTPException(404, "Rutina no encontrada")
+    else:
+        raise HTTPException(403, "Permiso insuficiente")
+    return plan
+
+
+@router.get("/workout-plans/{plan_id}", response_model=PlanOut)
+def get_plan(plan_id: uuid.UUID, db: DbSession, actor: CurrentUser) -> PlanOut:
+    return plan_out(db, _plan_for(db, actor, plan_id))
+
+
+@router.post("/workout-plans/{plan_id}/archive", response_model=PlanSummary)
+def archive(plan_id: uuid.UUID, db: DbSession, actor: User = Depends(require(Permission.WORKOUTS_GENERATE))) -> WorkoutPlan:
+    plan = _plan_for(db, actor, plan_id)
+    plan.status = "archived"
+    audit.record(db, action="workout.archive", entity_type="workout_plan", entity_id=plan.id, actor_user_id=actor.id, gym_id=plan.gym_id)
+    db.commit()
+    return plan
+
+
+@router.get("/me/workout-plans", response_model=list[PlanSummary], tags=["me"])
+def my_plans(db: DbSession, user: User = Depends(require(Permission.WORKOUTS_SELF))) -> list[WorkoutPlan]:
+    m = member_of(db, user)
+    if m is None:
+        return []
+    return list(db.scalars(select(WorkoutPlan).where(WorkoutPlan.member_id == m.id).order_by(WorkoutPlan.created_at.desc())))
+
+
+@router.post("/me/workout-plans/generate", response_model=PlanOut, status_code=201, tags=["me"])
+def generate_mine(db: DbSession, body: GenerateIn | None = None, user: User = Depends(require(Permission.WORKOUTS_SELF))) -> PlanOut:
+    m = member_of(db, user)
+    if m is None or m.status != "active":
+        raise HTTPException(403, "Tu cuenta no está vinculada a un socio activo")
+    return _generate(db, m, user, body)

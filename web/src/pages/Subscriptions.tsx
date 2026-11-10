@@ -1,0 +1,108 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { http, type Checkout, type Membership, type Plan } from "../api";
+import { useAuth } from "../auth";
+import { useApi } from "../hooks";
+import { Alert, Badge, Button, Card, StatCard, money } from "../ui";
+import { Loading, PageHead, dateFmt, useAction } from "./common";
+import { CATEGORY } from "./Plans";
+
+/** Suscripciones del socio: lo que tiene vigente y lo que puede contratar online. */
+export function MemberSubscriptions() {
+  const ms = useApi<Membership[]>("/me/memberships");
+  const plans = useApi<Plan[]>("/plans");
+  const act = useAction();
+  const nav = useNavigate();
+  const buy = async (plan: Plan) => {
+    let url: string | null = null;
+    const ok = await act.run(async () => { const c = await http.post<Checkout>("/me/checkout", { plan_id: plan.id }); url = c.checkout_url; });
+    if (!ok || !url) return;
+    const target = new URL(url, window.location.origin);
+    // Pasarela externa (https en otro dominio) -> redirección completa; pantalla propia (simulador) -> navegación interna
+    if (target.protocol === "https:" && target.origin !== window.location.origin) window.location.href = target.href;
+    else nav(target.pathname + target.search);
+  };
+  const current = ms.data?.filter((m) => m.status === "active" || m.status === "upcoming") ?? [];
+  const planName = (id: string) => plans.data?.find((p) => p.id === id)?.name ?? "Suscripción";
+  return (
+    <>
+      <PageHead title="Suscripciones" subtitle="Contrata o renueva online" />
+      <Loading error={ms.error ?? plans.error} loading={ms.loading || plans.loading} />
+      {act.error && <Alert tone="danger">{act.error}</Alert>}
+      {current.length > 0 && <div className="grid kpis">{current.map((m) => (
+        <StatCard key={m.id} icon="tag" tone={m.status === "active" ? "accent" : "info"} label={CATEGORY[m.category]} value={planName(m.plan_id)}
+          hint={m.status === "upcoming" ? `Empieza el ${dateFmt(m.start_date)}` : `Hasta el ${dateFmt(m.end_date)}`} />
+      ))}</div>}
+      <h2>Tarifas disponibles</h2>
+      <div className="stack">
+        {plans.data?.filter((p) => p.price_cents > 0).map((p) => {
+          const has = current.some((m) => m.category === p.category);
+          return (
+            <Card key={p.id}>
+              <div className="row between"><h3>{p.name}</h3><Badge tone="info">{CATEGORY[p.category]}</Badge></div>
+              {p.description && <p className="muted">{p.description}</p>}
+              <div className="row between" style={{ marginTop: "var(--space-3)" }}>
+                <div><span className="num" style={{ fontSize: "1.6rem", color: "var(--color-primary)" }}>{money(p.price_cents, p.currency)}</span> <span className="muted">/ {p.duration_days} días</span></div>
+                <Button disabled={act.busy} onClick={() => buy(p)}>{has ? "Renovar online" : "Contratar online"}</Button>
+              </div>
+              {has && <p className="muted" style={{ fontSize: ".8rem", marginTop: 8 }}>Se añadirá a continuación de tu periodo actual.</p>}
+            </Card>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** Pantalla de pago del SIMULADOR (solo desarrollo). Con Stripe el usuario nunca pasa por aquí. */
+export function DevCheckout() {
+  const { id } = useParams();
+  const c = useApi<Checkout>(`/me/checkout/${id}`);
+  const nav = useNavigate();
+  const act = useAction();
+  const go = async (approve: boolean) => { if (await act.run(() => http.post(`/me/checkout/${id}/simulate?approve=${approve}`))) nav(`/checkout/result?checkout=${id}`); };
+  return (
+    <main className="center">
+      <div className="card auth-card">
+        <Alert tone="warning"><strong>Modo de pruebas.</strong> Esto es un simulador: no se realiza ningún cobro real.</Alert>
+        <Loading error={c.error} loading={c.loading} />
+        {c.data && <>
+          <h1>Pago de {money(c.data.amount_cents, c.data.currency)}</h1>
+          <p className="muted">Confirma o rechaza el pago simulado.</p>
+          {act.error && <Alert tone="danger">{act.error}</Alert>}
+          <Button size="lg" disabled={act.busy || c.data.status !== "open"} onClick={() => go(true)}>Simular pago correcto</Button>
+          <Button variant="secondary" disabled={act.busy || c.data.status !== "open"} onClick={() => go(false)}>Simular pago rechazado</Button>
+        </>}
+      </div>
+    </main>
+  );
+}
+
+/** Resultado de la compra. Con Stripe puede tardar unos segundos en llegar el webhook: se consulta hasta confirmar. */
+export function CheckoutResult() {
+  const [params] = useSearchParams();
+  const id = params.get("checkout");
+  const [tries, setTries] = useState(0);
+  const c = useApi<Checkout>(id ? `/me/checkout/${id}?t=${tries}` : null);
+  const nav = useNavigate();
+  const { refreshMe } = useAuth();
+  useEffect(() => { if (c.data?.status === "completed") void refreshMe(); }, [c.data?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pending = c.data?.status === "open" && !params.get("cancelled");
+  useEffect(() => {
+    if (!pending || tries >= 10) return;
+    const t = setTimeout(() => setTries((n) => n + 1), 1500);
+    return () => clearTimeout(t);
+  }, [pending, tries]);
+  const st = c.data?.status;
+  return (
+    <main className="center">
+      <div className="card auth-card">
+        <Loading error={c.error} loading={c.loading && !c.data} />
+        {st === "completed" && <Alert tone="success"><strong>¡Pago confirmado!</strong> Tu suscripción ya está activa.</Alert>}
+        {pending && <Alert tone="info">{tries >= 10 ? "Seguimos esperando la confirmación del banco. Revisa tus suscripciones en unos minutos." : "Confirmando el pago…"}</Alert>}
+        {(st === "failed" || st === "expired" || params.get("cancelled")) && st !== "completed" && <Alert tone="danger">El pago no se ha completado. No se ha activado ninguna suscripción.</Alert>}
+        <Button onClick={() => nav(st === "completed" ? "/" : "/subscriptions")}>{st === "completed" ? "Continuar" : "Volver"}</Button>
+      </div>
+    </main>
+  );
+}

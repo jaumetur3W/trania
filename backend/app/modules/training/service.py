@@ -1,0 +1,109 @@
+import uuid
+from dataclasses import asdict
+from datetime import date
+
+from fastapi import HTTPException
+from sqlalchemy import or_, select, update
+from sqlalchemy.orm import Session
+from trania_engines.catalog import AthleteProfile, ExerciseSpec
+from trania_engines.routine import generate_plan
+
+from app.models import (
+    Exercise,
+    Member,
+    SportProfile,
+    WorkoutExercise,
+    WorkoutPlan,
+    WorkoutSession,
+)
+from app.modules.training.schemas import PlanExerciseOut, PlanOut, PlanSessionOut
+
+GOAL_LABEL = {"hypertrophy": "Hipertrofia", "strength": "Fuerza", "fat_loss": "Pérdida de grasa",
+              "reconditioning": "Reacondicionamiento", "maintenance": "Mantenimiento"}
+
+
+def visible_exercises(gym_id: uuid.UUID | None):
+    """Catálogo global + ejercicios propios del gimnasio (si se indica)."""
+    cond = Exercise.gym_id.is_(None) if gym_id is None else or_(Exercise.gym_id.is_(None), Exercise.gym_id == gym_id)
+    return select(Exercise).where(cond, Exercise.is_active.is_(True))
+
+
+def to_spec(e: Exercise) -> ExerciseSpec:
+    return ExerciseSpec(
+        id=str(e.id), name=e.name, primary=e.primary_muscle, secondary=tuple(e.secondary_muscles),
+        pattern=e.movement_pattern, type=e.exercise_type, equipment=tuple(e.equipment), difficulty=e.difficulty,
+        joint_stress=tuple(e.joint_stress), reps_range=(e.reps_min, e.reps_max), rest_seconds=e.rest_seconds,
+        rir=e.rir_recommended,
+    )
+
+
+def age_of(member: Member) -> int | None:
+    if not member.birth_date:
+        return None
+    t = date.today()
+    return t.year - member.birth_date.year - ((t.month, t.day) < (member.birth_date.month, member.birth_date.day))
+
+
+def generate_for_member(db: Session, member: Member, profile: SportProfile, actor_id: uuid.UUID | None,
+                        name: str | None = None) -> WorkoutPlan:
+    exercises = list(db.scalars(visible_exercises(member.gym_id)))
+    by_id = {str(e.id): e for e in exercises}
+    athlete = AthleteProfile(
+        goal=profile.goal, level=profile.experience_level, days_per_week=profile.days_per_week,
+        session_minutes=profile.session_minutes, equipment=frozenset(profile.equipment),
+        limitations=frozenset(profile.limitations),
+        disliked=frozenset(str(i) for i in profile.disliked_exercise_ids),
+        preferred=frozenset(str(i) for i in profile.preferred_exercise_ids), age=age_of(member),
+    )
+    plan = generate_plan(athlete, [to_spec(e) for e in exercises])
+    if not any(s.exercises for s in plan.sessions):
+        raise HTTPException(422, "No se pudo generar ninguna rutina con el material y las limitaciones indicados")
+    sessions = [s for s in plan.sessions if s.exercises]
+
+    db.execute(update(WorkoutPlan).where(WorkoutPlan.member_id == member.id, WorkoutPlan.status == "active")
+               .values(status="archived"))
+    db.flush()
+    params = {k: (sorted(v) if isinstance(v, frozenset) else v) for k, v in asdict(athlete).items()}
+    row = WorkoutPlan(
+        gym_id=member.gym_id, member_id=member.id, status="active", goal=profile.goal,
+        name=name or f"Rutina de {GOAL_LABEL[profile.goal].lower()} · {len(sessions)} días",
+        generator_version=plan.version, params=params, created_by=actor_id,
+        rationale=[{"code": d.code, "message": d.message} for d in plan.rationale],
+        warnings=plan.warnings, weekly_sets={k: round(v, 1) for k, v in plan.weekly_sets.items()},
+    )
+    db.add(row)
+    db.flush()
+    for i, s in enumerate(sessions):
+        ws = WorkoutSession(gym_id=member.gym_id, plan_id=row.id, day_index=i + 1, name=s.name, focus=s.focus,
+                            est_minutes=s.est_minutes)
+        db.add(ws)
+        db.flush()
+        for pos, pe in enumerate(s.exercises, start=1):
+            db.add(WorkoutExercise(
+                gym_id=member.gym_id, session_id=ws.id, exercise_id=by_id[pe.exercise_id].id, position=pos,
+                role=pe.role, sets=pe.sets, reps_min=pe.reps_min, reps_max=pe.reps_max,
+                rest_seconds=pe.rest_seconds, rir_target=pe.rir, justification=pe.justification))
+    return row
+
+
+def plan_out(db: Session, plan: WorkoutPlan) -> PlanOut:
+    sessions = list(db.scalars(select(WorkoutSession).where(WorkoutSession.plan_id == plan.id)
+                               .order_by(WorkoutSession.day_index)))
+    rows = db.execute(
+        select(WorkoutExercise, Exercise.name, Exercise.primary_muscle)
+        .join(Exercise, Exercise.id == WorkoutExercise.exercise_id)
+        .where(WorkoutExercise.session_id.in_([s.id for s in sessions]))
+        .order_by(WorkoutExercise.position)).all()
+    by_session: dict[uuid.UUID, list[PlanExerciseOut]] = {}
+    for we, name, muscle in rows:
+        by_session.setdefault(we.session_id, []).append(PlanExerciseOut(
+            id=we.id, exercise_id=we.exercise_id, exercise_name=name, primary_muscle=muscle, position=we.position,
+            role=we.role, sets=we.sets, reps_min=we.reps_min, reps_max=we.reps_max, rest_seconds=we.rest_seconds,
+            rir_target=we.rir_target, justification=we.justification))
+    return PlanOut(
+        id=plan.id, member_id=plan.member_id, name=plan.name, goal=plan.goal, status=plan.status,
+        generator_version=plan.generator_version, created_at=plan.created_at, rationale=plan.rationale,
+        warnings=plan.warnings, weekly_sets=plan.weekly_sets, params=plan.params,
+        sessions=[PlanSessionOut(id=s.id, day_index=s.day_index, name=s.name, focus=s.focus,
+                                 est_minutes=s.est_minutes, status=s.status, exercises=by_session.get(s.id, []))
+                  for s in sessions])

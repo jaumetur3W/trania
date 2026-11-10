@@ -1,0 +1,19 @@
+[project]
+name = "trania-engines"
+version = "0.1.0"
+description = "Motores algorítmicos de TranIA (puro Python, sin web ni BD)"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["trania_engines*"]
+
+[tool.setuptools.package-data]
+trania_engines = ["data/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

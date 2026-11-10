@@ -1,0 +1,2 @@
+# ADR 0002 – Autenticación híbrida local/Supabase
+Supuesto: no hay proyecto Supabase ni credenciales todavía. El backend valida JWT HS256 cuyo `sub` es `users.id`; en modo `local` los emite TranIA (Argon2 + JWT), en modo `supabase` se verifican los de Supabase (`TRANIA_JWT_SECRET` = JWT secret del proyecto, audiencia `authenticated`) y `users.id` = `auth.users.id`. Pendiente: aprovisionar usuarios al registrarse en Supabase y verificar contra un proyecto real (JWKS/ES256 si el proyecto lo usa).

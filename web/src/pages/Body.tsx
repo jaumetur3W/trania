@@ -1,0 +1,139 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { http } from "../api";
+import { useApi } from "../hooks";
+import { Alert, Badge, Button, Card, Field, Input, Select, StatCard, Table } from "../ui";
+import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
+
+interface Measurement { id: string; measured_on: string; weight_kg: number | null; waist_cm: number | null; hip_cm: number | null; neck_cm: number | null; body_fat_pct: number | null }
+interface Summary {
+  latest: Measurement | null; height_cm: number | null; bmi: number | null; waist_hip_ratio: number | null; est_body_fat_pct: number | null;
+  weight_change_30d: number | null; weight_trend_per_week: number | null; goal_feedback: string; disclaimer: string;
+}
+interface Checkin { id: string; checkin_on: string; score: number; band: "good" | "moderate" | "low"; factors: string[]; advice: string }
+interface Adaptation { status: string; reasons: string[]; suggestions: string[]; confidence: string; disclaimer: string }
+
+const BAND = { good: ["success", "Buena"], moderate: ["warning", "Intermedia"], low: ["danger", "Baja"] } as const;
+const STATUS: Record<string, string> = {
+  adapting: "Te estás adaptando bien", plateau: "Estancamiento", accumulating_fatigue: "Fatiga acumulada",
+  deload_due: "Toca una semana de descarga", insufficient_data: "Aún faltan datos",
+};
+const num = (v: string) => (v === "" ? undefined : Number(v.replace(",", ".")));
+const SCALE = [1, 2, 3, 4, 5];
+
+function NeedsProfile() {
+  return <Alert tone="info">Para guardar datos de salud necesitas tu perfil deportivo con el consentimiento aceptado. <Link to="/training">Completar perfil</Link></Alert>;
+}
+
+function MeasureForm({ onDone }: { onDone: () => void }) {
+  const [f, setF] = useState({ weight_kg: "", waist_cm: "", hip_cm: "", neck_cm: "", body_fat_pct: "" });
+  const { run, busy, error } = useAction();
+  const submit = async () => {
+    const body = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, num(v)]).filter(([, v]) => v !== undefined));
+    if (await run(() => http.put("/me/measurements", body))) { setF({ weight_kg: "", waist_cm: "", hip_cm: "", neck_cm: "", body_fat_pct: "" }); onDone(); }
+  };
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  return (
+    <FormBody onSubmit={submit} busy={busy} error={error} submitLabel="Guardar medidas de hoy">
+      <div className="grid two" style={{ gap: "var(--space-3)" }}>
+        <Field label="Peso (kg)"><Input inputMode="decimal" value={f.weight_kg} onChange={set("weight_kg")} /></Field>
+        <Field label="% graso (si lo conoces)"><Input inputMode="decimal" value={f.body_fat_pct} onChange={set("body_fat_pct")} /></Field>
+        <Field label="Cintura (cm)"><Input inputMode="decimal" value={f.waist_cm} onChange={set("waist_cm")} /></Field>
+        <Field label="Cadera (cm)"><Input inputMode="decimal" value={f.hip_cm} onChange={set("hip_cm")} /></Field>
+        <Field label="Cuello (cm)"><Input inputMode="decimal" value={f.neck_cm} onChange={set("neck_cm")} /></Field>
+      </div>
+    </FormBody>
+  );
+}
+
+function CheckinForm({ onDone }: { onDone: (c: Checkin) => void }) {
+  const [f, setF] = useState({ sleep_hours: "7", sleep_quality: "3", soreness: "2", stress: "2", energy: "3", resting_hr: "" });
+  const { run, busy, error } = useAction();
+  const submit = async () => {
+    await run(async () => {
+      const c = await http.put<Checkin>("/me/recovery", {
+        sleep_hours: num(f.sleep_hours), sleep_quality: Number(f.sleep_quality), soreness: Number(f.soreness),
+        stress: Number(f.stress), energy: Number(f.energy), resting_hr: num(f.resting_hr) ?? null,
+      });
+      onDone(c);
+    });
+  };
+  const scale = (k: "sleep_quality" | "soreness" | "stress" | "energy", label: string, lo: string, hi: string) => (
+    <Field label={`${label} (1 = ${lo}, 5 = ${hi})`}>
+      <Select value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })}>{SCALE.map((n) => <option key={n} value={n}>{n}</option>)}</Select>
+    </Field>
+  );
+  return (
+    <FormBody onSubmit={submit} busy={busy} error={error} submitLabel="Registrar cómo estoy hoy">
+      <div className="grid two" style={{ gap: "var(--space-3)" }}>
+        <Field label="Horas de sueño"><Input inputMode="decimal" required value={f.sleep_hours} onChange={(e) => setF({ ...f, sleep_hours: e.target.value })} /></Field>
+        <Field label="Pulso en reposo (opcional)"><Input inputMode="numeric" value={f.resting_hr} onChange={(e) => setF({ ...f, resting_hr: e.target.value })} /></Field>
+        {scale("sleep_quality", "Calidad del sueño", "mala", "excelente")}
+        {scale("soreness", "Agujetas / fatiga muscular", "nada", "mucha")}
+        {scale("stress", "Estrés", "bajo", "alto")}
+        {scale("energy", "Energía", "baja", "alta")}
+      </div>
+    </FormBody>
+  );
+}
+
+/** Cuerpo y recuperación del socio: medidas, tendencia, cuestionario diario y estado de adaptación. */
+export default function Body() {
+  const sum = useApi<Summary>("/me/body-summary");
+  const list = useApi<Measurement[]>("/me/measurements?limit=12");
+  const adapt = useApi<Adaptation>("/me/adaptation");
+  const [today, setToday] = useState<Checkin | null>(null);
+  const reload = () => { sum.reload(); list.reload(); };
+  const noProfile = (sum.error ?? "").toLowerCase().includes("perfil");
+  const s = sum.data;
+  return (
+    <>
+      <PageHead title="Cuerpo y recuperación" subtitle="Tus medidas, cómo te recuperas y cómo estás respondiendo al entrenamiento" />
+      <Loading error={noProfile ? null : sum.error} loading={sum.loading} />
+      <Alert tone="info">{s?.disclaimer ?? "Son indicadores orientativos: no son un diagnóstico ni sustituyen a un profesional sanitario."}</Alert>
+      {s && (
+        <div className="grid kpis">
+          <StatCard tone="accent" icon="activity" label="Peso actual" value={s.latest?.weight_kg ? `${s.latest.weight_kg} kg` : "—"}
+            hint={s.weight_change_30d !== null ? `${s.weight_change_30d > 0 ? "+" : ""}${s.weight_change_30d} kg en 30 días` : "Registra tu peso para ver la tendencia"} />
+          <StatCard icon="chart" label="IMC (orientativo)" value={s.bmi ?? "—"} hint={s.height_cm ? `Altura ${s.height_cm} cm` : "Añade tu altura en el perfil"} />
+          <StatCard tone="info" icon="chart" label="% graso estimado" value={s.est_body_fat_pct !== null ? `${s.est_body_fat_pct} %` : "—"} hint="Estimación con cintura y cuello" />
+        </div>
+      )}
+      {s && <Card title="Tu tendencia"><p>{s.goal_feedback}</p></Card>}
+      <div className="grid two">
+        <Card title="Medidas de hoy"><MeasureForm onDone={reload} /></Card>
+        <Card title="Recuperación de hoy">
+          <CheckinForm onDone={setToday} />
+          {today && (
+            <div className="stack" style={{ marginTop: "var(--space-3)" }} role="status">
+              <div className="row"><strong>{today.score}/100</strong><Badge tone={BAND[today.band][0]}>{BAND[today.band][1]}</Badge></div>
+              {today.factors.length > 0 && <ul>{today.factors.map((x) => <li key={x}>{x}</li>)}</ul>}
+              <p>{today.advice}</p>
+            </div>
+          )}
+        </Card>
+      </div>
+      {noProfile && <NeedsProfile />}
+      <Card title="Adaptación al entrenamiento">
+        <Loading error={adapt.error} loading={adapt.loading} />
+        {adapt.data && (
+          <div className="stack">
+            <div className="row"><strong>{STATUS[adapt.data.status] ?? adapt.data.status}</strong><Badge tone="neutral">Confianza {adapt.data.confidence}</Badge></div>
+            {adapt.data.reasons.length > 0 && <ul>{adapt.data.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+            <ul>{adapt.data.suggestions.map((r) => <li key={r}>{r}</li>)}</ul>
+          </div>
+        )}
+      </Card>
+      <Card title="Historial de medidas" flush>
+        {list.data && list.data.length === 0 ? <p className="muted" style={{ padding: "var(--space-4)" }}>Todavía no has registrado medidas.</p> : list.data && (
+          <Table rows={list.data} rowKey={(m) => m.id} columns={[
+            { header: "Fecha", cell: (m) => dateFmt(m.measured_on) },
+            { header: "Peso", cell: (m) => m.weight_kg ?? "—" },
+            { header: "Cintura", cell: (m) => m.waist_cm ?? "—" },
+            { header: "Cadera", cell: (m) => m.hip_cm ?? "—" },
+          ]} />
+        )}
+      </Card>
+    </>
+  );
+}

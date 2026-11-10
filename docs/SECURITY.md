@@ -1,0 +1,15 @@
+# Seguridad y privacidad (estado Fase 1)
+Implementado: contraseñas con Argon2id; JWT con algoritmo fijado, audiencia y expiración verificadas; mismo error para usuario inexistente/contraseña errónea; permisos y tenancy en backend; validación Pydantic; auditoría de login y altas/cambios/bajas; baja lógica; secretos solo por entorno (producción rechaza el secreto por defecto); CORS restringido.
+**Pendiente (documentado, no hecho):** limitación de intentos de login/rate limiting, refresh tokens/revocación, consentimientos RGPD, exportación y borrado de datos del titular, cifrado de datos corporales, verificación real contra Supabase (solo probada con tokens sintéticos), HTTPS (responsabilidad del despliegue).
+No se hacen diagnósticos médicos; no se almacenan datos de tarjetas.
+
+## Fotos de perfil
+Se validan por contenido (Pillow), máx. 2 MB y 25 Mpx (anti «bomba de descompresión»), solo JPEG/PNG/WebP; se corrige la rotación, se recortan a 512 px y se re-codifican a JPEG **sin metadatos** (se elimina EXIF/GPS). Nombres de fichero generados en servidor (sin rutas del usuario), almacenados fuera del repositorio (`TRANIA_MEDIA_DIR`) y servidos **solo con sesión** y alcance por gimnasio/entrenador. Al reemplazar o quitar una foto se borra el fichero si nadie más lo usa.
+Pendiente: antivirus/escaneo de contenido, almacenamiento en objeto (S3/Supabase Storage) para despliegue multi-servidor.
+
+## Fortalecimiento actual (Fase 2)
+Se ha protegido la autenticación con una limitación de intentos por cuenta e IP; el usuario recibe el mismo error 401 para credenciales malas o inexistentes, y los excesos pasan a 429 con cabecera `Retry-After`. La aplicación también añade cabeceras de seguridad mínimas (nosniff, frame-ancestors, referrer, permissions-policy y CSP) y un límite global del cuerpo de la petición para deshabilitar payloads anómalos, salvo upload multipart que se excluye explícitamente para fotos y formularios de archivo.
+La revocación de sesiones se implementa con un identificador único por JWT (`jti`) en memoria; el cierre de sesión invalida ese token y la validación posterior lo rechaza con 401, aunque la solución sigue siendo efímera y no es compartida entre instancias del backend. Es apropiada para protección local y demo, pero no sustituye un almacén de revocación distribuido ni un mecanismo de refresh token para producción.
+
+## Contraseñas y sesiones
+Un ADMIN puede fijar o generar una contraseña temporal para usuarios de su gimnasio (`POST /users/{id}/reset-password`; no a sí mismo, ni a SUPERADMIN); cada usuario puede cambiar la suya (`POST /auth/change-password`, exige la actual). Ambos casos invalidan las sesiones anteriores (`password_changed_at`) y se auditan **sin registrar la contraseña**. Límite conocido: los JWT tienen resolución de segundos, por lo que uno emitido en el mismo segundo que el cambio podría sobrevivir. Con `TRANIA_AUTH_PROVIDER=supabase` estos endpoints devuelven 409 (la contraseña vive en Supabase). Pendiente: forzar cambio en el primer acceso y política de caducidad.
