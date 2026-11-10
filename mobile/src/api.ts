@@ -16,7 +16,7 @@ export interface SportProfile {
 }
 export type SportProfileInput = Omit<SportProfile, "health_data_consent_at"> & { health_data_consent: true };
 export interface PlanExercise { exercise_name: string; role: string; sets: number; reps_min: number; reps_max: number; rest_seconds: number; rir_target: number }
-export interface PlanSession { day_index: number; name: string; est_minutes: number; exercises: PlanExercise[] }
+export interface PlanSession { id?: string; day_index: number; name: string; est_minutes: number; exercises: PlanExercise[] }
 export interface WorkoutPlan {
   id: string; name: string; goal: string; status: string; generator_version?: string; created_at: string;
   rationale: { code?: string; message: string }[]; warnings: string[]; weekly_sets: Record<string, number>; sessions: PlanSession[];
@@ -236,7 +236,13 @@ export function createClient(opts: ClientOptions = {}) {
 
     // Wellness & Recuperación
     async dailyCheckin(): Promise<RecoveryCheckin | null> {
-      try { return await request<RecoveryCheckin>("/me/recovery"); } catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
+      try {
+        const list = await request<RecoveryCheckin[]>("/me/recovery?days=1");
+        return list && list.length > 0 ? list[0] : null;
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      }
     },
     saveDailyCheckin: (c: CheckinInput) => request<RecoveryCheckin>("/me/recovery", send("PUT", c)),
     async autoregulation(): Promise<AutoregulationAdjustment | null> {

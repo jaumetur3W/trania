@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Alert, Badge, Card, Empty, Heading, Loading, Muted, ProgressBar, QrCode, StatCard } from "../ui";
 import { Screen } from "../ui/Screen";
@@ -7,6 +8,7 @@ import { currentMembership, daysLeft, elapsedDays, totalDays } from "../lib/memb
 import { dateFmt, dateTimeFmt } from "../lib/format";
 import { CATEGORY } from "../lib/labels";
 import { space } from "../theme/tokens";
+import { RecoveryCard, RecoveryModal } from "./RecoveryModal";
 
 export function HomeScreen() {
   const { api } = useSession();
@@ -17,6 +19,8 @@ export function HomeScreen() {
   const schedules = useLoad(() => api.schedules(), [api]);
   const classes = useLoad(() => api.classes(), [api]);
   const qr = useLoad(() => api.qr(), [api]);
+  const recovery = useLoad(() => api.dailyCheckin(), [api]);
+  const [showRecoveryModal, setShowRecoveryModal] = useState(false);
 
   const cur = ms.data ? currentMembership(ms.data) : null;
   const planName = cur ? plans.data?.find((p) => p.id === cur.plan_id)?.name ?? "Suscripción" : null;
@@ -25,7 +29,7 @@ export function HomeScreen() {
     const s = schedules.data?.find((x) => x.id === b.schedule_id);
     return { b, s, name: classes.data?.find((c) => c.id === s?.class_id)?.name ?? "Clase" };
   }).sort((x, y) => (x.s?.starts_at ?? "").localeCompare(y.s?.starts_at ?? ""));
-  const refresh = () => { void Promise.all([ms, plans, bookings, schedules, classes, qr].map((l) => l.reload())); };
+  const refresh = () => { void Promise.all([ms, plans, bookings, schedules, classes, qr, recovery].map((l) => l.reload())); };
   const err = ms.error ?? bookings.error;
 
   return (
@@ -45,6 +49,18 @@ export function HomeScreen() {
       ) : (
         <Card title="Membresía"><Empty icon="credit-card">No tienes ninguna membresía vigente. Contrata una en la pestaña Suscripciones.</Empty></Card>
       )}
+
+      <RecoveryCard
+        checkin={recovery.data}
+        onOpenModal={() => setShowRecoveryModal(true)}
+      />
+
+      <RecoveryModal
+        visible={showRecoveryModal}
+        initial={recovery.data}
+        onClose={() => setShowRecoveryModal(false)}
+        onSaved={() => { void recovery.reload(); }}
+      />
 
       <Card title="Tu código de acceso">
         {qr.loading && !qr.data ? <Loading /> : qr.error ? <Alert tone="danger">{qr.error}</Alert> : (

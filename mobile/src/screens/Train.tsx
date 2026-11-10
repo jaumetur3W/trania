@@ -9,7 +9,8 @@ import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE, ROLE } from "../lib/labels";
 import { color, space } from "../theme/tokens";
 import { Pressable, Text } from "react-native";
 import { fontFamily } from "../theme/typography";
-import type { PlanSession, SportProfile, SportProfileInput, WorkoutPlan } from "../api";
+import type { PlanSession, SportProfile, SportProfileInput, WorkoutLog, WorkoutPlan } from "../api";
+import { WorkoutRunner } from "./WorkoutRunner";
 
 export const MEDICAL_NOTICE = "Las rutinas son orientativas y no sustituyen a un profesional sanitario. TranIA no realiza diagnósticos.";
 
@@ -86,7 +87,7 @@ function ProfileForm({ profile, onSaved, onCancel }: { profile: SportProfile | n
 
 const range = (a: number, b: number) => (a === b ? String(a) : `${a}–${b}`);
 
-function SessionCard({ s }: { s: PlanSession }) {
+function SessionCard({ s, onStart }: { s: PlanSession; onStart?: () => void }) {
   return (
     <Card title={`Día ${s.day_index} · ${s.name}`} action={<Muted>{s.est_minutes} min</Muted>}>
       {s.exercises.map((e, i) => (
@@ -98,18 +99,29 @@ function SessionCard({ s }: { s: PlanSession }) {
           <Muted><Text style={{ color: color["text-primary"], fontFamily: fontFamily.heading }}>{e.sets} × {range(e.reps_min, e.reps_max)}</Text> · descanso {e.rest_seconds}s · RIR {e.rir_target}</Muted>
         </View>
       ))}
+      {onStart ? (
+        <Button size="md" icon="play" onPress={onStart} style={{ marginTop: space[2] }}>
+          Comenzar sesión
+        </Button>
+      ) : null}
     </Card>
   );
 }
 
-export function PlanView({ plan }: { plan: WorkoutPlan }) {
+export function PlanView({ plan, onStartSession }: { plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void }) {
   return (
     <View style={{ gap: space[4] }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[3] }}>
         <View style={{ flex: 1 }}><Heading level={2}>{plan.name}</Heading><Muted>Generada el {dateFmt(plan.created_at)}</Muted></View>
         <Badge tone={plan.status === "active" ? "success" : "neutral"}>{plan.status === "active" ? "Activa" : "Archivada"}</Badge>
       </View>
-      {plan.sessions.map((s) => <SessionCard key={s.day_index} s={s} />)}
+      {plan.sessions.map((s) => (
+        <SessionCard
+          key={s.day_index}
+          s={s}
+          onStart={onStartSession ? () => onStartSession(s) : undefined}
+        />
+      ))}
       <Card title="Series semanales por músculo">
         {Object.entries(plan.weekly_sets).map(([m, v]) => (
           <View key={m} style={{ gap: 6 }}>
@@ -132,24 +144,87 @@ export function TrainScreen() {
   const { api } = useSession();
   const profile = useLoad(() => api.sportProfile(), [api]);
   const plans = useLoad(() => api.workoutPlans(), [api]);
+  const currentWorkout = useLoad(() => api.currentWorkout(), [api]);
   const activeId = plans.data?.find((p) => p.status === "active")?.id;
   const full = useLoad(async () => (activeId ? api.workoutPlan(activeId) : null), [api, activeId]);
   const [editing, setEditing] = useState(false);
+  const [activeWorkoutId, setActiveWorkoutId] = useState<string | null>(null);
   const act = useAction();
   const generate = async () => { if (await act.run(() => api.generatePlan())) { await plans.reload(); await full.reload(); } };
   const noProfile = !profile.loading && !profile.error && profile.data === null;
   const p = profile.data;
   const plan = full.data;
-  const refresh = () => { void profile.reload(); void plans.reload(); void full.reload(); };
+  const refresh = () => { void profile.reload(); void plans.reload(); void full.reload(); void currentWorkout.reload(); };
+
+  const startSession = async (s: PlanSession) => {
+    let created: WorkoutLog | null = null;
+    const ok = await act.run(async () => {
+      created = await api.startWorkout(s.id);
+    });
+    if (ok && created) {
+      await currentWorkout.reload();
+      setActiveWorkoutId((created as WorkoutLog).id);
+    }
+  };
 
   return (
-    <Screen title="Entrenar" subtitle="Tu plan personalizado" onRefresh={refresh} refreshing={plans.loading && !!plans.data}>
-      {profile.loading && !profile.data && !profile.error ? <Loading /> : profile.error ? <Alert tone="danger">{profile.error}</Alert> : (editing || noProfile) ? (
+    <Screen
+      title={activeWorkoutId ? "Entrenando" : "Entrenar"}
+      subtitle={activeWorkoutId ? "Sesión en curso" : "Tu plan personalizado"}
+      onRefresh={refresh}
+      refreshing={plans.loading && !!plans.data}
+    >
+      {activeWorkoutId ? (
+        <WorkoutRunner
+          workoutId={activeWorkoutId}
+          onFinished={() => {
+            setActiveWorkoutId(null);
+            void currentWorkout.reload();
+            void plans.reload();
+          }}
+          onExit={() => {
+            setActiveWorkoutId(null);
+            void currentWorkout.reload();
+          }}
+        />
+      ) : profile.loading && !profile.data && !profile.error ? (
+        <Loading />
+      ) : profile.error ? (
+        <Alert tone="danger">{profile.error}</Alert>
+      ) : editing || noProfile ? (
         <Card title={noProfile ? "Cuéntanos sobre ti" : "Editar perfil"}>
-          <ProfileForm profile={p} onSaved={() => { setEditing(false); void profile.reload(); }} onCancel={editing ? () => setEditing(false) : undefined} />
+          <ProfileForm
+            profile={p}
+            onSaved={() => {
+              setEditing(false);
+              void profile.reload();
+            }}
+            onCancel={editing ? () => setEditing(false) : undefined}
+          />
         </Card>
       ) : p ? (
         <>
+          {currentWorkout.data ? (
+            <Card title="Sesión en curso" style={{ borderColor: color.primary, borderWidth: 1 }}>
+              <View style={{ gap: space[2] }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <Text style={{ color: color["text-primary"], fontFamily: fontFamily.bodyBold, fontSize: 16 }}>
+                    {currentWorkout.data.session_name}
+                  </Text>
+                  <Badge tone="primary">En progreso</Badge>
+                </View>
+                <Muted>Tienes una sesión abierta. Continúa registrando tus series.</Muted>
+                <Button
+                  size="md"
+                  icon="play"
+                  onPress={() => setActiveWorkoutId(currentWorkout.data!.id)}
+                >
+                  Continuar entrenamiento
+                </Button>
+              </View>
+            </Card>
+          ) : null}
+
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3] }}>
             <StatCard tone="accent" label="Objetivo" value={GOALS[p.goal] ?? p.goal} />
             <StatCard label="Experiencia" value={LEVELS[p.experience_level] ?? p.experience_level} />
@@ -161,7 +236,9 @@ export function TrainScreen() {
           {plan ? <Muted>La rutina activa actual se archivará al regenerar.</Muted> : null}
           {act.error ? <Alert tone="danger">{act.error}</Alert> : null}
           {plans.error ? <Alert tone="danger">{plans.error}</Alert> : null}
-          {full.loading && !plan && activeId ? <Loading /> : plan ? <PlanView plan={plan} /> : (
+          {full.loading && !plan && activeId ? <Loading /> : plan ? (
+            <PlanView plan={plan} onStartSession={startSession} />
+          ) : (
             <Card><Empty icon="clipboard">Aún no tienes rutina. Genera la primera con el botón de arriba.</Empty></Card>
           )}
           <Alert tone="info">{MEDICAL_NOTICE}</Alert>

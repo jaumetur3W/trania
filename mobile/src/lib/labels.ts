@@ -5,3 +5,8 @@ export const GOALS: Record<string, string> = { hypertrophy: "Hipertrofia", stren
 export const LEVELS: Record<string, string> = { beginner: "Principiante", intermediate: "Intermedio", advanced: "Avanzado" };
 export const ROLE: Record<string, string> = { main: "Principal", secondary: "Complementario", accessory: "Accesorio" };
 export const CATEGORY: Record<string, string> = { access: "Acceso", classes: "Clases", addon: "Complemento" };
+export const RECOVERY_BAND: Record<string, { label: string; tone: "success" | "warning" | "danger" }> = {
+  good: { label: "Buena recuperación", tone: "success" },
+  moderate: { label: "Recuperación moderada", tone: "warning" },
+  low: { label: "Recuperación baja", tone: "danger" },
+};
