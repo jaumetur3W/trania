@@ -22,6 +22,7 @@ class MemberBase(BaseModel):
 
 class MemberCreate(MemberBase):
     create_user: bool = False
+    send_invitation: bool = False
     password: str | None = Field(None, min_length=12, max_length=128)
     plan_id: uuid.UUID | None = None
     plan_start_date: date | None = None
@@ -63,6 +64,7 @@ class MemberOut(BaseModel):
     created_at: datetime
     membership_id: uuid.UUID | None = None
     temporary_password: str | None = None
+    invitation_url: str | None = None
 
 
 class QrOut(BaseModel):

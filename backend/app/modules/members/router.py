@@ -7,7 +7,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core import audit
-from app.core.deps import CurrentUser, DbSession, has_permission, require, role_of
+from app.core.deps import CurrentUser, DbSession, can_access_gym, has_permission, require, role_of
 from app.core.permissions import Permission, Role
 from app.core.plans_guard import ensure_can_add_member
 from app.core.security import hash_password
@@ -41,85 +41,138 @@ def _visible(db, actor: User, member_id: uuid.UUID) -> Member:
     return m
 
 
-def _validate_refs(db, gym_id, trainer_id, user_id, current_member_id=None) -> None:
+def _validate_refs(db, gym_id, trainer_id, user_id, current_member_id=None, actor=None) -> None:
     if trainer_id:
         emp = get_in_gym(db, Employee, trainer_id, gym_id, "Entrenador")
         if not emp.is_trainer:
             raise HTTPException(422, "El empleado indicado no es entrenador")
     if user_id:
         u = db.get(User, user_id)
-        if u is None or u.gym_id != gym_id or u.deleted_at is not None:
+        if u is None or u.deleted_at is not None or (actor and u.gym_id is not None and not can_access_gym(actor, u.gym_id)):
             raise HTTPException(404, "Usuario no encontrado")
         if u.role.name != Role.MEMBER.value:
             raise HTTPException(422, "El usuario vinculado debe tener rol MEMBER")
+        existing_member = db.scalar(
+            select(Member.id).where(
+                Member.gym_id == gym_id,
+                Member.user_id == user_id,
+                Member.deleted_at.is_(None),
+            )
+        )
+        if existing_member is not None and (current_member_id is None or existing_member != current_member_id):
+            raise HTTPException(409, "El usuario ya es socio de este gimnasio")
 
 
 @router.post("", response_model=MemberOut, status_code=201)
 def create_member(
     body: MemberCreate, db: DbSession, gym_id: GymId,
     actor: User = Depends(require(Permission.MEMBERS_CREATE)),
-) -> Member:
+) -> MemberOut:
     ensure_can_add_member(db, gym_id)
 
     temp_pw: str | None = None
-    assigned_user_id = body.user_id
+    invitation_url: str | None = None
+    assigned_user_id: uuid.UUID | None = body.user_id
 
-    # 1. ¿Crear cuenta de usuario nueva?
-    if body.create_user or body.password is not None:
-        if not has_permission(actor, Permission.USERS_CREATE):
-            raise HTTPException(403, "Permiso insuficiente para crear usuarios")
-        if body.user_id is not None:
-            raise HTTPException(422, "No se puede vincular un usuario existente y crear uno nuevo a la vez")
-        if not body.email:
+    # 1. Caso A: Se especifica user_id para vincular
+    if assigned_user_id is not None:
+        user = db.get(User, assigned_user_id)
+        if user is None or user.deleted_at is not None or (user.gym_id is not None and not can_access_gym(actor, user.gym_id)):
+            raise HTTPException(404, "Usuario no encontrado")
+        if user.role.name != Role.MEMBER.value:
+            raise HTTPException(422, "El usuario vinculado debe tener rol MEMBER")
+        existing_member = db.scalar(
+            select(Member.id).where(
+                Member.gym_id == gym_id,
+                Member.user_id == user.id,
+                Member.deleted_at.is_(None),
+            )
+        )
+        if existing_member is not None:
+            raise HTTPException(409, "El usuario ya es socio de este gimnasio")
+        if user.gym_id is None:
+            user.gym_id = gym_id
+        _validate_refs(db, gym_id, body.trainer_id, None, actor=actor)
+
+    # 2. Caso B: No se especificó user_id -> Vincular por email o crear cuenta de usuario nueva
+    else:
+        if body.create_user and not body.email:
             raise HTTPException(422, "El email es obligatorio para crear una cuenta de usuario")
 
-        clean_email = str(body.email).strip().lower()
-        existing = db.scalar(
-            select(User.id).where(func.lower(User.email) == clean_email, User.deleted_at.is_(None))
-        )
-        if existing is not None:
-            raise HTTPException(409, "Ya existe un usuario con ese email")
-
-        if body.password:
-            pw = body.password
-            temp_pw = None
+        if not body.email:
+            clean_email = f"socio.{uuid.uuid4().hex[:10]}@socio.trania.internal"
         else:
-            pw = secrets.token_urlsafe(12)
-            temp_pw = pw
+            clean_email = str(body.email).strip().lower()
 
-        role_id = db.scalar(select(RoleModel.id).where(RoleModel.name == Role.MEMBER.value))
-        user = User(
-            gym_id=gym_id,
-            role_id=role_id,
-            email=clean_email,
-            password_hash=hash_password(pw),
-            first_name=body.first_name,
-            last_name=body.last_name,
-            phone=body.phone,
-            is_active=True,
+        existing_user = db.scalar(
+            select(User).where(func.lower(User.email) == clean_email, User.deleted_at.is_(None))
         )
-        db.add(user)
-        try:
-            db.flush()
-        except IntegrityError:
-            db.rollback()
-            raise HTTPException(409, "Ya existe un usuario con ese email") from None
+        if existing_user is not None:
+            if existing_user.role.name != Role.MEMBER.value:
+                raise HTTPException(422, "El usuario vinculado debe tener rol MEMBER")
+            existing_member = db.scalar(
+                select(Member.id).where(
+                    Member.gym_id == gym_id,
+                    Member.user_id == existing_user.id,
+                    Member.deleted_at.is_(None),
+                )
+            )
+            if existing_member is not None:
+                raise HTTPException(409, "Ya existe un socio con este email en este gimnasio")
+            if existing_user.gym_id is None:
+                existing_user.gym_id = gym_id
+            assigned_user_id = existing_user.id
+            _validate_refs(db, gym_id, body.trainer_id, None, actor=actor)
+        else:
+            if not has_permission(actor, Permission.USERS_CREATE):
+                raise HTTPException(403, "Permiso insuficiente para crear usuarios")
 
-        audit.record(
-            db,
-            action="user.create",
-            entity_type="user",
-            entity_id=user.id,
-            actor_user_id=actor.id,
-            gym_id=gym_id,
-            details={"role": Role.MEMBER.value, "from_member_create": True},
-        )
-        assigned_user_id = user.id
-        _validate_refs(db, gym_id, body.trainer_id, None)
-    else:
-        _validate_refs(db, gym_id, body.trainer_id, assigned_user_id)
+            inv_token: str | None = None
+            if body.password:
+                pw = body.password
+                temp_pw = None
+            elif body.send_invitation:
+                inv_token = secrets.token_urlsafe(32)
+                invitation_url = f"/activate?token={inv_token}"
+                pw = secrets.token_urlsafe(16)
+                temp_pw = None
+            else:
+                pw = secrets.token_urlsafe(12)
+                temp_pw = pw
 
-    # 2. Validar plan si se ha indicado mensualidad inicial
+            role_id = db.scalar(select(RoleModel.id).where(RoleModel.name == Role.MEMBER.value))
+            user = User(
+                gym_id=gym_id,
+                role_id=role_id,
+                email=clean_email,
+                password_hash=hash_password(pw),
+                first_name=body.first_name.strip(),
+                last_name=body.last_name.strip(),
+                phone=body.phone,
+                is_active=True,
+                invitation_token=inv_token,
+                invitation_sent_at=datetime.now(UTC) if inv_token else None,
+            )
+            db.add(user)
+            try:
+                db.flush()
+            except IntegrityError:
+                db.rollback()
+                raise HTTPException(409, "Ya existe un usuario con ese email") from None
+
+            audit.record(
+                db,
+                action="user.create",
+                entity_type="user",
+                entity_id=user.id,
+                actor_user_id=actor.id,
+                gym_id=gym_id,
+                details={"role": Role.MEMBER.value, "from_member_create": True, "invited": bool(inv_token)},
+            )
+            assigned_user_id = user.id
+            _validate_refs(db, gym_id, body.trainer_id, None, actor=actor)
+
+    # 3. Validar plan si se ha indicado mensualidad inicial
     plan = None
     if body.plan_id:
         if not has_permission(actor, Permission.MEMBERSHIPS_MANAGE):
@@ -128,8 +181,10 @@ def create_member(
         if not plan.is_active:
             raise HTTPException(409, "El plan está desactivado")
 
-    # 3. Crear socio
-    member_data = body.model_dump(exclude={"create_user", "password", "plan_id", "plan_start_date"})
+    # 4. Crear socio
+    member_data = body.model_dump(
+        exclude={"create_user", "password", "send_invitation", "plan_id", "plan_start_date", "user_id"}
+    )
     member_data["user_id"] = assigned_user_id
     m = Member(gym_id=gym_id, access_code=new_access_code(), **member_data)
     db.add(m)
@@ -137,14 +192,14 @@ def create_member(
         db.flush()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(409, "Ese usuario ya está vinculado a otro socio") from None
+        raise HTTPException(409, "Ese usuario ya está vinculado a un socio en este gimnasio") from None
 
     audit.record(
         db, action="member.create", entity_type="member", entity_id=m.id,
         actor_user_id=actor.id, gym_id=gym_id
     )
 
-    # 4. Crear membresía inicial con la mensualidad indicada
+    # 5. Crear membresía inicial con la mensualidad indicada
     membership_id = None
     if plan:
         start_date = body.plan_start_date or date.today()
@@ -174,9 +229,12 @@ def create_member(
         membership_id = membership.id
 
     db.commit()
-    m.membership_id = membership_id
-    m.temporary_password = temp_pw
-    return m
+    db.refresh(m)
+    out = MemberOut.model_validate(m)
+    out.membership_id = membership_id
+    out.temporary_password = temp_pw
+    out.invitation_url = invitation_url
+    return out
 
 
 @router.get("", response_model=list[MemberOut])
@@ -213,7 +271,7 @@ def update_member(member_id: uuid.UUID, body: MemberUpdate, db: DbSession,
                   actor: User = Depends(require(Permission.MEMBERS_UPDATE))) -> Member:
     m = _visible(db, actor, member_id)
     changes = body.model_dump(exclude_unset=True)
-    _validate_refs(db, m.gym_id, changes.get("trainer_id"), changes.get("user_id"))
+    _validate_refs(db, m.gym_id, changes.get("trainer_id"), changes.get("user_id"), current_member_id=m.id, actor=actor)
     for k, v in changes.items():
         setattr(m, k, v)
     if changes.get("status") == "inactive" and m.left_at is None:

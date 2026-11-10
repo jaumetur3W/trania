@@ -24,6 +24,7 @@ import Customization from "./pages/Customization";
 import GymSubscription from "./pages/GymSubscription";
 import { CheckoutResult, DevCheckout, MemberSubscriptions } from "./pages/Subscriptions";
 import UserOnboardingWizard from "./pages/UserOnboardingWizard";
+import ActivateAccount from "./pages/ActivateAccount";
 
 const ADMIN_NAV: NavItem[] = [
   { to: "/", label: "Panel", icon: "dashboard", permission: "dashboard:read" },
@@ -83,6 +84,7 @@ export default function App() {
     if (me) localStorage.setItem(`trania_user_wizard_completed_${me.id}`, "true");
   };
 
+  if (window.location.pathname.startsWith("/activate")) return <ActivateAccount />;
   if (loading) return <p className="center muted" role="status">Cargando…</p>;
   if (!me) return <PublicEntry />;
   if (me.role === "MEMBER" && me.gym_id === null) {

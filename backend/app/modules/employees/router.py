@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from datetime import UTC, datetime
 
@@ -6,24 +7,15 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core import audit
-from app.core.deps import DbSession, require
+from app.core.deps import DbSession, can_access_gym, require
 from app.core.permissions import Permission, Role
 from app.core.plans_guard import ensure_can_add_trainer
+from app.core.security import hash_password
 from app.core.tenancy import GymId, get_scoped
-from app.models import Employee, Member, User
+from app.models import Employee, Member, Role as RoleModel, User
 from app.modules.employees.schemas import EmployeeCreate, EmployeeOut, EmployeeUpdate
 
 router = APIRouter(prefix="/employees", tags=["employees"])
-
-
-def _check_user(db, gym_id, user_id) -> None:
-    if user_id is None:
-        return
-    u = db.get(User, user_id)
-    if u is None or u.gym_id != gym_id or u.deleted_at is not None:
-        raise HTTPException(404, "Usuario no encontrado")
-    if u.role.name not in (Role.TRAINER.value, Role.ADMIN.value):
-        raise HTTPException(422, "El usuario vinculado debe ser TRAINER o ADMIN")
 
 
 def _flush(db) -> None:
@@ -31,22 +23,143 @@ def _flush(db) -> None:
         db.flush()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(409, "Ese usuario ya está vinculado a otro empleado") from None
+        raise HTTPException(409, "Ese usuario ya está vinculado a otro empleado en este gimnasio") from None
+
+
+def _check_user(db, gym_id: uuid.UUID, user_id: uuid.UUID | None) -> None:
+    if user_id is None:
+        return
+    u = db.get(User, user_id)
+    if u is None or u.deleted_at is not None:
+        raise HTTPException(404, "Usuario no encontrado")
 
 
 @router.post("", response_model=EmployeeOut, status_code=201)
-def create_employee(body: EmployeeCreate, db: DbSession, gym_id: GymId,
-                    actor: User = Depends(require(Permission.EMPLOYEES_MANAGE))) -> Employee:
+def create_employee(
+    body: EmployeeCreate,
+    db: DbSession,
+    gym_id: GymId,
+    actor: User = Depends(require(Permission.EMPLOYEES_MANAGE)),
+) -> EmployeeOut:
     if body.is_trainer:
         ensure_can_add_trainer(db, gym_id)
-    _check_user(db, gym_id, body.user_id)
-    e = Employee(gym_id=gym_id, **body.model_dump())
+
+    temp_pw: str | None = None
+    invitation_url: str | None = None
+    assigned_user_id: uuid.UUID | None = body.user_id
+
+    # Caso 1: Se proporciona user_id existente
+    if assigned_user_id is not None:
+        user = db.get(User, assigned_user_id)
+        if user is None or user.deleted_at is not None or (user.gym_id is not None and not can_access_gym(actor, user.gym_id)):
+            raise HTTPException(404, "Usuario no encontrado")
+        # Comprobar que no está ya vinculado como empleado activo en este gimnasio
+        existing_emp = db.scalar(
+            select(Employee.id).where(
+                Employee.gym_id == gym_id,
+                Employee.user_id == user.id,
+                Employee.deleted_at.is_(None),
+            )
+        )
+        if existing_emp is not None:
+            raise HTTPException(409, "Ese usuario ya forma parte del equipo de este gimnasio")
+
+        target_role = Role.TRAINER if body.is_trainer else Role.ADMIN
+        if user.role.name == Role.MEMBER.value:
+            user.role_id = db.scalar(select(RoleModel.id).where(RoleModel.name == target_role.value))
+        if user.gym_id is None:
+            user.gym_id = gym_id
+
+    # Caso 2: No se pasa user_id -> Se debe crear o vincular usuario por email
+    else:
+        if not body.email:
+            clean_email = f"empleado.{uuid.uuid4().hex[:10]}@equipo.trania.internal"
+        else:
+            clean_email = str(body.email).strip().lower()
+
+        existing_user = db.scalar(
+            select(User).where(func.lower(User.email) == clean_email, User.deleted_at.is_(None))
+        )
+        target_role = Role.TRAINER if body.is_trainer else Role.ADMIN
+
+        if existing_user is not None:
+            # Comprobar que no es ya empleado en este gimnasio
+            existing_emp = db.scalar(
+                select(Employee.id).where(
+                    Employee.gym_id == gym_id,
+                    Employee.user_id == existing_user.id,
+                    Employee.deleted_at.is_(None),
+                )
+            )
+            if existing_emp is not None:
+                raise HTTPException(409, "Ese usuario ya forma parte del equipo de este gimnasio")
+
+            if existing_user.role.name == Role.MEMBER.value:
+                existing_user.role_id = db.scalar(select(RoleModel.id).where(RoleModel.name == target_role.value))
+            if existing_user.gym_id is None:
+                existing_user.gym_id = gym_id
+            assigned_user_id = existing_user.id
+        else:
+            # Crear cuenta de usuario nueva
+            inv_token: str | None = None
+            if body.password:
+                pw = body.password
+                temp_pw = None
+            elif body.send_invitation:
+                inv_token = secrets.token_urlsafe(32)
+                invitation_url = f"/activate?token={inv_token}"
+                pw = secrets.token_urlsafe(14)
+                temp_pw = None
+            else:
+                pw = secrets.token_urlsafe(12)
+                temp_pw = pw
+
+            role_id = db.scalar(select(RoleModel.id).where(RoleModel.name == target_role.value))
+            new_user = User(
+                gym_id=gym_id,
+                role_id=role_id,
+                email=clean_email,
+                password_hash=hash_password(pw),
+                first_name=body.first_name,
+                last_name=body.last_name,
+                phone=body.phone,
+                is_active=True,
+                invitation_token=inv_token,
+                invitation_sent_at=datetime.now(UTC) if inv_token else None,
+            )
+            db.add(new_user)
+            db.flush()
+            audit.record(
+                db,
+                action="user.create",
+                entity_type="user",
+                entity_id=new_user.id,
+                actor_user_id=actor.id,
+                gym_id=gym_id,
+                details={"role": target_role.value, "from_employee_create": True},
+            )
+            assigned_user_id = new_user.id
+
+    # Crear el registro del empleado
+    emp_data = body.model_dump(exclude={"create_user", "password", "send_invitation", "user_id"})
+    e = Employee(gym_id=gym_id, user_id=assigned_user_id, **emp_data)
     db.add(e)
     _flush(db)
-    audit.record(db, action="employee.create", entity_type="employee", entity_id=e.id,
-                 actor_user_id=actor.id, gym_id=gym_id)
+    audit.record(
+        db,
+        action="employee.create",
+        entity_type="employee",
+        entity_id=e.id,
+        actor_user_id=actor.id,
+        gym_id=gym_id,
+    )
     db.commit()
-    return e
+    db.refresh(e)
+
+    out = EmployeeOut.model_validate(e)
+    out.temporary_password = temp_pw
+    out.invitation_url = invitation_url
+    return out
 
 
 @router.get("", response_model=list[EmployeeOut])

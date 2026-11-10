@@ -394,8 +394,20 @@ export interface Summary {
 export interface MonthPoint { month: string; revenue_cents: number; new_members: number }
 export interface Member {
   access_code?: string;
-  id: string; first_name: string; last_name: string; email: string | null; phone: string | null;
-  status: string; joined_at: string; trainer_id: string | null; notes: string | null; has_photo?: boolean;
+  id: string;
+  user_id?: string | null;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone: string | null;
+  status: string;
+  joined_at: string;
+  trainer_id: string | null;
+  notes: string | null;
+  has_photo?: boolean;
+  temporary_password?: string | null;
+  invitation_url?: string | null;
+  membership_id?: string | null;
 }
 export type PlanCategory = "access" | "classes" | "addon";
 export interface Plan { id: string; name: string; description: string | null; price_cents: number; currency: string; duration_days: number; is_active: boolean; category: PlanCategory }
@@ -428,6 +440,8 @@ export interface Employee {
   user_id: string | null;
   work_schedule?: ShiftSchedule[] | null;
   fine_permissions?: FinePermissions | null;
+  temporary_password?: string | null;
+  invitation_url?: string | null;
 }
 export interface Checkout { id: string; status: string; provider: string; checkout_url: string | null; plan_id: string; amount_cents: number; currency: string; simulated: boolean }
 export interface Room { id: string; name: string; capacity: number }
@@ -455,7 +469,62 @@ export interface WorkoutPlan {
 }
 export interface PlanSummary { id: string; name: string; goal: string; status: string; created_at: string }
 
-export interface UserAccount { id: string; gym_id: string | null; gym_name?: string | null; email: string; first_name: string; last_name: string; phone: string | null; role: Role; is_active: boolean; has_photo?: boolean }
+export interface UserAccount {
+  id: string;
+  gym_id: string | null;
+  gym_name?: string | null;
+  email: string;
+  first_name: string;
+  last_name: string;
+  phone: string | null;
+  role: Role;
+  permissions?: string[];
+  is_active: boolean;
+  has_photo?: boolean;
+  created_at?: string;
+  gym_plan_tier?: string | null;
+  gym_plan_features?: string[];
+  member_id?: string | null;
+  employee_id?: string | null;
+  is_member?: boolean;
+  is_employee?: boolean;
+  employee_job_title?: string | null;
+  account_status?: "active" | "invited" | "blocked" | "unaffiliated";
+  invitation_pending?: boolean;
+  invitation_token?: string | null;
+}
+
+export interface UserLookupOut {
+  id: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  phone?: string | null;
+  role: string;
+  gym_id?: string | null;
+  gym_name?: string | null;
+  can_link: boolean;
+  link_status: string;
+}
+
+export interface InvitationValidateOut {
+  valid: boolean;
+  email: string;
+  first_name: string;
+  last_name: string;
+  gym_name?: string | null;
+}
+
+export interface InvitationAcceptIn {
+  token: string;
+  password: string;
+}
+
+export interface InvitationResendOut {
+  invitation_token: string;
+  invitation_url: string;
+  sent_at: string;
+}
 
 export interface LoggedSet { id: string; set_number: number; reps: number; weight_kg: number; rir: number | null; rpe: number | null; is_warmup: boolean; new_records: string[] }
 export interface ExerciseLog {

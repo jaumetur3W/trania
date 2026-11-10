@@ -26,7 +26,13 @@ from app.core.sessions import (
 )
 from app.models import Role as RoleModel
 from app.models import User
-from app.modules.users.schemas import PASSWORD_MIN, UserOut, user_out
+from app.modules.users.schemas import (
+    PASSWORD_MIN,
+    InvitationAcceptIn,
+    InvitationValidateOut,
+    UserOut,
+    user_out,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -206,6 +212,76 @@ def change_password(body: ChangePasswordIn, db: DbSession, user: CurrentUser, re
     )
 
     audit.record(db, action="auth.change_password", entity_type="user", entity_id=user.id, actor_user_id=user.id, gym_id=user.gym_id)
+    db.commit()
+    s = get_settings()
+    return Token(
+        access_token=create_access_token(user.id),
+        refresh_token=raw_refresh,
+        expires_in=s.access_token_minutes * 60,
+    )
+
+
+@router.get("/invitations/validate", response_model=InvitationValidateOut)
+def validate_invitation(token: str, db: DbSession) -> InvitationValidateOut:
+    """Valida un token de invitación y devuelve los datos del usuario destinatario."""
+    user = db.scalar(
+        select(User).where(
+            User.invitation_token == token,
+            User.deleted_at.is_(None),
+        )
+    )
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Invitación no válida")
+    if user.invitation_accepted_at is not None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Esta invitación ya fue aceptada previamente")
+    if not user.is_active:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Esta cuenta ha sido desactivada")
+
+    return InvitationValidateOut(
+        valid=True,
+        email=user.email,
+        first_name=user.first_name,
+        last_name=user.last_name,
+        gym_name=user.gym.name if user.gym else None,
+    )
+
+
+@router.post("/invitations/accept", response_model=Token)
+def accept_invitation(body: InvitationAcceptIn, request: Request, db: DbSession) -> Token:
+    """Acepta una invitación pendiente, fija la contraseña, activa la cuenta e inicia sesión."""
+    user = db.scalar(
+        select(User).where(
+            User.invitation_token == body.token,
+            User.deleted_at.is_(None),
+        )
+    )
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Invitación no válida")
+    if user.invitation_accepted_at is not None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Esta invitación ya fue aceptada previamente")
+
+    user.password_hash = hash_password(body.password)
+    user.is_active = True
+    user.invitation_accepted_at = datetime.now(UTC)
+    user.last_login_at = datetime.now(UTC)
+    user.password_changed_at = datetime.now(UTC)
+
+    # Invalida sesiones anteriores si las hubiera
+    revoke_all_user_sessions(db, user.id)
+
+    # Crea nueva sesión persistente para este cliente
+    client_host = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+    raw_refresh, _ = create_user_session(db, user.id, user_agent=user_agent, ip_address=client_host)
+
+    audit.record(
+        db,
+        action="auth.invitation_accepted",
+        entity_type="user",
+        entity_id=user.id,
+        actor_user_id=user.id,
+        gym_id=user.gym_id,
+    )
     db.commit()
     s = get_settings()
     return Token(

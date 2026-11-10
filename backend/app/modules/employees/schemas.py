@@ -29,6 +29,9 @@ class EmployeeCreate(BaseModel):
     specialties: list[str] = Field(default_factory=list, max_length=20)
     hired_at: date | None = None
     user_id: uuid.UUID | None = None
+    create_user: bool = False
+    password: str | None = Field(default=None, min_length=12, max_length=128)
+    send_invitation: bool = False
     work_schedule: list[ShiftSchedule] | None = None
     fine_permissions: FinePermissions | dict[str, Any] | None = None
 
@@ -65,3 +68,5 @@ class EmployeeOut(BaseModel):
     is_active: bool
     work_schedule: list[ShiftSchedule] | None = None
     fine_permissions: FinePermissions | dict[str, Any] | None = None
+    temporary_password: str | None = None
+    invitation_url: str | None = None

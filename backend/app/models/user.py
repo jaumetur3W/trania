@@ -26,6 +26,12 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             postgresql_where=text("deleted_at IS NULL"),
         ),
         Index("ix_users_gym_id", "gym_id"),
+        Index(
+            "ix_users_invitation_token",
+            "invitation_token",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL AND invitation_token IS NOT NULL"),
+        ),
     )
 
     gym_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gyms.id", ondelete="RESTRICT"))
@@ -44,5 +50,23 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    invitation_token: Mapped[str | None] = mapped_column(String(100))
+    invitation_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    invitation_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     role: Mapped[Role] = relationship(lazy="joined")
     gym: Mapped[Gym | None] = relationship(lazy="joined")
+
+    @property
+    def invitation_pending(self) -> bool:
+        return self.invitation_token is not None and self.invitation_accepted_at is None
+
+    @property
+    def account_status(self) -> str:
+        if self.deleted_at is not None or not self.is_active:
+            return "blocked"
+        if self.invitation_pending:
+            return "invited"
+        if self.gym_id is None and self.role.name != "SUPERADMIN":
+            return "unaffiliated"
+        return "active"

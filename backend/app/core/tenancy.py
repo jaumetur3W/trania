@@ -49,9 +49,17 @@ def get_in_gym(db: Session, model: type[T], obj_id: uuid.UUID | None, gym_id: uu
     return obj
 
 
-def employee_of(db: Session, user: User) -> Employee | None:
-    return db.scalar(select(Employee).where(Employee.user_id == user.id, Employee.deleted_at.is_(None)))
+def employee_of(db: Session, user: User, gym_id: uuid.UUID | None = None) -> Employee | None:
+    target_gym = gym_id or user.gym_id
+    stmt = select(Employee).where(Employee.user_id == user.id, Employee.deleted_at.is_(None))
+    if target_gym is not None:
+        stmt = stmt.where(Employee.gym_id == target_gym)
+    return db.scalar(stmt.order_by(Employee.created_at.desc()))
 
 
-def member_of(db: Session, user: User) -> Member | None:
-    return db.scalar(select(Member).where(Member.user_id == user.id, Member.deleted_at.is_(None)))
+def member_of(db: Session, user: User, gym_id: uuid.UUID | None = None) -> Member | None:
+    target_gym = gym_id or user.gym_id
+    stmt = select(Member).where(Member.user_id == user.id, Member.deleted_at.is_(None))
+    if target_gym is not None:
+        stmt = stmt.where(Member.gym_id == target_gym)
+    return db.scalar(stmt.order_by(Member.created_at.desc()))
