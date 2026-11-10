@@ -185,3 +185,53 @@ La plataforma TranIA ha completado satisfactoriamente la auditoría y fortalecim
 2. **El sistema de planes SaaS (`FREE`, `PRO`, `ELITE`) es completamente robusto y seguro**, garantizando que el acceso a la IA propia, al módulo Wellness y al Brand System responda a las suscripciones activas del centro.
 3. **Los datos de salud y marcas de los socios están protegidos**, garantizando que ninguna degradación de tarifa comercial comprometa la información de los usuarios.
 4. Con **785 pruebas automáticas aprobadas en todos los niveles**, la plataforma está lista para continuar con su evolución y paso a producción.
+
+---
+
+## 6. SISTEMA UNIFICADO DE USUARIOS, SOCIOS Y EQUIPO
+
+Se ha diseñado e implementado con éxito la unificación integral de identidades y cuentas de acceso de TranIA.
+
+### 6.1. Principio Fundamental de Identidad Única
+Toda persona que interactúa con TranIA dispone de una cuenta de usuario central (`User`). Los socios (`Member`) y el personal del gimnasio (`Employee`) son **relaciones y roles** vinculados a esa identidad única, no registros aislados o desvinculados:
+- **Cero socios huérfanos:** No existe ficha de socio sin cuenta de usuario (`user_id` obligatorio).
+- **Cero empleados huérfanos:** No existe empleado o entrenador sin cuenta de usuario (`user_id` obligatorio).
+- **Una identidad, múltiples relaciones:** Una misma persona puede pertenecer legítimamente a más de un gimnasio (por ejemplo, socio del Gimnasio A y entrenador del Gimnasio B).
+
+### 6.2. Migración de Base de Datos 0016
+- **Alembic Revision:** `20261110_0016_unified_users_and_invitations.py`.
+- **Restricción Compuesta:** Se eliminaron las restricciones únicas globales `uq_members_user_id` y `uq_employees_user_id`. Se crearon índices únicos compuestos parciales:
+  - `uq_members_gym_user` sobre `(gym_id, user_id) WHERE deleted_at IS NULL AND user_id IS NOT NULL`.
+  - `uq_employees_gym_user` sobre `(gym_id, user_id) WHERE deleted_at IS NULL AND user_id IS NOT NULL`.
+- **Invitaciones Seguras:** Se incorporaron a la tabla `users` los campos `invitation_token` (String 100 con índice único parcial), `invitation_sent_at` e `invitation_accepted_at`.
+
+### 6.3. Creación y Vinculación en UI (Web) y Backend
+- **Creación de Nuevos Socios (`/members`):**
+  - **Opción 1 (Crear nuevo usuario):** Permite introducir datos personales, elegir método de activación (enlace de invitación, contraseña temporal o manual), asignar entrenador y seleccionar membresía inicial.
+  - **Opción 2 (Vincular usuario existente):** Buscador reactivo que consulta `GET /users/lookup?q=...`. Muestra candidatos en tiempo real, verifica incompatibilidades y vincula la cuenta preservando credenciales e historial sin duplicar registros.
+- **Creación y Gestión de Equipo (`/team`):**
+  - **Opción 1 (Crear nuevo usuario de equipo):** Crea el usuario con rol `TRAINER` o `ADMIN`, ficha de empleado, especialidades, turnos y permisos delegados (`can_manage_classes`, `can_manage_members`, `can_view_reports`).
+  - **Opción 2 (Incorporar usuario existente):** Localiza cuentas registradas, ajusta/eleva su rol de acceso y crea su ficha de empleado sin duplicar identidades.
+- **Directorio Central de Usuarios (`/users`):**
+  - Vista unificada con indicadores visuales de Gimnasio, Rol global, Vinculación (`Socio`, `Equipo: [puesto]`, `Sin vinculación`) y Estado de cuenta (`Activo`, `Invitación pendiente`, `Bloqueado`).
+  - Filtros avanzados por rol, vinculación, estado y búsqueda de texto.
+  - Acciones contextuales: acceso directo a ficha de socio o empleado, reenviar invitación de activación (`POST /users/{id}/resend-invitation`), restablecer contraseña, edición y baja.
+- **Activación Autónoma de Cuenta (`/activate`):**
+  - Pantalla para que usuarios invitados validen su enlace (`GET /auth/invitations/validate`), establezcan su contraseña y accedan inmediatamente (`POST /auth/invitations/accept`).
+
+### 6.4. Resultados de la Batería de Pruebas (14/14 Aprobadas)
+El archivo `backend/tests/test_unified_users_and_members.py` codifica y valida los 14 escenarios obligatorios:
+1. `test_1_create_member_creates_user` -> **PASSED**
+2. `test_2_user_appears_in_users_list` -> **PASSED**
+3. `test_3_member_appears_in_members_list` -> **PASSED**
+4. `test_4_link_existing_user_does_not_duplicate` -> **PASSED**
+5. `test_5_create_trainer_creates_user` -> **PASSED**
+6. `test_6_trainer_appears_in_users_and_employees` -> **PASSED**
+7. `test_7_incorporate_existing_user_to_team` -> **PASSED**
+8. `test_8_single_identity_multiple_gyms` -> **PASSED**
+9. `test_9_roles_and_permissions_applied` -> **PASSED**
+10. `test_10_duplicate_link_in_same_gym_blocked` -> **PASSED**
+11. `test_11_delete_member_preserves_user_identity` -> **PASSED**
+12. `test_12_deactivated_member_loses_gym_access` -> **PASSED**
+13. `test_13_invitation_and_activation_flow` -> **PASSED**
+14. `test_14_multi_tenant_isolation` -> **PASSED**
