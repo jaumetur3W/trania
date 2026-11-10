@@ -1,10 +1,17 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { http, type Member, type UserAccount } from "../api";
+import { http, type Member, type Plan, type UserAccount } from "../api";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
 import { Alert, Avatar, Badge, Button, Card, Field, Icon, Input, Modal, PhotoUploader, QrCode, Select, Table, Textarea } from "../ui";
 import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
+
+function generateSecurePassword(): string {
+  const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*";
+  const arr = new Uint8Array(14);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, (n) => chars[n % chars.length]).join("");
+}
 
 function QrModal({ member, onClose }: { member: Member; onClose: () => void }) {
   const { data, error } = useApi<{ access_code: string }>(`/members/${member.id}/qr`);
@@ -20,7 +27,14 @@ function QrModal({ member, onClose }: { member: Member; onClose: () => void }) {
 function MemberForm({ member, onDone, onClose }: { member?: Member; onDone: () => void; onClose: () => void }) {
   const { me, gymId } = useAuth();
   const accounts = useApi<UserAccount[]>(member ? null : `/users?role=MEMBER&unlinked_member=true&limit=200${me?.role === "SUPERADMIN" && gymId ? `&gym_id=${gymId}` : ""}`);
+  const plans = useApi<Plan[]>(member ? null : "/plans");
+  const [accountMode, setAccountMode] = useState<"create" | "link" | "none">("create");
   const [userId, setUserId] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [planId, setPlanId] = useState("");
+  const [createdPassword, setCreatedPassword] = useState<string | null>(null);
+
   const pick = (id: string) => {
     setUserId(id);
     const u = accounts.data?.find((a) => a.id === id);
@@ -30,29 +44,156 @@ function MemberForm({ member, onDone, onClose }: { member?: Member; onDone: () =
   const { run, busy, error } = useAction();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const submit = async () => {
-    const body = { ...f, email: f.email || null, phone: f.phone || null, notes: f.notes || null, ...(userId ? { user_id: userId } : {}) };
-    const ok = await run(() => (member ? http.patch(`/members/${member.id}`, body) : http.post("/members", body)));
-    if (ok) { onDone(); onClose(); }
+    if (!member && accountMode === "create") {
+      if (!f.email) {
+        alert("El email es obligatorio para crear la cuenta de usuario.");
+        return;
+      }
+      if (password && password.length < 12) {
+        alert("La contraseña debe tener al menos 12 caracteres.");
+        return;
+      }
+    }
+    const body: Record<string, unknown> = {
+      ...f,
+      email: f.email || null,
+      phone: f.phone || null,
+      notes: f.notes || null,
+    };
+    if (!member) {
+      if (accountMode === "create") {
+        body.create_user = true;
+        if (password) body.password = password;
+      } else if (accountMode === "link" && userId) {
+        body.user_id = userId;
+      }
+      if (planId) {
+        body.plan_id = planId;
+      }
+    }
+    let res: (Member & { temporary_password?: string | null }) | undefined;
+    const ok = await run(async () => {
+      const created = member
+        ? await http.patch<Member>(`/members/${member.id}`, body)
+        : await http.post<Member & { temporary_password?: string | null }>("/members", body);
+      res = created;
+    });
+    const createdMember = res as (Member & { temporary_password?: string | null }) | undefined;
+    if (ok && createdMember) {
+      if (createdMember.temporary_password) {
+        setCreatedPassword(createdMember.temporary_password);
+        onDone();
+      } else {
+        onDone();
+        onClose();
+      }
+    }
   };
   return (
     <Modal title={member ? "Editar socio" : "Nuevo socio"} onClose={onClose}>
       {member && <PhotoUploader path={`/members/${member.id}/photo`} name={`${member.first_name} ${member.last_name}`} hasPhoto={Boolean(member.has_photo)} onChanged={onDone} />}
-      <FormBody onSubmit={submit} busy={busy} error={error}>
-        {!member && <Field label="Usuario de la app (opcional)">
-          <Select aria-label="Usuario de la app" value={userId} onChange={(e) => pick(e.target.value)}>
-            <option value="">Sin cuenta: solo crear la ficha</option>
-            {accounts.data?.map((a) => <option key={a.id} value={a.id}>{a.first_name} {a.last_name} · {a.email}</option>)}
-          </Select>
-        </Field>}
-        <div className="grid two" style={{ gap: "var(--space-3)" }}>
-          <Field label="Nombre"><Input required value={f.first_name} onChange={set("first_name")} /></Field>
-          <Field label="Apellidos"><Input required value={f.last_name} onChange={set("last_name")} /></Field>
+      {createdPassword ? (
+        <div className="stack" style={{ gap: "var(--space-4)" }}>
+          <Alert tone="success">Socio y cuenta de usuario creados con la mensualidad seleccionada.</Alert>
+          <Alert tone="warning">Contraseña temporal generada para el usuario. Compártela con el socio para su primer acceso a la app:</Alert>
+          <code style={{ fontSize: "1.2rem", userSelect: "all", padding: "var(--space-3)", background: "var(--color-background)", borderRadius: "var(--radius-md)" }} aria-label="Contraseña generada">{createdPassword}</code>
+          <Button onClick={onClose}>Cerrar</Button>
         </div>
-        <Field label="Email"><Input type="email" value={f.email} onChange={set("email")} /></Field>
-        <Field label="Teléfono"><Input value={f.phone} onChange={set("phone")} /></Field>
-        {member && <Field label="Estado"><Select value={f.status} onChange={set("status")}><option value="active">Activo</option><option value="inactive">Inactivo</option></Select></Field>}
-        <Field label="Notas"><Textarea value={f.notes} onChange={set("notes")} /></Field>
-      </FormBody>
+      ) : (
+        <FormBody onSubmit={submit} busy={busy} error={error}>
+          {!member && (
+            <Field label="Acceso a la app de socios">
+              <Select
+                aria-label="Acceso a la app de socios"
+                value={accountMode}
+                onChange={(e) => {
+                  const m = e.target.value as "create" | "link" | "none";
+                  setAccountMode(m);
+                  if (m !== "link") setUserId("");
+                }}
+              >
+                <option value="create">Crear nuevo usuario (acceso a la app Trania)</option>
+                <option value="link">Vincular usuario registrado existente</option>
+                <option value="none">Sin cuenta (solo ficha interna de socio)</option>
+              </Select>
+            </Field>
+          )}
+
+          {!member && accountMode === "link" && (
+            <Field label="Usuario existente de la app">
+              <Select aria-label="Usuario existente" value={userId} onChange={(e) => pick(e.target.value)}>
+                <option value="">Selecciona un usuario no vinculado...</option>
+                {accounts.data?.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.first_name} {a.last_name} · {a.email}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+
+          <div className="grid two" style={{ gap: "var(--space-3)" }}>
+            <Field label="Nombre"><Input required value={f.first_name} onChange={set("first_name")} /></Field>
+            <Field label="Apellidos"><Input required value={f.last_name} onChange={set("last_name")} /></Field>
+          </div>
+          <Field label="Email">
+            <Input
+              type="email"
+              required={!member && accountMode === "create"}
+              value={f.email}
+              onChange={set("email")}
+            />
+          </Field>
+
+          {!member && accountMode === "create" && (
+            <Field label="Contraseña inicial del usuario (mín. 12 caracteres)">
+              <div className="row" style={{ gap: "var(--space-2)" }}>
+                <Input
+                  type={showPassword ? "text" : "password"}
+                  minLength={12}
+                  autoComplete="new-password"
+                  placeholder="Mín. 12 caracteres (o pulsar Generar)"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    const gen = generateSecurePassword();
+                    setPassword(gen);
+                    setShowPassword(true);
+                  }}
+                >
+                  Generar
+                </Button>
+              </div>
+            </Field>
+          )}
+
+          <Field label="Teléfono"><Input value={f.phone} onChange={set("phone")} /></Field>
+
+          {!member && (
+            <Field label="Tarifa / Mensualidad inicial">
+              <Select
+                aria-label="Tarifa o mensualidad"
+                value={planId}
+                onChange={(e) => setPlanId(e.target.value)}
+              >
+                <option value="">Sin mensualidad inicial</option>
+                {plans.data?.filter((p) => p.is_active).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · {(p.price_cents / 100).toFixed(2)} € ({p.duration_days} días)
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+
+          {member && <Field label="Estado"><Select value={f.status} onChange={set("status")}><option value="active">Activo</option><option value="inactive">Inactivo</option></Select></Field>}
+          <Field label="Notas"><Textarea value={f.notes} onChange={set("notes")} /></Field>
+        </FormBody>
+      )}
     </Modal>
   );
 }

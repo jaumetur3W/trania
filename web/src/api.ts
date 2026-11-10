@@ -72,10 +72,22 @@ export const api = {
   },
   me: () => request<Me>("/auth/me"),
   health: () => request<{ status: string; version: string }>("/health"),
+  ai: {
+    status: () => http.get<AIStatusOut>("/me/ai/status"),
+    conversations: () => http.get<AIConversationItem[]>("/me/ai/conversations"),
+    conversation: (id: string) => http.get<AIConversationDetail>(`/me/ai/conversations/${id}`),
+    deleteConversation: (id: string) => http.del<void>(`/me/ai/conversations/${id}`),
+    chat: (message: string, conversation_id?: string) =>
+      http.post<AIChatOut>("/me/ai/chat", { message, conversation_id }),
+    explainRoutine: (session_id?: string) =>
+      http.post<AIExplainRoutineOut>("/me/ai/explain-routine", { session_id }),
+    analyzePlateau: (exercise_id: string) =>
+      http.post<AIPlateauAnalysisOut>("/me/ai/analyze-plateau", { exercise_id }),
+  },
 };
 
 /* ---------- Tipos de dominio usados por la UI ---------- */
-export interface Gym { id: string; name: string; slug: string; is_active: boolean; city: string | null; plan_tier?: string }
+export interface Gym { id: string; name: string; slug: string; admin_email?: string; is_active: boolean; city: string | null; plan_tier?: string }
 export interface PlanUsage {
   gym_id: string;
   gym_name: string;
@@ -305,4 +317,86 @@ export async function openInvoicePrint(invoiceId: string): Promise<void> {
   const blob = new Blob([html], { type: "text/html;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   window.open(url, "_blank");
+}
+
+/* ---------- Tipos de Inteligencia Artificial (TranIA AI Coach) ---------- */
+export interface AIProposal {
+  kind: string;
+  exercise_id: string | null;
+  exercise_name: string | null;
+  adjustment: string;
+  rationale: string;
+  details: Record<string, unknown>;
+  validation_status: "pending" | "validated" | "rejected";
+  validation_notes: string | null;
+}
+
+export interface AIMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  proposal: AIProposal | null;
+  created_at: string;
+}
+
+export interface AIConversationItem {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+}
+
+export interface AIConversationDetail {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  messages: AIMessage[];
+}
+
+export interface AIChatOut {
+  conversation_id: string;
+  message_id: string;
+  reply: string;
+  proposal: AIProposal | null;
+  disclaimer: string | null;
+  model: string;
+  tokens_used: number;
+  latency_ms: number;
+}
+
+export interface AIExplainRoutineOut {
+  explanation: string;
+  routine_name: string;
+  goal: string;
+  key_points: string[];
+  model: string;
+  tokens_used: number;
+}
+
+export interface AIPlateauAnalysisOut {
+  exercise_name: string;
+  analysis: string;
+  facts: string[];
+  estimates: string[];
+  hypotheses: string[];
+  proposal: AIProposal | null;
+  model: string;
+  tokens_used: number;
+}
+
+export interface AIStatusOut {
+  enabled: boolean;
+  provider: string;
+  model: string;
+  base_url: string;
+  is_healthy: boolean;
+  quota_used_today: number;
+  quota_limit_daily: number;
+  plan_tier?: string;
+  plan_name?: string;
+  feature_allowed?: boolean;
+  gym_quota_used_today?: number;
+  gym_quota_limit_daily?: number;
 }

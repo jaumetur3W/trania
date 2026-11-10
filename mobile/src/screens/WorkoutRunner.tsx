@@ -209,7 +209,7 @@ function ExerciseRunnerCard({
           </Muted>
         </View>
         <Badge tone={isDone ? "success" : "info"}>
-          {workingSets}/{el.target_sets}
+          {`${workingSets}/${el.target_sets}`}
         </Badge>
       </View>
 

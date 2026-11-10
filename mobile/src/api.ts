@@ -132,6 +132,87 @@ export interface AutoregulationAdjustment {
   } | null;
 }
 
+export interface AIProposal {
+  kind: string;
+  exercise_id: string | null;
+  exercise_name: string | null;
+  adjustment: string;
+  rationale: string;
+  details: Record<string, unknown>;
+  validation_status: "pending" | "validated" | "rejected";
+  validation_notes: string | null;
+}
+
+export interface AIMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  proposal: AIProposal | null;
+  created_at: string;
+}
+
+export interface AIConversationItem {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+}
+
+export interface AIConversationDetail {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  messages: AIMessage[];
+}
+
+export interface AIChatOut {
+  conversation_id: string;
+  message_id: string;
+  reply: string;
+  proposal: AIProposal | null;
+  disclaimer: string | null;
+  model: string;
+  tokens_used: number;
+  latency_ms: number;
+}
+
+export interface AIExplainRoutineOut {
+  explanation: string;
+  routine_name: string;
+  goal: string;
+  key_points: string[];
+  model: string;
+  tokens_used: number;
+}
+
+export interface AIPlateauAnalysisOut {
+  exercise_name: string;
+  analysis: string;
+  facts: string[];
+  estimates: string[];
+  hypotheses: string[];
+  proposal: AIProposal | null;
+  model: string;
+  tokens_used: number;
+}
+
+export interface AIStatusOut {
+  enabled: boolean;
+  provider: string;
+  model: string;
+  base_url: string;
+  is_healthy: boolean;
+  quota_used_today: number;
+  quota_limit_daily: number;
+  plan_tier?: string;
+  plan_name?: string;
+  feature_allowed?: boolean;
+  gym_quota_used_today?: number;
+  gym_quota_limit_daily?: number;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); this.name = "ApiError"; }
 }
@@ -274,6 +355,18 @@ export function createClient(opts: ClientOptions = {}) {
       form.append("file", file as unknown as Blob);
       await request<unknown>("/me/photo", { method: "PUT", body: form });
     },
+
+    /* --- TranIA Coach (IA Propia) --- */
+    getAIStatus: () => request<AIStatusOut>("/me/ai/status"),
+    listAIConversations: () => request<AIConversationItem[]>("/me/ai/conversations"),
+    getAIConversation: (id: string) => request<AIConversationDetail>(`/me/ai/conversations/${id}`),
+    deleteAIConversation: (id: string) => request<void>(`/me/ai/conversations/${id}`, { method: "DELETE" }),
+    postAIChat: (message: string, conversation_id?: string) =>
+      request<AIChatOut>("/me/ai/chat", send("POST", { message, conversation_id })),
+    explainRoutine: (session_id?: string) =>
+      request<AIExplainRoutineOut>("/me/ai/explain-routine", send("POST", { session_id })),
+    analyzePlateau: (exercise_id: string) =>
+      request<AIPlateauAnalysisOut>("/me/ai/analyze-plateau", send("POST", { exercise_id })),
   };
 }
 

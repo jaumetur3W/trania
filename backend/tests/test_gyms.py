@@ -122,3 +122,35 @@ def test_deactivating_gym_locks_out_its_users(client, make_gym, make_user, auth)
     assert client.get("/auth/me", headers=member).status_code == 401
     r = client.post("/auth/login", data={"username": "m@example.com", "password": "correct-horse-battery"})
     assert r.status_code == 401
+
+
+def test_gym_creation_creates_admin_user_and_main_room(client, make_user, auth):
+    make_user("root@example.com", Role.SUPERADMIN)
+    h = auth("root@example.com")
+    r = client.post(
+        "/gyms",
+        json={"name": "Spartan Gym", "admin_password": "super-secure-password-123"},
+        headers=h,
+    )
+    assert r.status_code == 201
+    gym_data = r.json()
+    assert gym_data["slug"] == "spartan-gym"
+    assert gym_data["admin_email"] == "admin@spartan-gym.trania"
+
+    # Verificar que el usuario administrador fue creado y puede autenticarse
+    login_res = client.post(
+        "/auth/login",
+        data={"username": "admin@spartan-gym.trania", "password": "super-secure-password-123"},
+    )
+    assert login_res.status_code == 200
+    token = login_res.json()["access_token"]
+    me = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).json()
+    assert me["email"] == "admin@spartan-gym.trania"
+    assert me["role"] == "ADMIN"
+    assert me["gym_id"] == gym_data["id"]
+
+    # Verificar que la sala principal fue creada
+    rooms = client.get(f"/rooms?gym_id={gym_data['id']}", headers=h).json()
+    assert len(rooms) == 1
+    assert rooms[0]["name"] == "Sala principal"
+

@@ -6,7 +6,7 @@ from app.core.permissions import Role
 from app.models import BodyMeasurement, Member, RecoveryCheckIn, SportProfile
 
 
-def test_rgpd_export_and_anonymize(client, make_gym, make_user, auth, db_session):
+def test_rgpd_export_and_anonymize(client, make_gym, make_user, auth, db):
     gym = make_gym("gym-rgpd", "Gym RGPD")
     member_user = make_user("socio_rgpd@example.com", Role.MEMBER, gym)
     make_user("admin_rgpd@example.com", Role.ADMIN, gym)
@@ -25,22 +25,23 @@ def test_rgpd_export_and_anonymize(client, make_gym, make_user, auth, db_session
         status="active",
         access_code="code-rgpd-test",
     )
-    db_session.add(member)
-    db_session.flush()
+    db.add(member)
+    db.flush()
 
     # Añadir perfil deportivo y medidas corporales
-    db_session.add(
+    db.add(
         SportProfile(
             gym_id=gym.id,
             member_id=member.id,
             goal="strength",
-            level="intermediate",
+            experience_level="intermediate",
             days_per_week=3,
             session_minutes=45,
+            equipment=["barbell", "dumbbell"],
             health_data_consent_at=date.today(),
         )
     )
-    db_session.add(
+    db.add(
         BodyMeasurement(
             gym_id=gym.id,
             member_id=member.id,
@@ -49,7 +50,7 @@ def test_rgpd_export_and_anonymize(client, make_gym, make_user, auth, db_session
             waist_cm=84.0,
         )
     )
-    db_session.add(
+    db.add(
         RecoveryCheckIn(
             gym_id=gym.id,
             member_id=member.id,
@@ -62,7 +63,7 @@ def test_rgpd_export_and_anonymize(client, make_gym, make_user, auth, db_session
             score=85,
         )
     )
-    db_session.commit()
+    db.commit()
 
     # 1. Probar exportación de datos (Art. 20 RGPD) por el propio socio
     r_export = client.get("/me/export", headers=h_member)
@@ -87,8 +88,8 @@ def test_rgpd_export_and_anonymize(client, make_gym, make_user, auth, db_session
     assert r_anon.json()["status"] == "anonymized"
 
     # Verificar que el socio ha sido anonimizado en BD
-    db_session.expire_all()
-    m_after = db_session.get(Member, member.id)
+    db.expire_all()
+    m_after = db.get(Member, member.id)
     assert m_after.first_name == "Socio"
     assert "Anonimizado" in m_after.last_name
     assert m_after.phone is None
@@ -96,7 +97,7 @@ def test_rgpd_export_and_anonymize(client, make_gym, make_user, auth, db_session
     assert m_after.deleted_at is not None
 
     # Las medidas sensibles de salud y checkins se han suprimido
-    measurements_count = len(db_session.scalars(select(BodyMeasurement).where(BodyMeasurement.member_id == member.id)).all())
+    measurements_count = len(db.scalars(select(BodyMeasurement).where(BodyMeasurement.member_id == member.id)).all())
     assert measurements_count == 0
-    checkins_count = len(db_session.scalars(select(RecoveryCheckIn).where(RecoveryCheckIn.member_id == member.id)).all())
+    checkins_count = len(db.scalars(select(RecoveryCheckIn).where(RecoveryCheckIn.member_id == member.id)).all())
     assert checkins_count == 0

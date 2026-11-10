@@ -19,6 +19,7 @@ import Plans from "./pages/Plans";
 import Users from "./pages/Users";
 import WorkoutRunner from "./pages/Workout";
 import { MemberTraining, MyTraining } from "./pages/Training";
+import CoachPage from "./pages/Coach";
 import { CheckoutResult, DevCheckout, MemberSubscriptions } from "./pages/Subscriptions";
 import UserOnboardingWizard from "./pages/UserOnboardingWizard";
 
@@ -38,6 +39,7 @@ const ADMIN_NAV: NavItem[] = [
 const MEMBER_NAV: NavItem[] = [
   { to: "/", label: "Inicio", icon: "home" },
   { to: "/training", label: "Entrenar", icon: "dumbbell" },
+  { to: "/coach", label: "Coach", icon: "sparkles" },
   { to: "/body", label: "Cuerpo", icon: "activity" },
   { to: "/classes", label: "Clases", icon: "calendar" },
   { to: "/subscriptions", label: "Suscripciones", icon: "tag" },
@@ -102,6 +104,7 @@ export default function App() {
           <Route path="/" element={<MemberHome />} />
           <Route path="/training" element={<MyTraining />} />
           <Route path="/training/session/:logId" element={<WorkoutRunner />} />
+          <Route path="/coach" element={<CoachPage />} />
           <Route path="/classes" element={<MemberClasses />} />
           <Route path="/subscriptions" element={<MemberSubscriptions />} />
           <Route path="/checkout/dev/:id" element={<DevCheckout />} />

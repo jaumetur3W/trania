@@ -13,6 +13,7 @@ import { TrainScreen } from "./src/screens/Train";
 import { ClassesScreen } from "./src/screens/Classes";
 import { SubscriptionsScreen } from "./src/screens/Subscriptions";
 import { ProfileScreen } from "./src/screens/Profile";
+import { CoachScreen } from "./src/screens/Coach";
 import { Icon, type IconName } from "./src/ui";
 import { color } from "./src/theme/tokens";
 import { fontFamily } from "./src/theme/typography";
@@ -23,6 +24,7 @@ const theme = { ...DefaultTheme, dark: true, colors: { ...DefaultTheme.colors, b
 const tabs: { name: string; label: string; icon: IconName; component: () => React.JSX.Element }[] = [
   { name: "Inicio", label: "Inicio", icon: "home", component: HomeScreen },
   { name: "Entrenar", label: "Entrenar", icon: "activity", component: TrainScreen },
+  { name: "Coach", label: "Coach", icon: "cpu", component: CoachScreen },
   { name: "Clases", label: "Clases", icon: "calendar", component: ClassesScreen },
   { name: "Suscripciones", label: "Suscripciones", icon: "credit-card", component: SubscriptionsScreen },
   { name: "Perfil", label: "Perfil", icon: "user", component: ProfileScreen },

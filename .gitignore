@@ -27,9 +27,9 @@ yarn-error.log*
 
 # Entorno y Secretos (NUNCA commitear .env)
 .env
-.env.local
-.env.*.local
+.env.*
 !.env.example
+!*.env.example
 
 # Ejecución local y logs
 .run/

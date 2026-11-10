@@ -61,9 +61,11 @@ describe("GymOnboardingWizard", () => {
 
     render(<GymOnboardingWizard gym={mockGym} onClose={onClose} onComplete={onComplete} />);
 
-    // Verifica que el diálogo se abre con el nombre del gimnasio
+    // Verifica que el diálogo se abre con el nombre del gimnasio y las unidades mínimas
     expect(await screen.findByRole("heading", { name: /configuración de gimnasio titán/i })).toBeInTheDocument();
     expect(screen.getByText(/1\. Enumerar máquinas y equipamiento/i)).toBeInTheDocument();
+    expect(screen.getByText(/admin@gimnasio-titan\.trania/i)).toBeInTheDocument();
+    expect(screen.getByText(/sala principal/i)).toBeInTheDocument();
 
     // Añade una máquina con 1 clic (quick add)
     const quickBtn = screen.getByRole("button", { name: /cinta de correr profesional/i });

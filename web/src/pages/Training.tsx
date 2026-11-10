@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
+  api,
   http,
+  type AIExplainRoutineOut,
   type AutoregulatedSession,
   type Member,
   type MesocyclePlan,
@@ -196,9 +198,67 @@ function AutoregulationCard() {
   );
 }
 
+function ExplainRoutineModal({ onClose }: { onClose: () => void }) {
+  const [data, setData] = useState<AIExplainRoutineOut | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    api.ai.explainRoutine()
+      .then(setData)
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <Modal title="Explicación deportiva de tu rutina (TranIA Coach)" onClose={onClose}>
+      {loading ? (
+        <p className="muted">Consultando el motor deportivo y analizando la rutina…</p>
+      ) : error ? (
+        <Alert tone="danger">{error}</Alert>
+      ) : data ? (
+        <div className="stack" style={{ gap: "var(--space-3)" }}>
+          <div className="row between" style={{ alignItems: "center" }}>
+            <Badge tone="success">Motor {data.model}</Badge>
+            <span className="muted" style={{ fontSize: "0.85rem" }}>Objetivo: {data.goal}</span>
+          </div>
+          <p style={{ margin: 0, lineHeight: 1.6, fontSize: "0.95rem", whiteSpace: "pre-wrap" }}>
+            {data.explanation}
+          </p>
+          {data.key_points && data.key_points.length > 0 && (
+            <div>
+              <strong>Puntos clave de tu programación:</strong>
+              <ul style={{ margin: "var(--space-2) 0 0", paddingLeft: "1.2rem" }}>
+                {data.key_points.map((kp, idx) => (
+                  <li key={idx} style={{ marginBottom: 4 }}>{kp}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="row between" style={{ marginTop: "var(--space-3)" }}>
+            <Button
+              variant="primary"
+              icon="sparkles"
+              onClick={() => {
+                onClose();
+                navigate("/coach");
+              }}
+            >
+              Preguntar en TranIA Coach
+            </Button>
+            <Button variant="secondary" onClick={onClose}>Cerrar</Button>
+          </div>
+        </div>
+      ) : null}
+    </Modal>
+  );
+}
+
 /** Rutina completa con las sesiones, series y justificación de las decisiones. */
 export function PlanView({ plan, onStart }: { plan: WorkoutPlan; onStart?: (s: PlanSession) => void }) {
   const [showMesocycle, setShowMesocycle] = useState(false);
+  const [showExplain, setShowExplain] = useState(false);
   return (
     <div className="stack">
       <div className="row between" style={{ flexWrap: "wrap", gap: "var(--space-2)" }}>
@@ -209,6 +269,9 @@ export function PlanView({ plan, onStart }: { plan: WorkoutPlan; onStart?: (s: P
         <div className="row" style={{ gap: "var(--space-2)", alignItems: "center" }}>
           <Button variant="secondary" icon="calendar" onClick={() => setShowMesocycle(true)}>
             Ver mesociclo (5 semanas)
+          </Button>
+          <Button variant="secondary" icon="sparkles" onClick={() => setShowExplain(true)}>
+            Explicar mi rutina
           </Button>
           <Badge tone={plan.status === "active" ? "success" : "neutral"}>{plan.status === "active" ? "Activa" : "Archivada"}</Badge>
         </div>
@@ -235,6 +298,7 @@ export function PlanView({ plan, onStart }: { plan: WorkoutPlan; onStart?: (s: P
       </Card>
       {plan.warnings.length > 0 && <div className="stack" style={{ gap: "var(--space-2)" }}>{plan.warnings.map((w, i) => <Alert key={i} tone={i === plan.warnings.length - 1 ? "info" : "warning"}>{w}</Alert>)}</div>}
       {showMesocycle && <MesocycleModal planId={plan.id} onClose={() => setShowMesocycle(false)} />}
+      {showExplain && <ExplainRoutineModal onClose={() => setShowExplain(false)} />}
     </div>
   );
 }

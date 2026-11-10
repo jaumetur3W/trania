@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
 import { Alert, Badge, Button, Card, Chip, Empty, Field, Heading, Input, Loading, Muted, ProgressBar, StatCard } from "../ui";
 import { Screen } from "../ui/Screen";
 import { useSession } from "../session";
@@ -109,12 +110,21 @@ function SessionCard({ s, onStart }: { s: PlanSession; onStart?: () => void }) {
 }
 
 export function PlanView({ plan, onStartSession }: { plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void }) {
+  const nav = useNavigation<any>();
   return (
     <View style={{ gap: space[4] }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[3] }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[3], alignItems: "center" }}>
         <View style={{ flex: 1 }}><Heading level={2}>{plan.name}</Heading><Muted>Generada el {dateFmt(plan.created_at)}</Muted></View>
         <Badge tone={plan.status === "active" ? "success" : "neutral"}>{plan.status === "active" ? "Activa" : "Archivada"}</Badge>
       </View>
+      <Button
+        size="sm"
+        variant="secondary"
+        icon="cpu"
+        onPress={() => nav.navigate("Coach")}
+      >
+        Consultar con TranIA Coach
+      </Button>
       {plan.sessions.map((s) => (
         <SessionCard
           key={s.day_index}

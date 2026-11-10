@@ -232,6 +232,20 @@ export default function GymOnboardingWizard({ gym, onClose, onComplete }: GymOnb
               </p>
             </div>
 
+            {/* Minimum units recap */}
+            <div style={{ background: "var(--color-surface-raised)", padding: "var(--space-3)", borderRadius: "var(--radius-md)" }}>
+              <div className="row between" style={{ alignItems: "center" }}>
+                <div>
+                  <span className="muted" style={{ fontSize: ".8rem" }}>Unidades mínimas iniciales creadas:</span>
+                  <div style={{ margin: "4px 0 0", fontSize: ".85rem", display: "grid", gap: 2 }}>
+                    <span>✔ <strong>1 Administrador:</strong> <code>{gym.admin_email || `admin@${gym.slug}.trania`}</code></span>
+                    <span>✔ <strong>1 Sala:</strong> Sala principal</span>
+                  </div>
+                </div>
+                <Badge tone="success">Creadas</Badge>
+              </div>
+            </div>
+
             {/* Quick add popular machines */}
             <div style={{ background: "var(--color-surface-raised)", padding: "var(--space-3)", borderRadius: "var(--radius-md)" }}>
               <strong style={{ fontSize: ".9rem", display: "block", marginBottom: 8 }}>
@@ -345,6 +359,16 @@ export default function GymOnboardingWizard({ gym, onClose, onComplete }: GymOnb
               <p className="muted" style={{ margin: "4px 0 0" }}>
                 Da de alta a los entrenadores del gimnasio para que puedan impartir clases, supervisar socios y preparar rutinas.
               </p>
+            </div>
+
+            <div style={{ background: "var(--color-surface-raised)", padding: "var(--space-3)", borderRadius: "var(--radius-md)" }}>
+              <div className="row between" style={{ alignItems: "center" }}>
+                <div>
+                  <span className="muted" style={{ fontSize: ".8rem" }}>Administrador asignado al crear el gimnasio:</span>
+                  <p style={{ margin: "2px 0 0", fontWeight: 600 }}><code>{gym.admin_email || `admin@${gym.slug}.trania`}</code></p>
+                </div>
+                <Badge tone="success">ADMIN</Badge>
+              </div>
             </div>
 
             <FormBody busy={act.busy} error={act.error} submitLabel="Crear entrenador" onSubmit={handleAddTrainer}>
@@ -676,6 +700,21 @@ export default function GymOnboardingWizard({ gym, onClose, onComplete }: GymOnb
             </div>
 
             <div className="grid two" style={{ gap: "var(--space-3)" }}>
+              <div style={{ background: "var(--color-surface-raised)", padding: "var(--space-4)", borderRadius: "var(--radius-md)", gridColumn: "1 / -1" }}>
+                <div className="row between" style={{ alignItems: "center" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <Icon name="user" size={20} />
+                    <div>
+                      <strong>Cuenta de Administrador del Gimnasio</strong>
+                      <p className="muted" style={{ margin: "2px 0 0", fontSize: ".85rem" }}>
+                        <code>{gym.admin_email || `admin@${gym.slug}.trania`}</code>
+                      </p>
+                    </div>
+                  </div>
+                  <Badge tone="success">ADMIN Activo</Badge>
+                </div>
+              </div>
+
               <div style={{ background: "var(--color-surface-raised)", padding: "var(--space-4)", borderRadius: "var(--radius-md)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <Icon name="dumbbell" size={20} />

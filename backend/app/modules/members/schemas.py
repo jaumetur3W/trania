@@ -21,7 +21,10 @@ class MemberBase(BaseModel):
 
 
 class MemberCreate(MemberBase):
-    pass
+    create_user: bool = False
+    password: str | None = Field(None, min_length=12, max_length=128)
+    plan_id: uuid.UUID | None = None
+    plan_start_date: date | None = None
 
 
 class MemberUpdate(BaseModel):
@@ -58,6 +61,8 @@ class MemberOut(BaseModel):
     joined_at: date
     left_at: date | None
     created_at: datetime
+    membership_id: uuid.UUID | None = None
+    temporary_password: str | None = None
 
 
 class QrOut(BaseModel):

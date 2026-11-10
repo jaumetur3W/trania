@@ -10,7 +10,7 @@ _INSECURE_DEFAULT_SECRET = "dev-only-insecure-secret-change-me-32bytes!!"
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="TRANIA_", extra="ignore")
 
-    env: Literal["development", "test", "production"] = "development"
+    env: Literal["development", "test", "staging", "production"] = "development"
     database_url: str = "postgresql+psycopg://trania:trania_dev_pw@127.0.0.1:5433/trania"
 
     # Auth. "local": TranIA emite y verifica sus propios JWT (HS256).
@@ -39,14 +39,27 @@ class Settings(BaseSettings):
     media_dir: str = "~/.local/share/trania/media"
     max_photo_bytes: int = 2 * 1024 * 1024
 
+    # TranIA AI Engine (Modelos de pesos abiertos autoalojados en infraestructura propia)
+    ai_enabled: bool = True
+    ai_provider: Literal["ollama", "vllm"] = "ollama"
+    ai_base_url: str = "http://127.0.0.1:11434"
+    ai_model: str = "qwen2.5:7b-instruct"
+    ai_timeout_seconds: float = 45.0
+    ai_max_tokens: int = 1024
+    ai_temperature: float = 0.3
+    ai_daily_quota_per_user: int = 30
+    ai_daily_quota_per_gym: int = 500
+    ai_max_concurrent_requests: int = 4
+    ai_api_key: str = ""  # Opcional para vLLM / gateway interno
+
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
     @model_validator(mode="after")
     def _check_production(self) -> "Settings":
-        if self.env == "production" and (
+        if self.env in ("production", "staging") and (
             self.jwt_secret == _INSECURE_DEFAULT_SECRET or len(self.jwt_secret) < 32
         ):
-            raise ValueError("TRANIA_JWT_SECRET debe definirse (>=32 caracteres) en producción")
+            raise ValueError("TRANIA_JWT_SECRET debe definirse (>=32 caracteres) en staging y producción")
         if self.env == "production" and self.payment_provider == "dev":
             raise ValueError("TRANIA_PAYMENT_PROVIDER=dev (simulador) no está permitido en producción")
         if self.payment_provider == "stripe" and not (self.stripe_secret_key and self.stripe_webhook_secret):

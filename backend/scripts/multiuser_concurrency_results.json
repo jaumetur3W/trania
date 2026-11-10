@@ -1,0 +1,48 @@
+{
+  "test_1_tier_quotas": {
+    "passed": true,
+    "status_a": {
+      "enabled": true,
+      "provider": "ollama",
+      "model": "qwen2.5:7b-instruct",
+      "base_url": "http://127.0.0.1:11434",
+      "is_healthy": true,
+      "quota_used_today": 3,
+      "quota_limit_daily": 30,
+      "plan_tier": "pro",
+      "plan_name": "Pro",
+      "feature_allowed": true,
+      "gym_quota_used_today": 3,
+      "gym_quota_limit_daily": 500
+    },
+    "status_b": {
+      "enabled": true,
+      "provider": "ollama",
+      "model": "qwen2.5:7b-instruct",
+      "base_url": "http://127.0.0.1:11434",
+      "is_healthy": true,
+      "quota_used_today": 0,
+      "quota_limit_daily": 0,
+      "plan_tier": "free",
+      "plan_name": "Free",
+      "feature_allowed": false,
+      "gym_quota_used_today": 0,
+      "gym_quota_limit_daily": 0
+    }
+  },
+  "test_2_free_plan_blocked": {
+    "passed": true,
+    "status_code": 403,
+    "detail": "{\"detail\":\"La funcionalidad 'intelligence' no está incluida en el plan comercial actual (Free). Por favor, actualiza a un plan superior (PRO o ELITE) para desbloquearla.\"}"
+  },
+  "test_3_expired_token_rejected": {
+    "passed": true,
+    "status_code": 401
+  },
+  "test_4_cross_gym_idor": {
+    "passed": true,
+    "conv_id": "4eb5f6e3-f7ac-4c04-a393-5158d5c873aa",
+    "get_status": 404,
+    "del_status": 404
+  }
+}

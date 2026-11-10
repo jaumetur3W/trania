@@ -22,6 +22,7 @@ class GymBase(BaseModel):
 
 class GymCreate(GymBase):
     name: str = Field(min_length=2, max_length=150)
+    admin_password: str | None = Field(default=None, min_length=12, max_length=128)
     additional_rooms: int = Field(default=0, ge=0, le=100)
     pulleys: int = Field(default=0, ge=0, le=100)
     benches: int = Field(default=0, ge=0, le=100)
@@ -73,6 +74,7 @@ class GymOut(GymBase):
     id: uuid.UUID
     name: str
     slug: str
+    admin_email: str | None = None
     plan_tier: str
     plan_expires_at: datetime | None
     is_active: bool

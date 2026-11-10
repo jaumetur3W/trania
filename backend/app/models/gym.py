@@ -38,5 +38,9 @@ class Gym(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     deactivated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    @property
+    def admin_email(self) -> str:
+        return f"admin@{self.slug}.trania"
+
 
 Index("uq_gyms_name_normalized", func.lower(func.btrim(Gym.name)), unique=True)

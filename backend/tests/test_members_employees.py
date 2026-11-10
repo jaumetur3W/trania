@@ -136,3 +136,94 @@ def test_employee_work_schedule_and_fine_permissions(client, world):
     assert patch_res.status_code == 200
     assert patch_res.json()["work_schedule"] == new_shifts
     assert patch_res.json()["fine_permissions"] == perms
+
+
+def test_create_member_with_user_and_membership_plan(client, world):
+    h = world.h["admin"]
+    # Crear un plan para el gimnasio
+    plan = client.post("/plans", json={
+        "name": "Mensualidad Completa",
+        "price_cents": 4500,
+        "duration_days": 30,
+        "category": "access",
+    }, headers=h).json()
+
+    # 1. Crear socio + usuario + membresía con contraseña explícita
+    res = client.post("/members", json={
+        "first_name": "Marcos",
+        "last_name": "Sanz",
+        "email": "marcos.sanz@example.com",
+        "phone": "654987321",
+        "create_user": True,
+        "password": "SuperPassword123!",
+        "plan_id": plan["id"],
+    }, headers=h)
+    assert res.status_code == 201, res.text
+    data = res.json()
+    assert data["first_name"] == "Marcos"
+    assert data["email"] == "marcos.sanz@example.com"
+    assert data["user_id"] is not None
+    assert data["membership_id"] is not None
+
+    # Verificar que el usuario puede hacer login con las credenciales creadas
+    login_res = client.post("/auth/login", data={
+        "username": "marcos.sanz@example.com",
+        "password": "SuperPassword123!",
+    })
+    assert login_res.status_code == 200
+    user_token = login_res.json()["access_token"]
+    user_h = {"Authorization": f"Bearer {user_token}"}
+
+    # El usuario nuevo ve su perfil de socio y membresía
+    me_member = client.get("/me/member", headers=user_h)
+    assert me_member.status_code == 200
+    assert me_member.json()["id"] == data["id"]
+
+    memberships = client.get(f"/memberships?member_id={data['id']}", headers=h).json()
+    assert len(memberships) == 1
+    assert memberships[0]["id"] == data["membership_id"]
+    assert memberships[0]["plan_id"] == plan["id"]
+    assert memberships[0]["status"] == "active"
+    assert memberships[0]["price_cents"] == 4500
+
+    # 2. Crear socio + usuario con contraseña autogenerada
+    res_gen = client.post("/members", json={
+        "first_name": "Lucia",
+        "last_name": "Navarro",
+        "email": "lucia.navarro@example.com",
+        "create_user": True,
+        "plan_id": plan["id"],
+    }, headers=h)
+    assert res_gen.status_code == 201
+    gen_data = res_gen.json()
+    assert gen_data["temporary_password"] is not None
+    assert len(gen_data["temporary_password"]) >= 12
+
+    # Login con la contraseña generada
+    login_gen = client.post("/auth/login", data={
+        "username": "lucia.navarro@example.com",
+        "password": gen_data["temporary_password"],
+    })
+    assert login_gen.status_code == 200
+
+    # 3. Validaciones
+    # Contraseña corta (< 12)
+    assert client.post("/members", json={
+        "first_name": "A", "last_name": "B", "email": "a@example.com",
+        "password": "corta",
+    }, headers=h).status_code == 422
+
+    # create_user sin email
+    assert client.post("/members", json={
+        "first_name": "A", "last_name": "B",
+        "create_user": True,
+    }, headers=h).status_code == 422
+
+    # Email de usuario duplicado
+    dup_res = client.post("/members", json={
+        "first_name": "A", "last_name": "B",
+        "email": "marcos.sanz@example.com",
+        "create_user": True,
+    }, headers=h)
+    assert dup_res.status_code == 409
+

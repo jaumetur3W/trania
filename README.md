@@ -41,7 +41,26 @@ engines/ (Puro Python, sin web ni BD) ─────────────┘
 
 ## 🚀 Inicio Rápido
 
-### Requisitos previos:
+### ⚡ Despliegue Automatizado en 1 Paso
+Puedes poner en marcha todo el entorno local (base de datos, migraciones, catálogo y superusuario garantizado) con un solo comando:
+
+**En Windows:**
+```cmd
+.\docs\deploy-local.bat
+```
+*(o en PowerShell con: `powershell -ExecutionPolicy Bypass -File .\docs\deploy-local.ps1`)*
+
+**En Linux / macOS / WSL / Git Bash:**
+```bash
+./docs/deploy-local.sh
+```
+*(Ver detalles completos en [`docs/DEPLOY_LOCAL.md`](docs/DEPLOY_LOCAL.md))*.
+
+---
+
+### Despliegue Manual Paso a Paso
+
+#### Requisitos previos:
 - **Python**: 3.12+
 - **Node.js**: 20+ y `npm`
 - **PostgreSQL**: 16+

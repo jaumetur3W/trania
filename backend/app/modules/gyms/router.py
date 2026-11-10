@@ -16,9 +16,10 @@ from app.core.deps import (
     is_superadmin,
     require,
 )
-from app.core.permissions import Permission
+from app.core.permissions import Permission, Role
 from app.core.plans_guard import get_gym_plan_usage
-from app.models import Equipment, Gym, Room, User
+from app.core.security import hash_password
+from app.models import Equipment, Gym, Role as RoleModel, Room, User
 from app.modules.gyms.schemas import GymCreate, GymOut, GymUpdate, PlanTierUpdate, PlanUsageOut
 
 router = APIRouter(prefix="/gyms", tags=["gyms"])
@@ -61,12 +62,13 @@ def create_gym(
 ) -> Gym:
     counts = body.model_dump(include=set(EQUIPMENT_COUNTS) | {"additional_rooms"})
     gym = Gym(
-        **body.model_dump(exclude=set(EQUIPMENT_COUNTS) | {"additional_rooms"}),
+        **body.model_dump(exclude=set(EQUIPMENT_COUNTS) | {"additional_rooms", "admin_password"}),
         slug=_unique_slug(db, body.name),
     )
     db.add(gym)
     try:
         db.flush()
+        # Unidades mínimas del gimnasio: 1 sala principal
         main_room = Room(gym_id=gym.id, name="Sala principal", capacity=ROOM_CAPACITY)
         db.add(main_room)
         db.flush()
@@ -84,6 +86,22 @@ def create_gym(
             for field, (label, category) in EQUIPMENT_COUNTS.items()
             for number in range(1, counts[field] + 1)
         )
+        db.flush()
+
+        # Unidades mínimas del gimnasio: 1 administrador admin@<slug>.trania
+        admin_email = f"admin@{gym.slug}.trania"
+        role_id = db.scalar(select(RoleModel.id).where(RoleModel.name == Role.ADMIN.value))
+        admin_password = body.admin_password or "TraniaAdmin123!"
+        admin_user = User(
+            gym_id=gym.id,
+            role_id=role_id,
+            email=admin_email,
+            password_hash=hash_password(admin_password),
+            first_name="Admin",
+            last_name=gym.name,
+            is_active=True,
+        )
+        db.add(admin_user)
         db.flush()
     except IntegrityError as exc:
         db.rollback()

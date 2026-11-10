@@ -8,7 +8,7 @@ import GymOnboardingWizard from "./GymOnboardingWizard";
 
 function GymForm({ onCreated, onClose }: { onCreated: (gym: Gym) => void; onClose: () => void }) {
   const [f, setF] = useState({
-    name: "", city: "", additional_rooms: "", pulleys: "", benches: "", barbells: "",
+    name: "", city: "", admin_password: "", additional_rooms: "", pulleys: "", benches: "", barbells: "",
     dumbbells: "", machines: "", accessories: "",
   });
   const { run, busy, error } = useAction();
@@ -21,13 +21,26 @@ function GymForm({ onCreated, onClose }: { onCreated: (gym: Gym) => void; onClos
     ["machines", "Máquinas"],
     ["accessories", "Accesorios"],
   ] as const;
+
+  const normalizedSlug = f.name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "gimnasio";
+
   return (
     <Modal title="Nuevo gimnasio" onClose={onClose}>
       <FormBody busy={busy} error={error} onSubmit={async () => {
         const body = Object.fromEntries(counts.map(([key]) => [key, Number(f[key]) || 0]));
         let created: Gym | null = null;
         const ok = await run(async () => {
-          created = await http.post<Gym>("/gyms", { name: f.name, city: f.city || null, ...body });
+          created = await http.post<Gym>("/gyms", {
+            name: f.name,
+            city: f.city || null,
+            admin_password: f.admin_password || undefined,
+            ...body,
+          });
         });
         if (ok && created) {
           onCreated(created);
@@ -37,8 +50,30 @@ function GymForm({ onCreated, onClose }: { onCreated: (gym: Gym) => void; onClos
         <Field label="Nombre"><Input required minLength={2} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <p className="muted">El identificador se generará automáticamente a partir del nombre.</p>
         <Field label="Ciudad"><Input value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
+
         <section className="gym-setup">
-          <h3>Salas y equipamiento inicial</h3>
+          <h3>Unidades mínimas del gimnasio</h3>
+          <p className="muted" style={{ margin: "2px 0 8px" }}>
+            Se crearán automáticamente la <strong>Sala principal</strong> y la cuenta de <strong>Administrador</strong>:
+          </p>
+          <div style={{ background: "var(--color-surface-raised)", padding: "var(--space-3)", borderRadius: "var(--radius-md)", marginBottom: "var(--space-3)" }}>
+            <span className="muted" style={{ fontSize: ".8rem" }}>Cuenta de administrador:</span>
+            <p style={{ margin: "2px 0 0" }}><code>admin@{normalizedSlug}.trania</code></p>
+          </div>
+          <Field label="Contraseña del administrador inicial (mín. 12 caracteres)">
+            <Input
+              type="password"
+              minLength={12}
+              placeholder="Introduce la contraseña del administrador"
+              value={f.admin_password}
+              onChange={(e) => setF({ ...f, admin_password: e.target.value })}
+              autoComplete="new-password"
+            />
+          </Field>
+        </section>
+
+        <section className="gym-setup">
+          <h3>Salas y equipamiento adicional</h3>
           <p className="muted">Se creará una sala principal automáticamente. Los demás campos son opcionales.</p>
           <div className="grid gym-counts">
             {counts.map(([key, label]) => (
@@ -86,6 +121,7 @@ export default function Gyms() {
           <Button size="sm" variant="ghost" icon="edit" aria-label={`Editar nombre de ${g.name}`} onClick={() => setRenaming(g)} />
         </div> },
         { header: "Identificador", cell: (g) => <code>{g.slug}</code> },
+        { header: "Administrador", cell: (g) => <code style={{ fontSize: ".82rem" }}>{g.admin_email || `admin@${g.slug}.trania`}</code> },
         { header: "Ciudad", cell: (g) => g.city ?? "—" },
         { header: "Estado", cell: (g) => <Badge tone={g.is_active ? "success" : "neutral"}>{g.is_active ? "Activo" : "Desactivado"}</Badge> },
         { header: "", cell: (g) => (

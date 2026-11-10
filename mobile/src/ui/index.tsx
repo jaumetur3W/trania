@@ -95,10 +95,15 @@ export function Field({ label, error, children }: { label: string; error?: strin
     </View>
   );
 }
-export function Input({ label, error, style, ...p }: TextInputProps & { label: string; error?: string | null }) {
+export function Input({ label, error, hint, style, ...p }: TextInputProps & { label?: string; error?: string | null; hint?: string | null }) {
+  const input = (
+    <TextInput accessibilityLabel={label ?? "Campo de texto"} placeholderTextColor={color["text-secondary"]} selectionColor={color.primary} style={[f.input, p.multiline && f.multi, style]} {...p} />
+  );
+  if (!label) return input;
   return (
     <Field label={label} error={error}>
-      <TextInput accessibilityLabel={label} placeholderTextColor={color["text-secondary"]} selectionColor={color.primary} style={[f.input, p.multiline && f.multi, style]} {...p} />
+      {input}
+      {hint ? <Text style={{ color: color["text-secondary"], fontSize: 12, marginTop: 2 }}>{hint}</Text> : null}
     </Field>
   );
 }

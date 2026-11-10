@@ -1,11 +1,24 @@
 import os
+import socket
+
+
+def _detect_test_db_url() -> str:
+    if "TRANIA_TEST_DATABASE_URL" in os.environ:
+        return os.environ["TRANIA_TEST_DATABASE_URL"]
+    for port in (5432, 5433):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.settimeout(0.5)
+                if s.connect_ex(("127.0.0.1", port)) == 0:
+                    return f"postgresql+psycopg://trania:trania_dev_pw@127.0.0.1:{port}/trania_test_p5"
+        except Exception:
+            pass
+    return "postgresql+psycopg://trania:trania_dev_pw@127.0.0.1:5432/trania_test_p5"
+
 
 # Debe fijarse ANTES de importar la app.
 os.environ["TRANIA_ENV"] = "test"
-os.environ["TRANIA_DATABASE_URL"] = os.environ.get(
-    "TRANIA_TEST_DATABASE_URL",
-    "postgresql+psycopg://trania:trania_dev_pw@127.0.0.1:5433/trania_test_p5",
-)
+os.environ["TRANIA_DATABASE_URL"] = _detect_test_db_url()
 import tempfile  # noqa: E402
 
 os.environ["TRANIA_MEDIA_DIR"] = tempfile.mkdtemp(prefix="trania-test-media-")
