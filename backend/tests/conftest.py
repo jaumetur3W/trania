@@ -100,7 +100,8 @@ def auth(client):
 @pytest.fixture
 def world(make_gym, make_user, auth):
     """Dos gimnasios; admin A, trainer A, socio-usuario A; admin B; superadmin."""
-    a, b = make_gym("gym-a", "A"), make_gym("gym-b", "B")
+    a = make_gym("gym-a", "A", plan_tier="pro")
+    b = make_gym("gym-b", "B", plan_tier="pro")
     users = {
         "admin": make_user("admin-a@example.com", Role.ADMIN, a),
         "trainer": make_user("trainer-a@example.com", Role.TRAINER, a),

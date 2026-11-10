@@ -1,7 +1,22 @@
 import uuid
 from datetime import date
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+
+class ShiftSchedule(BaseModel):
+    day: int = Field(ge=0, le=6, description="0=Lunes, 6=Domingo")
+    name: str | None = None
+    enabled: bool = True
+    start_time: str = Field("08:00", description="HH:MM", pattern=r"^\d{2}:\d{2}$")
+    end_time: str = Field("16:00", description="HH:MM", pattern=r"^\d{2}:\d{2}$")
+
+
+class FinePermissions(BaseModel):
+    can_manage_classes: bool = False
+    can_manage_members: bool = False
+    can_view_reports: bool = False
 
 
 class EmployeeCreate(BaseModel):
@@ -14,6 +29,8 @@ class EmployeeCreate(BaseModel):
     specialties: list[str] = Field(default_factory=list, max_length=20)
     hired_at: date | None = None
     user_id: uuid.UUID | None = None
+    work_schedule: list[ShiftSchedule] | None = None
+    fine_permissions: FinePermissions | dict[str, Any] | None = None
 
 
 class EmployeeUpdate(BaseModel):
@@ -27,6 +44,8 @@ class EmployeeUpdate(BaseModel):
     hired_at: date | None = None
     user_id: uuid.UUID | None = None
     is_active: bool | None = None
+    work_schedule: list[ShiftSchedule] | None = None
+    fine_permissions: FinePermissions | dict[str, Any] | None = None
 
 
 class EmployeeOut(BaseModel):
@@ -44,3 +63,5 @@ class EmployeeOut(BaseModel):
     specialties: list[str]
     hired_at: date | None
     is_active: bool
+    work_schedule: list[ShiftSchedule] | None = None
+    fine_permissions: FinePermissions | dict[str, Any] | None = None

@@ -57,6 +57,35 @@ class InvoiceOut(BaseModel):
     customer_tax_id: str | None
 
 
+class InvoiceDetailOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    gym_id: uuid.UUID
+    gym_name: str
+    gym_legal_name: str | None = None
+    gym_tax_id: str | None = None
+    gym_address: str | None = None
+    gym_city: str | None = None
+    gym_country: str | None = None
+    gym_email: str | None = None
+    gym_phone: str | None = None
+    payment_id: uuid.UUID
+    number: str
+    issued_at: datetime
+    customer_name: str
+    customer_tax_id: str | None = None
+    customer_email: str | None = None
+    concept: str
+    currency: str
+    subtotal_cents: int
+    tax_rate_bp: int
+    tax_cents: int
+    total_cents: int
+    payment_method: str
+    paid_at: datetime | None = None
+
+
 class RevenueOut(BaseModel):
     date_from: str
     date_to: str

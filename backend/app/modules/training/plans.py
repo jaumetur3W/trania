@@ -67,6 +67,63 @@ def get_plan(plan_id: uuid.UUID, db: DbSession, actor: CurrentUser) -> PlanOut:
     return plan_out(db, _plan_for(db, actor, plan_id))
 
 
+@router.get("/workout-plans/{plan_id}/mesocycle")
+def get_mesocycle(plan_id: uuid.UUID, db: DbSession, actor: CurrentUser, weeks: int = 5) -> dict:
+    """Genera un mesociclo estructurado (introducción, sobrecarga, intensificación y descarga) para la rutina."""
+    from dataclasses import asdict
+
+    from trania_engines.catalog import GeneratedPlan, PlannedExercise, PlannedSession
+    from trania_engines.periodization import generate_mesocycle
+
+    from app.models import Exercise, WorkoutExercise, WorkoutSession
+
+    plan = _plan_for(db, actor, plan_id)
+    ensure_plan_feature(db, plan.gym_id, "intelligence")
+
+    sessions = list(db.scalars(
+        select(WorkoutSession)
+        .where(WorkoutSession.plan_id == plan.id)
+        .order_by(WorkoutSession.day_index)
+    ))
+
+    planned_sessions = []
+    for s in sessions:
+        we_rows = list(db.scalars(
+            select(WorkoutExercise)
+            .where(WorkoutExercise.session_id == s.id)
+            .order_by(WorkoutExercise.position)
+        ))
+        exercises_list = []
+        for we in we_rows:
+            ex_model = db.get(Exercise, we.exercise_id)
+            exercises_list.append(PlannedExercise(
+                exercise_id=ex_model.name if ex_model else str(we.exercise_id),
+                sets=we.sets,
+                reps_min=we.reps_min,
+                reps_max=we.reps_max,
+                rest_seconds=we.rest_seconds,
+                rir=we.rir_target,
+                role=we.role,
+                justification=we.justification or "",
+            ))
+        planned_sessions.append(PlannedSession(
+            name=s.name,
+            focus=s.focus,
+            exercises=exercises_list,
+            est_minutes=s.est_minutes,
+        ))
+
+    base_plan = GeneratedPlan(
+        version=plan.generator_version,
+        sessions=planned_sessions,
+        rationale=[],
+        warnings=[],
+        weekly_sets={},
+    )
+    meso = generate_mesocycle(base_plan, total_weeks=weeks, goal=plan.goal)
+    return asdict(meso)
+
+
 @router.post("/workout-plans/{plan_id}/archive", response_model=PlanSummary)
 def archive(plan_id: uuid.UUID, db: DbSession, actor: User = Depends(require(Permission.WORKOUTS_GENERATE))) -> WorkoutPlan:
     plan = _plan_for(db, actor, plan_id)

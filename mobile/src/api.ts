@@ -24,6 +24,114 @@ export interface WorkoutPlan {
 export interface PlanSummary { id: string; name: string; goal: string; status: string; created_at: string }
 export interface PhotoFile { uri: string; name: string; type: string }
 
+export interface LoggedSet {
+  id: string;
+  set_number: number;
+  reps: number;
+  weight_kg: number;
+  rir: number | null;
+  rpe: number | null;
+  is_warmup: boolean;
+  completed_at: string;
+  new_records: string[];
+}
+export interface PastSet { reps: number; weight_kg: number; rir: number | null }
+export interface LastSession { on: string; sets: PastSet[] }
+export interface ExerciseLog {
+  id: string;
+  exercise_id: string;
+  exercise_name: string;
+  primary_muscle: string;
+  substituted_for_exercise_id: string | null;
+  position: number;
+  target_sets: number;
+  reps_min: number;
+  reps_max: number;
+  rest_seconds: number;
+  rir_target: number;
+  sets: LoggedSet[];
+  last_session: LastSession | null;
+  best: Record<string, number>;
+  suggested_weight_kg: number | null;
+  suggestion_note: string | null;
+}
+export interface Recommendation {
+  id: string;
+  member_id: string;
+  exercise_id: string | null;
+  exercise_name: string | null;
+  kind: string;
+  message: string;
+  reasons: string[];
+  confidence: string;
+  details: Record<string, unknown>;
+  status: string;
+  created_at: string;
+}
+export interface WorkoutLog {
+  id: string;
+  member_id: string;
+  session_id: string | null;
+  session_name: string;
+  status: string;
+  started_at: string;
+  finished_at: string | null;
+  feeling: number | null;
+  notes: string | null;
+  exercises: ExerciseLog[];
+  recommendations: Recommendation[];
+  new_records: string[];
+}
+export interface WorkoutLogSummary {
+  id: string;
+  session_name: string;
+  status: string;
+  started_at: string;
+  finished_at: string | null;
+  feeling: number | null;
+  working_sets: number;
+  volume_kg: number;
+}
+export interface RecoveryCheckin {
+  id: string;
+  checkin_on: string;
+  sleep_hours: number;
+  sleep_quality: number;
+  soreness: number;
+  stress: number;
+  energy: number;
+  resting_hr: number | null;
+  score: number;
+  band: "good" | "moderate" | "low" | string;
+  factors: string[];
+  advice: string;
+}
+export interface CheckinInput {
+  sleep_hours: number;
+  sleep_quality: number;
+  soreness: number;
+  stress: number;
+  energy: number;
+  resting_hr?: number | null;
+}
+export interface AutoregulationAdjustment {
+  readiness_score: number;
+  readiness_band: string;
+  readiness_factors: string[];
+  adjustment_summary: string;
+  coach_advice: string;
+  session: {
+    name: string;
+    exercises: {
+      exercise_name: string;
+      original_sets: number;
+      target_sets: number;
+      rir_target: number;
+      rir_offset: number;
+    }[];
+  } | null;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); this.name = "ApiError"; }
 }
@@ -110,6 +218,30 @@ export function createClient(opts: ClientOptions = {}) {
     workoutPlans: () => request<PlanSummary[]>("/me/workout-plans"),
     workoutPlan: (id: string) => request<WorkoutPlan>(`/workout-plans/${id}`),
     generatePlan: () => request<WorkoutPlan>("/me/workout-plans/generate", send("POST")),
+
+    // Tracking & Ejecución de entrenamiento
+    currentWorkout: () => request<WorkoutLog | null>("/me/workouts/current"),
+    workoutHistory: (limit = 30) => request<WorkoutLogSummary[]>(`/me/workouts?limit=${limit}`),
+    startWorkout: (sessionId?: string) => request<WorkoutLog>("/me/workouts/start", send("POST", { session_id: sessionId ?? null })),
+    workoutLog: (id: string) => request<WorkoutLog>(`/me/workouts/${id}`),
+    addSet: (logId: string, elId: string, set: { reps: number; weight_kg: number; rir?: number | null; is_warmup?: boolean }) =>
+      request<LoggedSet>(`/me/workouts/${logId}/exercises/${elId}/sets`, send("POST", set)),
+    deleteSet: (logId: string, setId: string) => request<void>(`/me/workouts/${logId}/sets/${setId}`, { method: "DELETE" }),
+    substituteExercise: (logId: string, elId: string, exerciseId: string) =>
+      request<WorkoutLog>(`/me/workouts/${logId}/exercises/${elId}/substitute`, send("POST", { exercise_id: exerciseId })),
+    exerciseAlternatives: (exerciseId: string) => request<{ id: string; name: string }[]>(`/exercises/${exerciseId}/alternatives`),
+    finishWorkout: (logId: string, body: { feeling?: number | null; notes?: string | null }) =>
+      request<WorkoutLog>(`/me/workouts/${logId}/finish`, send("POST", body)),
+    abandonWorkout: (logId: string) => request<WorkoutLog>(`/me/workouts/${logId}/abandon`, send("POST", {})),
+
+    // Wellness & Recuperación
+    async dailyCheckin(): Promise<RecoveryCheckin | null> {
+      try { return await request<RecoveryCheckin>("/me/recovery"); } catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
+    },
+    saveDailyCheckin: (c: CheckinInput) => request<RecoveryCheckin>("/me/recovery", send("PUT", c)),
+    async autoregulation(): Promise<AutoregulationAdjustment | null> {
+      try { return await request<AutoregulationAdjustment>("/me/autoregulation"); } catch (e) { if (e instanceof ApiError && (e.status === 404 || e.status === 409)) return null; throw e; }
+    },
 
     checkout: (planId: string) => request<Checkout>("/me/checkout", send("POST", { plan_id: planId })),
     getCheckout: (id: string) => request<Checkout>(`/me/checkout/${id}`),

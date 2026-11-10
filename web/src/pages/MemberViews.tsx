@@ -1,8 +1,35 @@
-import { Link } from "react-router-dom";
-import { http, type Booking, type GymClass, type Member, type Membership, type Plan, type Schedule } from "../api";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  http,
+  type BodySummary,
+  type Booking,
+  type GymClass,
+  type Measurement,
+  type Member,
+  type Membership,
+  type Plan,
+  type PlanSession,
+  type PlanSummary,
+  type RecordRow,
+  type Schedule,
+  type WorkoutLogData,
+  type WorkoutPlan,
+  type WorkoutSummary,
+} from "../api";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, ChangePassword, PhotoUploader, ProgressBar, QrCode, StatCard } from "../ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  ChangePassword,
+  LineChart,
+  PhotoUploader,
+  ProgressBar,
+  QrCode,
+  StatCard,
+} from "../ui";
 import { Loading, PageHead, dateFmt, dateTimeFmt, useAction } from "./common";
 
 const daysLeft = (end: string) => Math.max(0, Math.ceil((new Date(`${end}T23:59:59`).getTime() - Date.now()) / 86400000));
@@ -11,17 +38,66 @@ const BOOKING_WINDOW_DAYS = 5; // debe coincidir con TRANIA_BOOKING_WINDOW_DAYS 
 
 export function MemberHome() {
   const { me } = useAuth();
+  const nav = useNavigate();
+  const startAct = useAction();
+
+  // 1. Datos deportivos y de entrenamiento
+  const currentWorkout = useApi<WorkoutLogData | null>("/me/workouts/current");
+  const plans = useApi<PlanSummary[]>("/me/workout-plans");
+  const activePlanId = plans.data?.find((p) => p.status === "active")?.id;
+  const fullPlan = useApi<WorkoutPlan | null>(activePlanId ? `/me/workout-plans/${activePlanId}` : null);
+  const history = useApi<WorkoutSummary[]>("/me/workouts");
+  const records = useApi<RecordRow[]>("/me/records");
+
+  // 2. Datos corporales y estadísticas
+  const bodySum = useApi<BodySummary>("/me/body-summary");
+  const measurements = useApi<Measurement[]>("/me/measurements?limit=10");
+
+  // 3. Acceso y membresía (sección secundaria)
   const ms = useApi<Membership[]>("/me/memberships");
-  const plans = useApi<Plan[]>("/plans");
+  const planTarifas = useApi<Plan[]>("/plans");
   const qr = useApi<{ access_code: string }>("/me/qr");
   const bookings = useApi<Booking[]>("/me/bookings");
-  const active = ms.data?.find((m) => m.status === "active" || m.status === "cancelling");
-  const plan = plans.data?.find((p) => p.id === active?.plan_id);
+
+  const activeMembership = ms.data?.find((m) => m.status === "active" || m.status === "cancelling");
+  const planTarifa = planTarifas.data?.find((p) => p.id === activeMembership?.plan_id);
+
+  const nextSession: PlanSession | undefined = fullPlan.data?.sessions[0];
+  const completedSessions = (history.data ?? []).filter((w) => w.status === "completed");
+
+  const weightPoints = [...(measurements.data ?? [])]
+    .filter((m) => m.weight_kg !== null)
+    .sort((a, b) => a.measured_on.localeCompare(b.measured_on))
+    .map((m) => ({
+      label: new Date(m.measured_on).toLocaleDateString("es-ES", { day: "2-digit", month: "short" }),
+      value: m.weight_kg!,
+    }));
+
+  const startSession = async (s: PlanSession) => {
+    let id: string | null = null;
+    if (await startAct.run(async () => {
+      id = (await http.post<WorkoutLogData>("/me/workouts/start", { session_id: s.id })).id;
+    }) && id) {
+      nav(`/training/session/${id}`);
+    }
+  };
+
   return (
     <>
-      <PageHead title={`Hola, ${me?.first_name}`} subtitle="Tu resumen en TranIA" />
+      <PageHead
+        title={`Hola, ${me?.first_name}`}
+        subtitle="Tu entrenamiento y progreso hoy"
+        action={
+          <div className="row" style={{ gap: "var(--space-2)" }}>
+            <Link className="btn secondary" to="/body">Registrar medidas</Link>
+            <Link className="btn primary" to="/training">Ir a entrenar</Link>
+          </div>
+        }
+      />
+
       <Loading error={ms.error} loading={ms.loading} />
-      {ms.data && !active && (
+
+      {ms.data && !activeMembership && (
         <Card title="Asistente de configuración de perfil">
           <div className="row between" style={{ alignItems: "center" }}>
             <p className="muted" style={{ margin: 0 }}>
@@ -33,23 +109,200 @@ export function MemberHome() {
           </div>
         </Card>
       )}
+
+      {/* --- PRIORIDAD 1: RUTINA DE HOY / SESIÓN ACTIVA --- */}
+      {currentWorkout.data ? (
+        <Card>
+          <div className="row between" style={{ alignItems: "center", flexWrap: "wrap", gap: "var(--space-3)" }}>
+            <div>
+              <Badge tone="primary">En curso</Badge>
+              <h2 style={{ margin: "var(--space-2) 0 4px" }}>{currentWorkout.data.session_name}</h2>
+              <p className="muted" style={{ margin: 0 }}>Tienes una sesión de entrenamiento iniciada.</p>
+            </div>
+            <Button size="lg" onClick={() => nav(`/training/session/${currentWorkout.data!.id}`)}>
+              Continuar entrenamiento
+            </Button>
+          </div>
+        </Card>
+      ) : nextSession ? (
+        <Card
+          title="Tu entrenamiento de hoy"
+          action={<Link className="btn ghost" to="/training">Ver rutina completa</Link>}
+        >
+          <div className="row between" style={{ alignItems: "center", marginBottom: "var(--space-3)", flexWrap: "wrap", gap: "var(--space-3)" }}>
+            <div>
+              <h3 style={{ margin: "0 0 4px" }}>{nextSession.name}</h3>
+              <span className="muted" style={{ fontSize: "0.85rem" }}>
+                {nextSession.exercises.length} ejercicios · ~{nextSession.est_minutes} min estimados
+              </span>
+            </div>
+            <Button size="lg" onClick={() => startSession(nextSession)} disabled={startAct.busy}>
+              Empezar sesión
+            </Button>
+          </div>
+          {startAct.error && <Alert tone="danger">{startAct.error}</Alert>}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
+            {nextSession.exercises.map((e, idx) => (
+              <Badge key={idx} tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>
+                {e.exercise_name} ({e.sets}×{e.reps_min}{e.reps_min !== e.reps_max ? `–${e.reps_max}` : ""})
+              </Badge>
+            ))}
+          </div>
+        </Card>
+      ) : (
+        <Card
+          title="Tu entrenamiento de hoy"
+          action={<Link className="btn primary" to="/training">Configurar rutina</Link>}
+        >
+          <p className="muted" style={{ margin: 0 }}>
+            Aún no tienes una rutina activa. Completa tu perfil deportivo para que TranIA Intelligence diseñe tu plan personalizado.
+          </p>
+        </Card>
+      )}
+
+      {/* --- PRIORIDAD 2: ESTADÍSTICAS Y SEGUIMIENTO DE PESO --- */}
       <div className="grid kpis">
-        <StatCard tone="accent" icon="tag" label="Membresía" value={active ? (plan?.name ?? "Vigente") : "—"}
-          hint={active ? `Hasta el ${dateFmt(active.end_date)}${active.status === "cancelling" ? " · Baja programada" : ""}` : "Sin membresía"} />
-        <StatCard tone="info" icon="clock" label="Días restantes" value={active ? daysLeft(active.end_date) : 0} />
-        <StatCard icon="calendar" label="Reservas activas" value={bookings.data?.length ?? 0} />
+        <StatCard
+          tone="accent"
+          icon="activity"
+          label="Peso actual"
+          value={bodySum.data?.latest?.weight_kg ? `${bodySum.data.latest.weight_kg} kg` : "—"}
+          hint={
+            bodySum.data?.weight_change_30d !== null && bodySum.data?.weight_change_30d !== undefined
+              ? `${bodySum.data.weight_change_30d > 0 ? "+" : ""}${bodySum.data.weight_change_30d} kg en 30 días`
+              : "Registra tu peso en Cuerpo"
+          }
+        />
+        <StatCard
+          tone="info"
+          icon="dumbbell"
+          label="Entrenamientos"
+          value={completedSessions.length}
+          hint={history.data?.length ? `${history.data.length} sesiones iniciadas` : "Sin sesiones aún"}
+        />
+        <StatCard
+          icon="chart"
+          label="Marcas (PRs)"
+          value={records.data?.length ?? 0}
+          hint="Récords registrados"
+        />
+        <StatCard
+          icon="calendar"
+          label="Clases reservadas"
+          value={bookings.data?.length ?? 0}
+          hint={<Link to="/classes">Ver calendario</Link>}
+        />
       </div>
-      {active && plan && <Card title="Tu periodo"><ProgressBar label="Periodo de membresía consumido" tone="info" value={plan.duration_days - daysLeft(active.end_date)} max={plan.duration_days} /></Card>}
-      <Card title="Cuerpo y recuperación"><p className="muted">Registra tus medidas y cómo te recuperas.</p><Link to="/body">Abrir</Link></Card>
-      <Card title="Acceso al gimnasio">
-        <div className="row" style={{ alignItems: "flex-start", gap: "var(--space-5)" }}>
-          {qr.error ? <p className="muted">{qr.error}</p> : <QrCode value={qr.data?.access_code} size={160} label="Tu código QR de acceso" />}
-          <p className="muted" style={{ maxWidth: 260 }}>Muestra este código en recepción. Es personal: no lo compartas.</p>
-        </div>
-      </Card>
-      <Card title="Entrenamiento del día">
-        <Alert tone="info">Tu plan de entrenamiento inteligente (TranIA Intelligence) estará disponible en una próxima versión.</Alert>
-      </Card>
+
+      {weightPoints.length > 1 ? (
+        <Card
+          title="Seguimiento de peso corporal"
+          action={<Link className="btn ghost" to="/body">Ver analítica completa</Link>}
+        >
+          <LineChart
+            label="Evolución reciente de peso"
+            data={weightPoints}
+            autoBounds={true}
+            format={(v) => `${v} kg`}
+            tone="primary"
+          />
+        </Card>
+      ) : (
+        <Card
+          title="Seguimiento de peso corporal"
+          action={<Link className="btn secondary" to="/body">Registrar medidas</Link>}
+        >
+          <p className="muted" style={{ margin: 0 }}>
+            {bodySum.data?.goal_feedback || "Registra periódicamente tu peso para calcular el ritmo de adaptación física y composición corporal."}
+          </p>
+        </Card>
+      )}
+
+      {/* --- SECCIÓN SECUNDARIA: ACCESO Y MEMBRESÍA (Tiene su propio apartado) --- */}
+      <div className="grid two">
+        <Card title="Acceso al gimnasio">
+          <div className="row" style={{ alignItems: "center", gap: "var(--space-4)", flexWrap: "wrap" }}>
+            {qr.error ? (
+              <p className="muted">{qr.error}</p>
+            ) : (
+              <QrCode value={qr.data?.access_code} size={140} label="Tu código QR de acceso" />
+            )}
+            <div style={{ flex: 1, minWidth: 170, display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
+              <p className="muted" style={{ margin: 0, fontSize: "0.85rem", lineHeight: 1.4 }}>
+                Muestra este código en recepción o escanéalo en el torno. Haz clic en el QR para ampliarlo.
+              </p>
+              {qr.data?.access_code && (
+                <div
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "var(--space-2)",
+                    background: "var(--color-surface-raised)",
+                    border: "1px solid var(--color-border)",
+                    borderRadius: "var(--radius-md)",
+                    padding: "8px 14px",
+                    width: "fit-content",
+                  }}
+                >
+                  <span className="muted" style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>
+                    Código:
+                  </span>
+                  <strong
+                    style={{
+                      fontFamily: "ui-monospace, monospace",
+                      fontSize: "1.05rem",
+                      letterSpacing: "0.12em",
+                      color: "var(--color-primary)",
+                    }}
+                  >
+                    {qr.data.access_code}
+                  </strong>
+                </div>
+              )}
+            </div>
+          </div>
+        </Card>
+
+        <Card
+          title="Tu suscripción"
+          action={<Link className="btn ghost" to="/subscriptions">Ver detalles</Link>}
+        >
+          <div className="stack" style={{ gap: "var(--space-3)" }}>
+            <div className="row between">
+              <strong>{activeMembership ? (planTarifa?.name ?? "Tarifa vigente") : "Sin membresía"}</strong>
+              <Badge tone={activeMembership ? (activeMembership.status === "cancelling" ? "warning" : "success") : "neutral"}>
+                {activeMembership
+                  ? activeMembership.status === "cancelling"
+                    ? "Baja programada"
+                    : "Activa"
+                  : "Inactiva"}
+              </Badge>
+            </div>
+            {activeMembership ? (
+              <>
+                <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+                  Válida hasta el {dateFmt(activeMembership.end_date)} ({daysLeft(activeMembership.end_date)} días restantes).
+                </p>
+                {planTarifa && (
+                  <ProgressBar
+                    label="Periodo de membresía consumido"
+                    tone="info"
+                    value={planTarifa.duration_days - daysLeft(activeMembership.end_date)}
+                    max={planTarifa.duration_days}
+                  />
+                )}
+              </>
+            ) : (
+              <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+                Elige un plan de acceso o bonos para entrenar en el centro.
+              </p>
+            )}
+            <Link className="btn secondary" to="/subscriptions" style={{ alignSelf: "flex-start", marginTop: "var(--space-1)" }}>
+              Gestionar suscripción y pagos
+            </Link>
+          </div>
+        </Card>
+      </div>
     </>
   );
 }

@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import (
     ARRAY,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     Text,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -41,6 +43,8 @@ class Employee(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ARRAY(String(60)), nullable=False, server_default=text("'{}'")
     )
     hired_at: Mapped[date | None] = mapped_column(Date)
+    work_schedule: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB, nullable=True)
+    fine_permissions: Mapped[dict[str, bool] | None] = mapped_column(JSONB, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

@@ -250,3 +250,26 @@ export function Avatar({ uri, text, size = 72 }: { uri?: string | null; text: st
     </View>
   );
 }
+
+/* ---------- ModalDialog ---------- */
+export function ModalDialog({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
+      <Pressable style={dialogStyle.backdrop} onPress={onClose}>
+        <Pressable style={dialogStyle.card} onPress={(e) => e.stopPropagation()}>
+          <View style={dialogStyle.head}>
+            <Heading level={2} style={{ flex: 1 }}>{title}</Heading>
+            <Button variant="ghost" size="sm" icon="x" onPress={onClose} accessibilityLabel="Cerrar modal" />
+          </View>
+          {children}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+const dialogStyle = StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(0,0,0,0.75)", padding: space[4] },
+  card: { width: "100%", maxWidth: 440, maxHeight: "90%", backgroundColor: color.surface, borderRadius: radius.lg, padding: space[4], gap: space[3], borderWidth: 1, borderColor: color.border },
+  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space[2] },
+});

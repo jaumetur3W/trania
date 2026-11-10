@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { http } from "../api";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, Field, Input, Select, StatCard, Table } from "../ui";
+import { Alert, Badge, Button, Card, Field, Input, LineChart, Select, StatCard, Table } from "../ui";
 import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
 
 interface Measurement { id: string; measured_on: string; weight_kg: number | null; waist_cm: number | null; hip_cm: number | null; neck_cm: number | null; body_fat_pct: number | null }
@@ -80,12 +80,33 @@ function CheckinForm({ onDone }: { onDone: (c: Checkin) => void }) {
 /** Cuerpo y recuperación del socio: medidas, tendencia, cuestionario diario y estado de adaptación. */
 export default function Body() {
   const sum = useApi<Summary>("/me/body-summary");
-  const list = useApi<Measurement[]>("/me/measurements?limit=12");
+  const list = useApi<Measurement[]>("/me/measurements?limit=30");
   const adapt = useApi<Adaptation>("/me/adaptation");
   const [today, setToday] = useState<Checkin | null>(null);
+  const [metric, setMetric] = useState<"weight" | "waist" | "fat">("weight");
   const reload = () => { sum.reload(); list.reload(); };
   const noProfile = (sum.error ?? "").toLowerCase().includes("perfil");
   const s = sum.data;
+
+  const measurements = [...(list.data ?? [])].sort((a, b) => a.measured_on.localeCompare(b.measured_on));
+  const chartPoints = measurements
+    .map((m) => {
+      const val = metric === "weight" ? m.weight_kg : metric === "waist" ? m.waist_cm : m.body_fat_pct;
+      if (val === null || val === undefined) return null;
+      const d = new Date(m.measured_on);
+      const label = d.toLocaleDateString("es-ES", { day: "2-digit", month: "short" });
+      return { label, value: val };
+    })
+    .filter((p): p is { label: string; value: number } => p !== null);
+
+  const formatValue = (v: number) => {
+    if (metric === "weight") return `${v} kg`;
+    if (metric === "waist") return `${v} cm`;
+    return `${v} %`;
+  };
+
+  const metricTitle = metric === "weight" ? "Evolución del peso corporal" : metric === "waist" ? "Evolución de cintura" : "Evolución del % graso";
+
   return (
     <>
       <PageHead title="Cuerpo y recuperación" subtitle="Tus medidas, cómo te recuperas y cómo estás respondiendo al entrenamiento" />
@@ -100,6 +121,33 @@ export default function Body() {
         </div>
       )}
       {s && <Card title="Tu tendencia"><p>{s.goal_feedback}</p></Card>}
+
+      <Card
+        title={metricTitle}
+        action={
+          <div className="row" style={{ gap: "var(--space-2)" }}>
+            <Button size="sm" variant={metric === "weight" ? "primary" : "ghost"} onClick={() => setMetric("weight")}>Peso</Button>
+            <Button size="sm" variant={metric === "waist" ? "primary" : "ghost"} onClick={() => setMetric("waist")}>Cintura</Button>
+            <Button size="sm" variant={metric === "fat" ? "primary" : "ghost"} onClick={() => setMetric("fat")}>% Graso</Button>
+          </div>
+        }
+      >
+        {chartPoints.length > 1 ? (
+          <LineChart
+            label={metricTitle}
+            data={chartPoints}
+            format={formatValue}
+            autoBounds={true}
+            tone={metric === "weight" ? "primary" : "secondary"}
+          />
+        ) : (
+          <p className="muted">
+            {measurements.length === 0
+              ? "Registra al menos dos medidas para visualizar tu gráfica de evolución."
+              : `Solo hay 1 registro de ${metric === "weight" ? "peso" : metric === "waist" ? "cintura" : "% graso"}. Añade al menos dos para ver la tendencia.`}
+          </p>
+        )}
+      </Card>
       <div className="grid two">
         <Card title="Medidas de hoy"><MeasureForm onDone={reload} /></Card>
         <Card title="Recuperación de hoy">

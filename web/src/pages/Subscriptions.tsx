@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { http, type Checkout, type Membership, type Plan } from "../api";
+import { http, openInvoicePrint, type Checkout, type InvoiceDetail, type Membership, type Plan } from "../api";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, money } from "../ui";
-import { Loading, PageHead, dateFmt, packSavings, useAction } from "./common";
+import { Alert, Badge, Button, Card, Table, money } from "../ui";
+import { Loading, PageHead, dateFmt, dateTimeFmt, packSavings, useAction } from "./common";
 import { CATEGORY } from "./Plans";
 
 /** Suscripciones del socio: lo que tiene vigente y lo que puede contratar online. */
@@ -66,7 +66,58 @@ export function MemberSubscriptions() {
           );
         })}
       </div>
+      <MemberInvoicesSection />
     </>
+  );
+}
+
+function MemberInvoicesSection() {
+  const invs = useApi<InvoiceDetail[]>("/me/invoices");
+  const [printingId, setPrintingId] = useState<string | null>(null);
+
+  const print = async (id: string) => {
+    try {
+      setPrintingId(id);
+      await openInvoicePrint(id);
+    } finally {
+      setPrintingId(null);
+    }
+  };
+
+  if (!invs.data || invs.data.length === 0) return null;
+
+  return (
+    <div style={{ marginTop: "var(--space-6)" }}>
+      <h2>Tus facturas y recibos oficiales</h2>
+      <Card flush>
+        <Table
+          rows={invs.data}
+          rowKey={(i) => i.id}
+          columns={[
+            { header: "Fecha emisión", cell: (i) => dateTimeFmt(i.issued_at) },
+            { header: "Nº Factura", cell: (i) => <strong>{i.number}</strong> },
+            { header: "Concepto", cell: (i) => i.concept },
+            { header: "Total", numeric: true, cell: (i) => <span className="num">{money(i.total_cents, i.currency)}</span> },
+            {
+              header: "",
+              cell: (i) => (
+                <div className="row" style={{ justifyContent: "flex-end" }}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon="printer"
+                    disabled={printingId === i.id}
+                    onClick={() => print(i.id)}
+                  >
+                    {printingId === i.id ? "Abriendo..." : "Descargar / PDF"}
+                  </Button>
+                </div>
+              ),
+            },
+          ]}
+        />
+      </Card>
+    </div>
   );
 }
 

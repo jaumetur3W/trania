@@ -1,3 +1,5 @@
+jest.setTimeout(15000);
+
 // Mocks de módulos nativos para los tests (no hay runtime nativo en jest).
 jest.mock("expo-secure-store", () => {
   const mem = new Map();

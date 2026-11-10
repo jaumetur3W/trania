@@ -90,8 +90,17 @@
 .chart .bar.info { fill: var(--color-secondary); }
 .chart .bar:hover { opacity: .8; }
 .chart .line { fill: none; stroke: var(--color-secondary); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.chart .line.primary { stroke: var(--color-primary); }
+.chart .line.success { stroke: var(--color-success); }
 .chart .area { fill: color-mix(in srgb, var(--color-secondary) 14%, transparent); }
+.chart .area.primary { fill: color-mix(in srgb, var(--color-primary) 14%, transparent); }
+.chart .area.success { fill: color-mix(in srgb, var(--color-success) 14%, transparent); }
 .chart .dot { fill: var(--color-secondary); }
+.chart .dot.primary { fill: var(--color-primary); }
+.chart .dot.success { fill: var(--color-success); }
+.chart .y-label { fill: var(--color-text-secondary); font-size: 10px; font-family: var(--font-body); }
+.chart .active-guide { stroke: var(--color-text-secondary); stroke-dasharray: 3 3; stroke-width: 1; opacity: 0.6; }
+.chart .active-pill { fill: var(--color-surface-raised); stroke: var(--color-border); stroke-width: 1; }
 
 /* ---------- Navigation ---------- */
 .app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
   type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { Icon, type IconName } from "./Icon";
 
@@ -101,19 +101,47 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
 
 /* ---------- Charts (SVG, sin dependencias) ---------- */
 export interface Point { label: string; value: number }
-function scale(points: Point[]) { return Math.max(1, ...points.map((p) => p.value)); }
 
-export function BarChart({ data, tone, format = String, label }: { data: Point[]; tone?: "info"; format?: (n: number) => string; label: string }) {
-  const W = 480, H = 200, padB = 24, padT = 12, n = Math.max(1, data.length), bw = W / n, max = scale(data);
+export function BarChart({
+  data, tone, format = String, label,
+}: {
+  data: Point[]; tone?: "info" | "primary" | "success"; format?: (n: number) => string; label: string;
+}) {
+  const W = 480, H = 200, padB = 26, padT = 16, padL = 40, padR = 12;
+  const n = Math.max(1, data.length);
+  const chartW = W - padL - padR;
+  const bw = chartW / n;
+  const max = Math.max(1, ...data.map((p) => p.value));
   return (
     <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
-      {[0.5, 1].map((f) => <line key={f} className="grid-line" x1="0" x2={W} y1={padT + (H - padB - padT) * (1 - f)} y2={padT + (H - padB - padT) * (1 - f)} />)}
+      {[0.5, 1].map((f) => {
+        const yVal = padT + (H - padB - padT) * (1 - f);
+        return (
+          <g key={f}>
+            <line className="grid-line" x1={padL} x2={W - padR} y1={yVal} y2={yVal} />
+            <text x={padL - 6} y={yVal + 3} textAnchor="end" className="y-label">
+              {format(Math.round(max * f))}
+            </text>
+          </g>
+        );
+      })}
       {data.map((p, i) => {
         const h = ((H - padB - padT) * p.value) / max;
         return (
-          <g key={p.label}>
-            <rect className={cx("bar", tone)} x={i * bw + bw * 0.2} width={bw * 0.6} y={H - padB - h} height={Math.max(h, 1)} rx="6"><title>{`${p.label}: ${format(p.value)}`}</title></rect>
-            <text x={i * bw + bw / 2} y={H - 6} textAnchor="middle">{p.label}</text>
+          <g key={`${p.label}-${i}`}>
+            <rect
+              className={cx("bar", tone)}
+              x={padL + i * bw + bw * 0.15}
+              width={Math.max(bw * 0.7, 2)}
+              y={H - padB - h}
+              height={Math.max(h, 1)}
+              rx="4"
+            >
+              <title>{`${p.label}: ${format(p.value)}`}</title>
+            </rect>
+            <text x={padL + i * bw + bw / 2} y={H - 6} textAnchor="middle">
+              {p.label}
+            </text>
           </g>
         );
       })}
@@ -121,18 +149,125 @@ export function BarChart({ data, tone, format = String, label }: { data: Point[]
   );
 }
 
-export function LineChart({ data, format = String, label }: { data: Point[]; format?: (n: number) => string; label: string }) {
-  const W = 480, H = 200, padB = 24, padT = 12, n = data.length, max = scale(data);
-  const x = (i: number) => (n <= 1 ? W / 2 : 16 + (i * (W - 32)) / (n - 1));
-  const y = (v: number) => padT + (H - padB - padT) * (1 - v / max);
+export function LineChart({
+  data, format = String, label, autoBounds = false, tone = "secondary",
+}: {
+  data: Point[]; format?: (n: number) => string; label: string; autoBounds?: boolean; tone?: "primary" | "secondary" | "success";
+}) {
+  const [active, setActive] = useState<number | null>(null);
+  const W = 480, H = 200, padB = 26, padT = 16, padL = 44, padR = 16;
+  const n = data.length;
+  const chartW = W - padL - padR;
+  const chartH = H - padB - padT;
+
+  const rawMin = n > 0 ? Math.min(...data.map((p) => p.value)) : 0;
+  const rawMax = n > 0 ? Math.max(...data.map((p) => p.value)) : 1;
+  let min = 0;
+  let max = Math.max(1, rawMax);
+
+  if (autoBounds && n > 0) {
+    const diff = rawMax - rawMin;
+    const margin = diff > 0 ? diff * 0.2 : (rawMax > 0 ? rawMax * 0.05 : 1);
+    min = Math.max(0, Math.floor((rawMin - margin) * 10) / 10);
+    max = Math.ceil((rawMax + margin) * 10) / 10;
+    if (min === max) {
+      min = Math.max(0, min - 1);
+      max = max + 1;
+    }
+  }
+
+  const range = max - min || 1;
+  const x = (i: number) => (n <= 1 ? padL + chartW / 2 : padL + (i * chartW) / (n - 1));
+  const y = (v: number) => padT + chartH * (1 - (v - min) / range);
   const pts = data.map((p, i) => `${x(i)},${y(p.value)}`);
+  const activePoint = active !== null && active >= 0 && active < n ? data[active] : null;
+
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
-      {[0.5, 1].map((f) => <line key={f} className="grid-line" x1="0" x2={W} y1={padT + (H - padB - padT) * (1 - f)} y2={padT + (H - padB - padT) * (1 - f)} />)}
-      {n > 1 && <polygon className="area" points={`${x(0)},${H - padB} ${pts.join(" ")} ${x(n - 1)},${H - padB}`} />}
-      {n > 1 && <polyline className="line" points={pts.join(" ")} />}
-      {data.map((p, i) => <g key={p.label}><circle className="dot" cx={x(i)} cy={y(p.value)} r="4"><title>{`${p.label}: ${format(p.value)}`}</title></circle><text x={x(i)} y={H - 6} textAnchor="middle">{p.label}</text></g>)}
-    </svg>
+    <div style={{ position: "relative", width: "100%" }}>
+      <svg
+        className="chart"
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label={label}
+        onMouseLeave={() => setActive(null)}
+      >
+        {[0, 0.5, 1].map((f) => {
+          const yVal = padT + chartH * (1 - f);
+          const val = min + range * f;
+          return (
+            <g key={f}>
+              <line className="grid-line" x1={padL} x2={W - padR} y1={yVal} y2={yVal} />
+              <text x={padL - 6} y={yVal + 3} textAnchor="end" className="y-label">
+                {format(Number(val.toFixed(1)))}
+              </text>
+            </g>
+          );
+        })}
+        {n > 1 && (
+          <polygon
+            className={cx("area", tone)}
+            points={`${x(0)},${H - padB} ${pts.join(" ")} ${x(n - 1)},${H - padB}`}
+          />
+        )}
+        {n > 1 && <polyline className={cx("line", tone)} points={pts.join(" ")} />}
+        {data.map((p, i) => {
+          const px = x(i);
+          const py = y(p.value);
+          const isActive = active === i;
+          return (
+            <g
+              key={`${p.label}-${i}`}
+              tabIndex={0}
+              role="button"
+              aria-label={`${p.label}: ${format(p.value)}`}
+              onMouseEnter={() => setActive(i)}
+              onFocus={() => setActive(i)}
+              style={{ cursor: "pointer", outline: "none" }}
+            >
+              <circle
+                className={cx("dot", tone)}
+                cx={px}
+                cy={py}
+                r={isActive ? 6 : 4}
+                style={isActive ? { stroke: "var(--color-surface)", strokeWidth: 2 } : undefined}
+              >
+                <title>{`${p.label}: ${format(p.value)}`}</title>
+              </circle>
+              <text x={px} y={H - 6} textAnchor="middle">
+                {p.label}
+              </text>
+            </g>
+          );
+        })}
+        {activePoint && active !== null && (
+          <g className="chart-tooltip-group" pointerEvents="none">
+            <line
+              className="active-guide"
+              x1={x(active)}
+              x2={x(active)}
+              y1={padT}
+              y2={H - padB}
+            />
+            <rect
+              className="active-pill"
+              x={Math.max(padL, Math.min(W - padR - 80, x(active) - 40))}
+              y={Math.max(4, y(activePoint.value) - 24)}
+              width="80"
+              height="20"
+              rx="4"
+            />
+            <text
+              x={Math.max(padL, Math.min(W - padR - 80, x(active) - 40)) + 40}
+              y={Math.max(4, y(activePoint.value) - 24) + 14}
+              textAnchor="middle"
+              style={{ fill: "var(--color-text-primary)", fontWeight: 600, fontSize: "11px" }}
+            >
+              {format(activePoint.value)}
+            </text>
+          </g>
+        )}
+      </svg>
+    </div>
   );
 }
 
@@ -154,7 +289,6 @@ export const money = (cents: number, currency = "EUR") =>
 
 /* ---------- QrCode (fondo blanco obligatorio para que los lectores lo reconozcan) ---------- */
 import qrcode from "qrcode-generator";
-import { useState } from "react";
 export function QrCode({ value, size = 180, label }: { value: unknown; size?: number; label: string }) {
   const [open, setOpen] = useState(false);
   let svg = "";
@@ -172,7 +306,23 @@ export function QrCode({ value, size = 180, label }: { value: unknown; size?: nu
           <div className="stack" style={{ alignItems: "center", textAlign: "center" }}>
             <div className="qr" style={{ width: 260 }} dangerouslySetInnerHTML={{ __html: svg }} />
             <p className="muted" style={{ maxWidth: 320 }}>Muestra este código en la recepción. Es personal y no debe compartirse.</p>
-            <div style={{ fontSize: 12, letterSpacing: 1, wordBreak: "break-all", maxWidth: 320, background: "#fff", border: "1px solid var(--line)", padding: 8, borderRadius: 8 }}>{String(value ?? "")}</div>
+            <div
+              style={{
+                fontSize: "0.95rem",
+                fontFamily: "ui-monospace, monospace",
+                fontWeight: 600,
+                letterSpacing: "0.15em",
+                wordBreak: "break-all",
+                maxWidth: 320,
+                background: "var(--color-surface-raised)",
+                color: "var(--color-primary)",
+                border: "1px solid var(--color-border)",
+                padding: "10px 16px",
+                borderRadius: "var(--radius-md)",
+              }}
+            >
+              {String(value ?? "")}
+            </div>
           </div>
         </Modal>
       )}

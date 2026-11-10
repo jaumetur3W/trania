@@ -11,9 +11,11 @@ from app.core.deps import CurrentUser, DbSession, require, role_of
 from app.core.permissions import Permission, Role
 from app.core.plans_guard import ensure_can_add_member
 from app.core.tenancy import GymId, employee_of, get_in_gym, get_scoped
-from app.models import Employee, Member, User
+from app.models import Employee, Invoice, Member, Payment, User
 from app.modules.members.rgpd import anonymize_member, export_member_data
 from app.modules.members.schemas import MemberCreate, MemberOut, MemberUpdate, QrOut
+from app.modules.payments.invoice_render import build_invoice_detail
+from app.modules.payments.schemas import InvoiceDetailOut
 
 router = APIRouter(prefix="/members", tags=["members"])
 
@@ -209,3 +211,18 @@ def my_rgpd_anonymize(db: DbSession, user: CurrentUser) -> dict:
     """RGPD Art. 17: Derecho al olvido ejercido directamente por el socio."""
     m = _my_member(db, user)
     return anonymize_member(db, m, user.id)
+
+
+@me_router.get("/invoices", response_model=list[InvoiceDetailOut])
+def my_invoices(db: DbSession, user: CurrentUser) -> list[InvoiceDetailOut]:
+    """Lista las facturas emitidas de cobros pertenecientes al socio autenticado."""
+    m = _my_member(db, user)
+    invoices = list(
+        db.scalars(
+            select(Invoice)
+            .join(Payment, Invoice.payment_id == Payment.id)
+            .where(Payment.member_id == m.id)
+            .order_by(Invoice.issued_at.desc())
+        )
+    )
+    return [build_invoice_detail(db, inv) for inv in invoices]

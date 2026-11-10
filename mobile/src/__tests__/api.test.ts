@@ -94,4 +94,49 @@ describe("cliente API", () => {
     await api.simulateCheckout("c1", false);
     expect(fetchImpl.mock.calls[0][0]).toBe("http://api.test/me/checkout/c1/simulate?approve=false");
   });
+
+  it("tracking: startWorkout, addSet, deleteSet, finishWorkout", async () => {
+    const { api, fetchImpl } = setup(json(201, { id: "w1", session_name: "Torso A", status: "in_progress", exercises: [] }));
+    api.setToken("t");
+    const log = await api.startWorkout("s1");
+    expect(log.id).toBe("w1");
+    expect(fetchImpl.mock.calls[0][0]).toBe("http://api.test/me/workouts/start");
+    expect(JSON.parse((fetchImpl.mock.calls[0][1] as RequestInit).body as string)).toEqual({ session_id: "s1" });
+
+    const s2 = setup(json(201, { id: "set1", set_number: 1, reps: 10, weight_kg: 80, is_warmup: false, new_records: ["max_weight"] }));
+    s2.api.setToken("t");
+    const setRes = await s2.api.addSet("w1", "el1", { reps: 10, weight_kg: 80, rir: 2, is_warmup: false });
+    expect(setRes.id).toBe("set1");
+    expect(setRes.new_records).toEqual(["max_weight"]);
+
+    const s3 = setup(new Response(null, { status: 204 }));
+    s3.api.setToken("t");
+    await s3.api.deleteSet("w1", "set1");
+    expect((s3.fetchImpl.mock.calls[0][1] as RequestInit).method).toBe("DELETE");
+
+    const s4 = setup(json(200, { id: "w1", status: "completed", feeling: 4, recommendations: [] }));
+    s4.api.setToken("t");
+    const finished = await s4.api.finishWorkout("w1", { feeling: 4, notes: "Gran entreno" });
+    expect(finished.status).toBe("completed");
+  });
+
+  it("wellness: dailyCheckin devuelve null en 404 y guarda con PUT", async () => {
+    const { api } = setup(json(404, { detail: "No hay check-in" }));
+    api.setToken("t");
+    await expect(api.dailyCheckin()).resolves.toBeNull();
+
+    const s2 = setup(json(200, { id: "c1", score: 85, band: "good", factors: [], advice: "Todo en orden" }));
+    s2.api.setToken("t");
+    const saved = await s2.api.saveDailyCheckin({ sleep_hours: 8, sleep_quality: 4, soreness: 2, stress: 2, energy: 4 });
+    expect(saved.score).toBe(85);
+    expect(saved.band).toBe("good");
+  });
+
+  it("wellness: autoregulation devuelve null en 404 o 409", async () => {
+    for (const code of [404, 409]) {
+      const { api } = setup(json(code, { detail: "Sin plan activo" }));
+      api.setToken("t");
+      await expect(api.autoregulation()).resolves.toBeNull();
+    }
+  });
 });

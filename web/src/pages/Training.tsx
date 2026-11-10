@@ -1,8 +1,18 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { http, type Member, type PlanSession, type PlanSummary, type SportProfile, type WorkoutLogData, type WorkoutPlan } from "../api";
+import {
+  http,
+  type AutoregulatedSession,
+  type Member,
+  type MesocyclePlan,
+  type PlanSession,
+  type PlanSummary,
+  type SportProfile,
+  type WorkoutLogData,
+  type WorkoutPlan,
+} from "../api";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, Field, Input, ProgressBar, Select, StatCard, Textarea, WorkoutCard } from "../ui";
+import { Alert, Badge, Button, Card, Field, Input, Modal, ProgressBar, Select, StatCard, Textarea, WorkoutCard } from "../ui";
 import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
 import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE, ROLE } from "./labels";
 import { ProgressPanel } from "./Progress";
@@ -54,11 +64,155 @@ export function ProfileForm({ base, profile, onSaved }: { base: string; profile:
   );
 }
 
+function MesocycleModal({ planId, onClose }: { planId: string; onClose: () => void }) {
+  const { data, loading, error } = useApi<MesocyclePlan>(`/workout-plans/${planId}/mesocycle?weeks=5`);
+  const [selectedWeek, setSelectedWeek] = useState(0);
+
+  const phaseTone = {
+    intro: "neutral",
+    accumulation: "info",
+    intensification: "warning",
+    deload: "success",
+  } as const;
+
+  return (
+    <Modal title="Periodización estructurada en bloques (Mesociclo 5 semanas)" onClose={onClose}>
+      <Loading error={error} loading={loading} />
+      {data && (
+        <div className="stack" style={{ gap: "var(--space-4)" }}>
+          <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
+            Planificación basada en progresión ondulatoria: sobrecarga progresiva, pico de intensidad y semana de descarga activa para disipar la fatiga articular.
+          </p>
+
+          <div className="row" style={{ gap: "var(--space-2)", overflowX: "auto", paddingBottom: 4 }}>
+            {data.weeks.map((w, idx) => (
+              <Button
+                key={w.week_number}
+                size="sm"
+                variant={selectedWeek === idx ? "primary" : "secondary"}
+                onClick={() => setSelectedWeek(idx)}
+              >
+                Semana {w.week_number}
+              </Button>
+            ))}
+          </div>
+
+          {data.weeks[selectedWeek] && (
+            <Card title={data.weeks[selectedWeek].phase_title}>
+              <div className="row between" style={{ marginBottom: "var(--space-3)", flexWrap: "wrap", gap: "var(--space-2)" }}>
+                <Badge tone={phaseTone[data.weeks[selectedWeek].phase_name]}>
+                  Fase: {data.weeks[selectedWeek].phase_name.toUpperCase()}
+                </Badge>
+                <span className="muted" style={{ fontSize: "0.85rem" }}>
+                  Volumen relativo: <strong>{Math.round(data.weeks[selectedWeek].volume_factor * 100)}%</strong> ·
+                  Ajuste RIR: <strong>{data.weeks[selectedWeek].rir_target_offset > 0 ? `+${data.weeks[selectedWeek].rir_target_offset}` : data.weeks[selectedWeek].rir_target_offset}</strong>
+                </span>
+              </div>
+
+              <div style={{ marginBottom: "var(--space-3)" }}>
+                <strong style={{ fontSize: "0.85rem", textTransform: "uppercase", letterSpacing: "0.05em" }} className="muted">
+                  Objetivos de la semana
+                </strong>
+                <ul style={{ margin: "6px 0 0 0", paddingLeft: "1.2rem", display: "grid", gap: "var(--space-1)" }}>
+                  {data.weeks[selectedWeek].objectives.map((obj, i) => (
+                    <li key={i} style={{ fontSize: "0.9rem" }}>{obj}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="stack" style={{ gap: "var(--space-2)" }}>
+                <strong style={{ fontSize: "0.85rem", textTransform: "uppercase", letterSpacing: "0.05em" }} className="muted">
+                  Sesiones adaptadas para esta fase
+                </strong>
+                {data.weeks[selectedWeek].sessions.map((sess, sIdx) => (
+                  <div
+                    key={sIdx}
+                    style={{
+                      padding: "10px 14px",
+                      borderRadius: "var(--radius-md)",
+                      background: "var(--color-surface-raised)",
+                      border: "1px solid var(--color-border)",
+                    }}
+                  >
+                    <div className="row between">
+                      <strong>{sess.name}</strong>
+                      <span className="muted num" style={{ fontSize: "0.85rem" }}>{sess.est_minutes} min</span>
+                    </div>
+                    <ol style={{ margin: "6px 0 0 0", paddingLeft: "1.1rem", fontSize: "0.85rem" }}>
+                      {sess.exercises.map((ex, eIdx) => (
+                        <li key={eIdx}>
+                          <span>{ex.exercise_id || "Ejercicio"}</span> · <span className="num">{ex.sets} series</span> × {ex.reps_min}-{ex.reps_max} reps · RIR {ex.rir}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <Button variant="secondary" onClick={onClose}>Cerrar</Button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function AutoregulationCard() {
+  const auto = useApi<AutoregulatedSession | null>("/me/autoregulation");
+  if (!auto.data || !auto.data.session || !auto.data.readiness_band) return null;
+
+  const bandTone = {
+    optimal: "success",
+    moderate: "info",
+    low: "warning",
+    critical: "danger",
+  } as const;
+
+  return (
+    <Card>
+      <div className="row between" style={{ alignItems: "center", marginBottom: "var(--space-2)" }}>
+        <div className="row" style={{ gap: "var(--space-2)", alignItems: "center" }}>
+          <Badge tone={bandTone[auto.data.readiness_band] ?? "neutral"}>
+            Autoregulación activa hoy
+          </Badge>
+          <strong style={{ fontSize: "0.95rem" }}>{auto.data.session.name}</strong>
+        </div>
+        <span className="muted" style={{ fontSize: "0.8rem" }}>TranIA Intelligence</span>
+      </div>
+      <p style={{ margin: "0 0 8px 0", fontSize: "0.9rem", lineHeight: 1.5 }}>
+        {auto.data.coach_advice}
+      </p>
+      {auto.data.modifications && auto.data.modifications.length > 0 && (
+        <ul style={{ margin: 0, paddingLeft: "1.1rem", fontSize: "0.85rem", color: "var(--color-text-muted)" }}>
+          {auto.data.modifications.map((m, i) => (
+            <li key={i}>{m}</li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 /** Rutina completa con las sesiones, series y justificación de las decisiones. */
 export function PlanView({ plan, onStart }: { plan: WorkoutPlan; onStart?: (s: PlanSession) => void }) {
+  const [showMesocycle, setShowMesocycle] = useState(false);
   return (
     <div className="stack">
-      <div className="row between"><div><h2>{plan.name}</h2><p className="muted">Generada el {dateFmt(plan.created_at)} · motor {plan.generator_version}</p></div><Badge tone={plan.status === "active" ? "success" : "neutral"}>{plan.status === "active" ? "Activa" : "Archivada"}</Badge></div>
+      <div className="row between" style={{ flexWrap: "wrap", gap: "var(--space-2)" }}>
+        <div>
+          <h2>{plan.name}</h2>
+          <p className="muted">Generada el {dateFmt(plan.created_at)} · motor {plan.generator_version}</p>
+        </div>
+        <div className="row" style={{ gap: "var(--space-2)", alignItems: "center" }}>
+          <Button variant="secondary" icon="calendar" onClick={() => setShowMesocycle(true)}>
+            Ver mesociclo (5 semanas)
+          </Button>
+          <Badge tone={plan.status === "active" ? "success" : "neutral"}>{plan.status === "active" ? "Activa" : "Archivada"}</Badge>
+        </div>
+      </div>
       <div className="grid two">
         {plan.sessions.map((s) => (
           <Card key={s.id} title={<>Día {s.day_index} · {s.name}</>} action={<span className="muted num">{s.est_minutes} min</span>}>
@@ -80,6 +234,7 @@ export function PlanView({ plan, onStart }: { plan: WorkoutPlan; onStart?: (s: P
         <ul style={{ margin: 0, paddingLeft: "1.1rem", display: "grid", gap: "var(--space-2)" }}>{plan.rationale.map((d, i) => <li key={i}>{d.message}</li>)}</ul>
       </Card>
       {plan.warnings.length > 0 && <div className="stack" style={{ gap: "var(--space-2)" }}>{plan.warnings.map((w, i) => <Alert key={i} tone={i === plan.warnings.length - 1 ? "info" : "warning"}>{w}</Alert>)}</div>}
+      {showMesocycle && <MesocycleModal planId={plan.id} onClose={() => setShowMesocycle(false)} />}
     </div>
   );
 }
@@ -152,6 +307,7 @@ export function MyTraining() {
         <>
           {current.data && <Alert tone="info">Tienes una sesión en curso: <strong>{current.data.session_name}</strong>. <Button size="sm" onClick={() => nav(`/training/session/${current.data!.id}`)}>Continuar</Button></Alert>}
           {startAct.error && <Alert tone="danger">{startAct.error}</Alert>}
+          <AutoregulationCard />
           {next && <WorkoutCard title={next.name} exercises={next.exercises.length} minutes={next.est_minutes} action={<Button size="lg" onClick={() => start(next)}>Empezar sesión</Button>} />}
           <div className="row">
             <Button icon="activity" disabled={t.act.busy} onClick={t.generate}>{t.active ? "Regenerar mi rutina" : "Generar mi rutina"}</Button>

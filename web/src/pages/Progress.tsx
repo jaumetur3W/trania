@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { http, type ProgressPointData, type RecordRow, type Recommendation, type WorkoutSummary } from "../api";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, LineChart, Select, Table } from "../ui";
+import { Alert, Badge, Button, Card, LineChart, BarChart, Select, Table } from "../ui";
 import { Loading, dateFmt, dateTimeFmt, useAction } from "./common";
 import { kg } from "../lib";
 
@@ -38,9 +38,18 @@ export function ProgressPanel({ base, canResolve }: { base: string; canResolve: 
   const records = useApi<RecordRow[]>(`${base}/records`);
   const history = useApi<WorkoutSummary[]>(`${base}/workouts`);
   const [exId, setExId] = useState("");
+  const [exMetric, setExMetric] = useState<"1rm" | "volume">("1rm");
   const exercises = Array.from(new Map((records.data ?? []).map((r) => [r.exercise_id, r.exercise_name])).entries());
   const selected = exId || exercises[0]?.[0] || "";
   const points = useApi<ProgressPointData[]>(selected ? `${base}/exercises/${selected}/progress` : null);
+
+  const completedWorkouts = (history.data ?? [])
+    .filter((w) => w.status === "completed")
+    .sort((a, b) => a.started_at.localeCompare(b.started_at))
+    .slice(-12);
+
+  const selectedExerciseName = exercises.find(([id]) => id === selected)?.[1] ?? "Ejercicio";
+
   return (
     <div className="stack">
       <h2>Recomendaciones</h2>
@@ -50,11 +59,50 @@ export function ProgressPanel({ base, canResolve }: { base: string; canResolve: 
 
       <h2>Evolución</h2>
       {exercises.length === 0 ? <p className="muted">Aún no hay marcas registradas.</p> : (
-        <Card title="Evolución del 1RM estimado" action={<Select aria-label="Ejercicio" value={selected} onChange={(e) => setExId(e.target.value)}>{exercises.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</Select>}>
-          {points.data && points.data.length > 1
-            ? <LineChart label="Evolución del 1RM estimado" data={points.data.map((p) => ({ label: new Date(p.on).toLocaleDateString("es-ES", { day: "2-digit", month: "short" }), value: p.est_1rm ?? p.top_weight_kg }))} format={(n) => `${n} kg`} />
-            : <p className="muted">Necesitas al menos dos sesiones completadas para ver la gráfica.</p>}
-        </Card>)}
+        <Card
+          title={`Evolución: ${selectedExerciseName}`}
+          action={
+            <div className="row" style={{ gap: "var(--space-2)", flexWrap: "wrap" }}>
+              <div className="row" style={{ gap: "var(--space-1)" }}>
+                <Button size="sm" variant={exMetric === "1rm" ? "primary" : "ghost"} onClick={() => setExMetric("1rm")}>1RM</Button>
+                <Button size="sm" variant={exMetric === "volume" ? "primary" : "ghost"} onClick={() => setExMetric("volume")}>Volumen</Button>
+              </div>
+              <Select aria-label="Ejercicio" value={selected} onChange={(e) => setExId(e.target.value)}>
+                {exercises.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
+              </Select>
+            </div>
+          }
+        >
+          {points.data && points.data.length > 1 ? (
+            <LineChart
+              label={`Evolución de ${exMetric === "1rm" ? "1RM estimado" : "volumen acumulado"} de ${selectedExerciseName}`}
+              data={points.data.map((p) => ({
+                label: new Date(p.on).toLocaleDateString("es-ES", { day: "2-digit", month: "short" }),
+                value: exMetric === "1rm" ? (p.est_1rm ?? p.top_weight_kg) : Math.round(p.volume_kg),
+              }))}
+              format={(n) => `${n} kg`}
+              autoBounds={true}
+              tone={exMetric === "1rm" ? "secondary" : "primary"}
+            />
+          ) : (
+            <p className="muted">Necesitas al menos dos sesiones completadas con este ejercicio para ver la gráfica.</p>
+          )}
+        </Card>
+      )}
+
+      {completedWorkouts.length > 1 && (
+        <Card title="Volumen total de entrenamiento por sesión">
+          <BarChart
+            label="Volumen total por sesión"
+            tone="info"
+            data={completedWorkouts.map((w) => ({
+              label: new Date(w.started_at).toLocaleDateString("es-ES", { day: "2-digit", month: "short" }),
+              value: Math.round(w.volume_kg),
+            }))}
+            format={(n) => `${n.toLocaleString("es-ES")} kg`}
+          />
+        </Card>
+      )}
 
       <Card title="Marcas personales" flush>{records.data && <Table rows={records.data} rowKey={(r) => r.exercise_id + r.kind} empty="Sin marcas todavía" columns={[
         { header: "Ejercicio", cell: (r) => r.exercise_name }, { header: "Marca", cell: (r) => REC_KIND[r.kind] },

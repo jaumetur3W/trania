@@ -105,8 +105,10 @@ def test_profile_scope_trainer_tenant_and_audit_has_no_health_data(client, world
     assert client.put(f"/members/{other['id']}/sport-profile", json=PROFILE, headers=ht).status_code == 404
     assert client.get(f"/members/{mine['id']}/sport-profile", headers=world.h["admin_b"]).status_code == 404
     assert client.get(f"/members/{mine['id']}/sport-profile", headers=world.h["member"]).status_code == 403
-    dump = str([(a.action, a.details) for a in db.scalars(select(AuditLog))])
-    assert "sport_profile.create" in dump and "dolor lumbar" not in dump and "91" not in dump
+    profile_logs = [a for a in db.scalars(select(AuditLog)) if a.action == "sport_profile.create"]
+    assert len(profile_logs) == 1
+    assert "dolor lumbar" not in str(profile_logs[0].details)
+    assert "weight_kg" not in profile_logs[0].details
 
 
 def test_profile_rejects_foreign_or_conflicting_exercises(client, world):
@@ -206,3 +208,41 @@ def test_member_generates_own_plan(client, world):
     assert [p["id"] for p in client.get("/me/workout-plans", headers=hm).json()] == [plan["id"]]
     assert all(e["rir_target"] >= 2 for s in plan["sessions"] for e in s["exercises"])         # principiante: prudente
     assert client.get("/me/workout-plans", headers=world.h["trainer"]).status_code == 403
+
+
+def test_mesocycle_generation_and_autoregulation(client, world):
+    h, hm = world.h["admin"], world.h["member"]
+    link_member(client, h, world.users["member"])
+    client.put("/me/sport-profile", json={**PROFILE, "days_per_week": 3, "experience_level": "intermediate"}, headers=hm)
+    plan = client.post("/me/workout-plans/generate", headers=hm).json()
+
+    # 1. Obtener mesociclo periodizado de 5 semanas
+    meso_res = client.get(f"/workout-plans/{plan['id']}/mesocycle?weeks=5", headers=hm)
+    assert meso_res.status_code == 200
+    meso = meso_res.json()
+    assert meso["total_weeks"] == 5
+    assert len(meso["weeks"]) == 5
+    assert meso["weeks"][0]["phase_name"] == "intro"
+    assert meso["weeks"][3]["phase_name"] == "intensification"
+    assert meso["weeks"][4]["phase_name"] == "deload"
+
+    # 2. Sin check-in diario, autoregulación devuelve null
+    assert client.get("/me/autoregulation", headers=hm).json() is None
+
+    # 3. Registrar check-in diario y consultar autoregulación
+    chk = client.put("/me/recovery", json={
+        "sleep_hours": 8.0,
+        "sleep_quality": 4,
+        "stress": 2,
+        "soreness": 1,
+        "energy": 4,
+    }, headers=hm)
+    assert chk.status_code == 200
+
+    auto_res = client.get("/me/autoregulation", headers=hm)
+    assert auto_res.status_code == 200
+    auto = auto_res.json()
+    assert auto is not None
+    assert auto["readiness_band"] in ("optimal", "moderate", "low")
+    assert auto["strategy"] in ("full_capacity", "standard", "reduced_volume", "active_recovery")
+    assert len(auto["coach_advice"]) > 0

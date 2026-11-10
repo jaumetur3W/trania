@@ -305,3 +305,80 @@ def member_adaptation(member_id: uuid.UUID, db: DbSession, actor: User = READ) -
     return _adaptation(db, visible_member(db, actor, member_id))
 
 
+@router.get("/me/autoregulation")
+def my_autoregulation(db: DbSession, user: User = SELF) -> dict | None:
+    """Adapta la próxima sesión según el cuestionario de recuperación diario del socio."""
+    from dataclasses import asdict
+
+    from trania_engines.autoregulation import DailyWellnessInput, autoregulate_session
+    from trania_engines.catalog import PlannedExercise, PlannedSession
+
+    from app.core.tenancy import member_of
+    from app.models import Exercise, WorkoutExercise, WorkoutPlan, WorkoutSession
+
+    member = member_of(db, user)
+    if not member:
+        return None
+
+    today = date.today()
+    checkin = db.scalar(
+        select(RecoveryCheckin)
+        .where(RecoveryCheckin.member_id == member.id, RecoveryCheckin.checkin_on == today)
+    )
+    if not checkin:
+        return None
+
+    plan = db.scalar(
+        select(WorkoutPlan)
+        .where(WorkoutPlan.member_id == member.id, WorkoutPlan.status == "active")
+    )
+    if not plan:
+        return None
+
+    sessions = list(db.scalars(
+        select(WorkoutSession)
+        .where(WorkoutSession.plan_id == plan.id)
+        .order_by(WorkoutSession.day_index)
+    ))
+    if not sessions:
+        return None
+
+    s = sessions[0]
+    we_rows = list(db.scalars(
+        select(WorkoutExercise)
+        .where(WorkoutExercise.session_id == s.id)
+        .order_by(WorkoutExercise.position)
+    ))
+
+    exercises_list = []
+    for we in we_rows:
+        ex_model = db.get(Exercise, we.exercise_id)
+        exercises_list.append(PlannedExercise(
+            exercise_id=ex_model.name if ex_model else str(we.exercise_id),
+            sets=we.sets,
+            reps_min=we.reps_min,
+            reps_max=we.reps_max,
+            rest_seconds=we.rest_seconds,
+            rir=we.rir_target,
+            role=we.role,
+            justification=we.justification or "",
+        ))
+
+    planned = PlannedSession(
+        name=s.name,
+        focus=s.focus,
+        exercises=exercises_list,
+        est_minutes=s.est_minutes,
+    )
+
+    wellness_input = DailyWellnessInput(
+        readiness_score=checkin.score,
+        soreness=checkin.soreness,
+        stress=checkin.stress,
+        sleep_hours=float(checkin.sleep_hours),
+    )
+
+    adj = autoregulate_session(planned, wellness_input)
+    return asdict(adj)
+
+

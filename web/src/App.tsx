@@ -38,6 +38,7 @@ const ADMIN_NAV: NavItem[] = [
 const MEMBER_NAV: NavItem[] = [
   { to: "/", label: "Inicio", icon: "home" },
   { to: "/training", label: "Entrenar", icon: "dumbbell" },
+  { to: "/body", label: "Cuerpo", icon: "activity" },
   { to: "/classes", label: "Clases", icon: "calendar" },
   { to: "/subscriptions", label: "Suscripciones", icon: "tag" },
   { to: "/profile", label: "Perfil", icon: "user" },

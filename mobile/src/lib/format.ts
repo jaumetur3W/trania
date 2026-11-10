@@ -9,4 +9,10 @@ export const dateTimeFmt = (iso: string) =>
 
 export const timeFmt = (iso: string) => new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
 
+export const mmss = (sec: number) => {
+  const m = Math.floor(Math.max(0, sec) / 60);
+  const s = Math.floor(Math.max(0, sec) % 60);
+  return `${m}:${s < 10 ? "0" : ""}${s}`;
+};
+
 export const initials = (first: string, last: string) => `${first[0] ?? ""}${last[0] ?? ""}`.toUpperCase();

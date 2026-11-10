@@ -53,12 +53,38 @@ function GymPlanBadge() {
   const { gymId } = useAuth();
   const { data } = useApi<PlanUsage>(gymId ? `/gyms/${gymId}/plan-usage` : null);
   if (!data) return null;
+  const isWarn = Boolean(data.members_quota_reached);
   return (
     <span
-      className={`pill ${data.members_quota_reached ? "warn" : ""}`}
       title={`Capacidad: ${data.active_members}/${data.max_members ?? "∞"} socios, ${data.active_trainers}/${data.max_trainers ?? "∞"} entrenadores`}
-      style={{ fontSize: "0.75rem", padding: "3px 8px", borderRadius: 4, background: "var(--surface-muted, #f1f5f9)" }}
+      style={{
+        fontSize: "0.78rem",
+        fontWeight: 600,
+        padding: "4px 10px",
+        borderRadius: "var(--radius-pill)",
+        border: "1px solid",
+        borderColor: isWarn
+          ? "color-mix(in srgb, var(--color-warning) 50%, transparent)"
+          : "color-mix(in srgb, var(--color-secondary) 50%, transparent)",
+        background: isWarn
+          ? "color-mix(in srgb, var(--color-warning) 16%, var(--color-surface-raised))"
+          : "color-mix(in srgb, var(--color-secondary) 16%, var(--color-surface-raised))",
+        color: isWarn ? "var(--color-warning)" : "var(--color-text-primary)",
+        letterSpacing: "0.01em",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+      }}
     >
+      <span
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: "50%",
+          background: isWarn ? "var(--color-warning)" : "var(--color-secondary)",
+          display: "inline-block",
+        }}
+      />
       Plan {data.plan_name} · {data.active_members}/{data.max_members ?? "∞"} socios
     </span>
   );

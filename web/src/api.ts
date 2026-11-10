@@ -107,7 +107,33 @@ export interface Plan { id: string; name: string; description: string | null; pr
 export interface Membership { category: PlanCategory; id: string; member_id: string; plan_id: string; start_date: string; end_date: string; status: string; cancel_at_period_end: boolean; price_cents: number; currency: string }
 export interface Payment { membership_id?: string | null; id: string; member_id: string; amount_cents: number; refunded_cents: number; currency: string; method: string; status: string; concept: string | null; created_at: string }
 export interface GymClass { id: string; name: string; duration_minutes: number; default_capacity: number | null; default_trainer_id: string | null }
-export interface Employee { id: string; first_name: string; last_name: string; email: string | null; job_title: string | null; is_trainer: boolean; specialties: string[]; is_active: boolean; user_id: string | null }
+export interface ShiftSchedule {
+  day: number;
+  name?: string;
+  enabled: boolean;
+  start_time: string;
+  end_time: string;
+}
+
+export interface FinePermissions {
+  can_manage_classes: boolean;
+  can_manage_members: boolean;
+  can_view_reports: boolean;
+}
+
+export interface Employee {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  job_title: string | null;
+  is_trainer: boolean;
+  specialties: string[];
+  is_active: boolean;
+  user_id: string | null;
+  work_schedule?: ShiftSchedule[] | null;
+  fine_permissions?: FinePermissions | null;
+}
 export interface Checkout { id: string; status: string; provider: string; checkout_url: string | null; plan_id: string; amount_cents: number; currency: string; simulated: boolean }
 export interface Room { id: string; name: string; capacity: number }
 export interface Schedule { id: string; class_id: string; room_id: string | null; trainer_id: string | null; starts_at: string; ends_at: string; capacity: number; status: string; booked_count: number; waitlist_count: number }
@@ -154,3 +180,129 @@ export interface WorkoutLogData {
 export interface WorkoutSummary { id: string; session_name: string; status: string; started_at: string; finished_at: string | null; feeling: number | null; working_sets: number; volume_kg: number }
 export interface RecordRow { exercise_id: string; exercise_name: string; kind: string; value: number; reps: number; weight_kg: number; achieved_at: string }
 export interface ProgressPointData { on: string; top_weight_kg: number; est_1rm: number | null; volume_kg: number; working_sets: number }
+
+export interface Measurement {
+  id: string;
+  measured_on: string;
+  weight_kg: number | null;
+  waist_cm: number | null;
+  hip_cm: number | null;
+  neck_cm: number | null;
+  body_fat_pct: number | null;
+}
+
+export interface BodySummary {
+  latest: Measurement | null;
+  height_cm: number | null;
+  bmi: number | null;
+  waist_hip_ratio: number | null;
+  est_body_fat_pct: number | null;
+  weight_change_30d: number | null;
+  weight_trend_per_week: number | null;
+  goal_feedback: string;
+  disclaimer: string;
+}
+
+export interface RecoveryCheckin {
+  id: string;
+  checkin_on: string;
+  score: number;
+  band: "good" | "moderate" | "low";
+  factors: string[];
+  advice: string;
+}
+
+export interface Invoice {
+  id: string;
+  payment_id: string;
+  number: string;
+  issued_at: string;
+  total_cents: number;
+  tax_rate_bp: number;
+  customer_name: string;
+  customer_tax_id: string | null;
+}
+
+export interface InvoiceDetail {
+  id: string;
+  gym_id: string;
+  gym_name: string;
+  gym_legal_name: string | null;
+  gym_tax_id: string | null;
+  gym_address: string | null;
+  gym_city: string | null;
+  gym_country: string | null;
+  gym_email: string | null;
+  gym_phone: string | null;
+  payment_id: string;
+  number: string;
+  issued_at: string;
+  customer_name: string;
+  customer_tax_id: string | null;
+  customer_email: string | null;
+  concept: string;
+  currency: string;
+  subtotal_cents: number;
+  tax_rate_bp: number;
+  tax_cents: number;
+  total_cents: number;
+  payment_method: string;
+  paid_at: string | null;
+}
+
+export interface AutoregulatedSession {
+  version: string;
+  original_name: string;
+  session: PlanSession;
+  readiness_band: "optimal" | "moderate" | "low" | "critical";
+  strategy: "full_capacity" | "standard" | "reduced_volume" | "active_recovery";
+  modifications: string[];
+  coach_advice: string;
+}
+
+export interface MesocycleExercise {
+  exercise_id: string;
+  sets: number;
+  reps_min: number;
+  reps_max: number;
+  rest_seconds: number;
+  rir: number;
+  role: string;
+  justification: string;
+}
+
+export interface MesocycleSession {
+  name: string;
+  focus: string[];
+  exercises: MesocycleExercise[];
+  est_minutes: number;
+}
+
+export interface MesocycleWeek {
+  week_number: number;
+  phase_name: "intro" | "accumulation" | "intensification" | "deload";
+  phase_title: string;
+  volume_factor: number;
+  rir_target_offset: number;
+  sessions: MesocycleSession[];
+  objectives: string[];
+}
+
+export interface MesocyclePlan {
+  version: string;
+  total_weeks: number;
+  goal: string;
+  weeks: MesocycleWeek[];
+  principles: string[];
+}
+
+export async function openInvoicePrint(invoiceId: string): Promise<void> {
+  const token = tokenStore.get();
+  const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+  const res = await fetch(`${API_URL}/invoices/${invoiceId}/render`, { headers });
+  if (!res.ok) throw new Error("No se pudo cargar la factura");
+  const html = await res.text();
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  window.open(url, "_blank");
+}

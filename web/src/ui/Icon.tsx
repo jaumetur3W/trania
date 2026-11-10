@@ -23,6 +23,8 @@ const paths = {
   check: "M20 6 9 17l-5-5",
   chart: "M3 3v18h18M7 15l4-4 3 3 5-6",
   home: "M3 11 12 3l9 8v10H3zM9 21v-6h6v6",
+  download: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3",
+  printer: "M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z",
 } as const;
 export type IconName = keyof typeof paths;
 

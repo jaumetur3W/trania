@@ -2,15 +2,18 @@ import uuid
 from datetime import UTC, date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import HTMLResponse
 from sqlalchemy import extract, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core import audit
-from app.core.deps import DbSession, require
-from app.core.permissions import Permission
-from app.core.tenancy import GymId, get_in_gym, get_scoped
+from app.core.deps import CurrentUser, DbSession, require
+from app.core.permissions import Permission, Role
+from app.core.tenancy import GymId, get_in_gym, get_scoped, member_of
 from app.models import Gym, Invoice, Member, Membership, Payment, User
+from app.modules.payments.invoice_render import build_invoice_detail, render_invoice_html
 from app.modules.payments.schemas import (
+    InvoiceDetailOut,
     InvoiceIn,
     InvoiceOut,
     PaymentCreate,
@@ -136,6 +139,41 @@ def list_invoices(db: DbSession, gym_id: GymId, limit: int = 100, offset: int = 
                   actor: User = Depends(require(Permission.PAYMENTS_READ))) -> list[Invoice]:
     q = select(Invoice).where(Invoice.gym_id == gym_id).order_by(Invoice.issued_at.desc())
     return list(db.scalars(q.limit(max(1, min(limit, 200))).offset(max(0, offset))))
+
+
+def _can_view_invoice(db: DbSession, user: User, inv: Invoice) -> None:
+    if user.role.name == Role.SUPERADMIN.value:
+        return
+    if user.role.name in (Role.ADMIN.value, Role.TRAINER.value):
+        if user.gym_id != inv.gym_id:
+            raise HTTPException(403, "Acceso no autorizado a este gimnasio")
+        return
+    if user.role.name == Role.MEMBER.value:
+        m = member_of(db, user)
+        payment = db.get(Payment, inv.payment_id)
+        if not m or not payment or payment.member_id != m.id:
+            raise HTTPException(403, "No puedes consultar una factura que no te pertenece")
+        return
+    raise HTTPException(403, "Sin permisos")
+
+
+@router.get("/invoices/{invoice_id}", response_model=InvoiceDetailOut)
+def get_invoice(invoice_id: uuid.UUID, db: DbSession, user: CurrentUser) -> InvoiceDetailOut:
+    inv = db.get(Invoice, invoice_id)
+    if not inv:
+        raise HTTPException(404, "Factura no encontrada")
+    _can_view_invoice(db, user, inv)
+    return build_invoice_detail(db, inv)
+
+
+@router.get("/invoices/{invoice_id}/render", response_class=HTMLResponse)
+def render_invoice(invoice_id: uuid.UUID, db: DbSession, user: CurrentUser) -> HTMLResponse:
+    inv = db.get(Invoice, invoice_id)
+    if not inv:
+        raise HTTPException(404, "Factura no encontrada")
+    _can_view_invoice(db, user, inv)
+    detail = build_invoice_detail(db, inv)
+    return HTMLResponse(content=render_invoice_html(detail))
 
 
 @router.get("/reports/revenue", response_model=RevenueOut)

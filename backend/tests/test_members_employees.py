@@ -104,3 +104,35 @@ def test_member_self_profile_and_qr(client, world):
     code = client.get("/me/qr", headers=hm).json()["access_code"]
     assert code == client.get(f"/members/{m['id']}/qr", headers=h).json()["access_code"]
     assert client.get("/me/member", headers=world.h["trainer"]).status_code == 404   # sin ficha vinculada
+
+
+def test_employee_work_schedule_and_fine_permissions(client, world):
+    h = world.h["admin"]
+    shifts = [
+        {"day": 0, "name": "Lunes", "enabled": True, "start_time": "08:00", "end_time": "15:00"},
+        {"day": 1, "name": "Martes", "enabled": True, "start_time": "08:00", "end_time": "15:00"},
+        {"day": 2, "name": "Miércoles", "enabled": False, "start_time": "00:00", "end_time": "00:00"},
+    ]
+    perms = {"can_manage_classes": True, "can_manage_members": True, "can_view_reports": False}
+
+    res = client.post("/employees", json={
+        "first_name": "Carla",
+        "last_name": "Vidal",
+        "job_title": "Coordinadora",
+        "is_trainer": True,
+        "work_schedule": shifts,
+        "fine_permissions": perms,
+    }, headers=h)
+    assert res.status_code == 201
+    emp = res.json()
+    assert emp["work_schedule"] == shifts
+    assert emp["fine_permissions"] == perms
+
+    # Actualizar horario
+    new_shifts = [
+        {"day": 0, "name": "Lunes", "enabled": True, "start_time": "14:00", "end_time": "22:00"},
+    ]
+    patch_res = client.patch(f"/employees/{emp['id']}", json={"work_schedule": new_shifts}, headers=h)
+    assert patch_res.status_code == 200
+    assert patch_res.json()["work_schedule"] == new_shifts
+    assert patch_res.json()["fine_permissions"] == perms

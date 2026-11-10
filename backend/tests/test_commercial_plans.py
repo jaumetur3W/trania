@@ -34,14 +34,14 @@ def test_plan_usage_and_tier_update(client, make_gym, make_user, auth):
     assert "intelligence" in r.json()["features"]
 
 
-def test_member_quota_enforced_on_free_tier(client, make_gym, make_user, auth, db_session):
+def test_member_quota_enforced_on_free_tier(client, make_gym, make_user, auth, db):
     gym = make_gym("gym-quota-members", "Gym Quota Members")
     make_user("admin_quota@example.com", Role.ADMIN, gym)
     h = auth("admin_quota@example.com")
 
     # Simular que el gimnasio ya tiene 50 socios activos
     for i in range(50):
-        db_session.add(
+        db.add(
             Member(
                 gym_id=gym.id,
                 first_name="Socio",
@@ -50,7 +50,7 @@ def test_member_quota_enforced_on_free_tier(client, make_gym, make_user, auth, d
                 access_code=f"code-{i}-{gym.id}",
             )
         )
-    db_session.commit()
+    db.commit()
 
     # Intentar crear el socio número 51 debe ser rechazado con 403
     r = client.post(
@@ -62,14 +62,14 @@ def test_member_quota_enforced_on_free_tier(client, make_gym, make_user, auth, d
     assert "Límite de socios alcanzado" in r.json()["detail"]
 
 
-def test_trainer_quota_enforced_on_free_tier(client, make_gym, make_user, auth, db_session):
+def test_trainer_quota_enforced_on_free_tier(client, make_gym, make_user, auth, db):
     gym = make_gym("gym-quota-trainers", "Gym Quota Trainers")
     make_user("admin_trainers@example.com", Role.ADMIN, gym)
     h = auth("admin_trainers@example.com")
 
     # Simular que ya tiene 2 entrenadores activos
     for i in range(2):
-        db_session.add(
+        db.add(
             Employee(
                 gym_id=gym.id,
                 first_name="Entrenador",
@@ -78,7 +78,7 @@ def test_trainer_quota_enforced_on_free_tier(client, make_gym, make_user, auth, 
                 is_active=True,
             )
         )
-    db_session.commit()
+    db.commit()
 
     # Intentar dar de alta un tercer entrenador debe ser rechazado con 403
     r = client.post(
