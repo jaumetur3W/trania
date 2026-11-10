@@ -326,7 +326,7 @@ def my_autoregulation(db: DbSession, user: User = SELF) -> dict | None:
         return None
     ensure_plan_feature(db, member.gym_id, "wellness")
 
-    today = date.today()
+    today = datetime.now(UTC).date()
     checkin = db.scalar(
         select(RecoveryCheckin)
         .where(RecoveryCheckin.member_id == member.id, RecoveryCheckin.checkin_on == today)
