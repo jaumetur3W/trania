@@ -7,9 +7,10 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    Index,
     String,
     Text,
-    UniqueConstraint,
+    func,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -24,7 +25,6 @@ EQUIPMENT_CATEGORIES = "('machine','bench','barbell','dumbbell','pulley','access
 class Room(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "rooms"
     __table_args__ = (
-        UniqueConstraint("gym_id", "name", name="uq_rooms_gym_name"),
         CheckConstraint("capacity > 0", name="capacity_pos"),
     )
     gym_id: Mapped[uuid.UUID] = gym_fk()
@@ -47,6 +47,10 @@ class Equipment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     serial_number: Mapped[str | None] = mapped_column(String(80))
     notes: Mapped[str | None] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+
+
+Index("uq_rooms_gym_name_normalized", Room.gym_id, func.lower(func.btrim(Room.name)), unique=True)
+Index("uq_equipment_gym_name_normalized", Equipment.gym_id, func.lower(func.btrim(Equipment.name)), unique=True)
 
 
 class EquipmentEvent(UUIDPrimaryKeyMixin, Base):

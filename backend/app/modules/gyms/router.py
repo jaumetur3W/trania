@@ -1,3 +1,5 @@
+import re
+import unicodedata
 import uuid
 from datetime import UTC, datetime
 
@@ -16,12 +18,33 @@ from app.core.deps import (
 )
 from app.core.permissions import Permission
 from app.core.plans_guard import get_gym_plan_usage
-from app.models import Gym, User
+from app.models import Equipment, Gym, Room, User
 from app.modules.gyms.schemas import GymCreate, GymOut, GymUpdate, PlanTierUpdate, PlanUsageOut
 
 router = APIRouter(prefix="/gyms", tags=["gyms"])
 
 SUPERADMIN_ONLY_FIELDS = {"slug", "is_active"}
+ROOM_CAPACITY = 20
+EQUIPMENT_COUNTS = {
+    "pulleys": ("Polea", "pulley"),
+    "benches": ("Banco", "bench"),
+    "barbells": ("Barra", "barbell"),
+    "dumbbells": ("Mancuerna", "dumbbell"),
+    "machines": ("Máquina", "machine"),
+    "accessories": ("Accesorio", "accessory"),
+}
+
+
+def _unique_slug(db: DbSession, name: str) -> str:
+    normalized = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii").lower()
+    base = re.sub(r"[^a-z0-9]+", "-", normalized).strip("-")[:80].strip("-") or "gimnasio"
+    slug = base
+    suffix = 2
+    while db.scalar(select(Gym.id).where(Gym.slug == slug)) is not None:
+        ending = f"-{suffix}"
+        slug = f"{base[:80 - len(ending)].rstrip('-')}{ending}"
+        suffix += 1
+    return slug
 
 
 def _get_visible_gym(db: DbSession, user: User, gym_id: uuid.UUID) -> Gym:
@@ -36,13 +59,37 @@ def _get_visible_gym(db: DbSession, user: User, gym_id: uuid.UUID) -> Gym:
 def create_gym(
     body: GymCreate, db: DbSession, user: User = Depends(require(Permission.GYMS_CREATE))
 ) -> Gym:
-    gym = Gym(**body.model_dump())
+    counts = body.model_dump(include=set(EQUIPMENT_COUNTS) | {"additional_rooms"})
+    gym = Gym(
+        **body.model_dump(exclude=set(EQUIPMENT_COUNTS) | {"additional_rooms"}),
+        slug=_unique_slug(db, body.name),
+    )
     db.add(gym)
     try:
         db.flush()
-    except IntegrityError:
+        main_room = Room(gym_id=gym.id, name="Sala principal", capacity=ROOM_CAPACITY)
+        db.add(main_room)
+        db.flush()
+        db.add_all(
+            Room(gym_id=gym.id, name=f"Sala {number}", capacity=ROOM_CAPACITY)
+            for number in range(2, counts["additional_rooms"] + 2)
+        )
+        db.add_all(
+            Equipment(
+                gym_id=gym.id,
+                room_id=main_room.id,
+                name=f"{label} {number}",
+                category=category,
+            )
+            for field, (label, category) in EQUIPMENT_COUNTS.items()
+            for number in range(1, counts[field] + 1)
+        )
+        db.flush()
+    except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe un gimnasio con ese slug") from None
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Ya existe un gimnasio con ese nombre o identificador"
+        ) from exc
     audit.record(db, action="gym.create", entity_type="gym", entity_id=gym.id,
                  actor_user_id=user.id, gym_id=gym.id)
     db.commit()
@@ -80,7 +127,9 @@ def update_gym(gym_id: uuid.UUID, body: GymUpdate, db: DbSession, user: CurrentU
         db.flush()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe un gimnasio con ese slug") from None
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Ya existe un gimnasio con ese nombre o identificador"
+        ) from None
     audit.record(db, action="gym.update", entity_type="gym", entity_id=gym.id,
                  actor_user_id=user.id, gym_id=gym.id, details={"fields": sorted(changes)})
     db.commit()

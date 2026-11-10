@@ -9,7 +9,7 @@ const base = { id: "1", gym_id: "g", email: "a@x.com", first_name: "Ana", last_n
 const admin = { ...base, role: "ADMIN", permissions: ["dashboard:read", "members:read"] };
 const member = { ...base, role: "MEMBER", permissions: ["plans:read", "classes:read", "bookings:self"] };
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
-const renderApp = () => render(<MemoryRouter><AuthProvider><App /></AuthProvider></MemoryRouter>);
+const renderApp = (initialEntries = ["/"]) => render(<MemoryRouter initialEntries={initialEntries}><AuthProvider><App /></AuthProvider></MemoryRouter>);
 
 function mockApi(user: unknown) {
   return vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
@@ -22,18 +22,126 @@ function mockApi(user: unknown) {
   });
 }
 async function login() {
+  await userEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
   await userEvent.type(screen.getByLabelText(/email/i), "a@x.com");
   await userEvent.type(screen.getByLabelText(/contraseña/i), "secreto-secreto");
   await userEvent.click(screen.getByRole("button", { name: /entrar/i }));
 }
 
 beforeEach(() => sessionStorage.clear());
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 describe("App", () => {
-  it("muestra el login sin sesión", () => {
+  it("muestra la portada pública sin sesión y permite abrir el login", async () => {
     renderApp();
+    expect(screen.getByRole("heading", { name: /tu gimnasio, mejor conectado/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /ver vista previa/i }));
+    expect(screen.getByRole("region", { name: /vista previa de la aplicación/i })).toHaveTextContent("datos de ejemplo");
+    await userEvent.click(screen.getByRole("button", { name: /iniciar sesión para continuar/i }));
     expect(screen.getByRole("form", { name: /iniciar sesión/i })).toBeInTheDocument();
+  });
+
+  it("muestra credenciales temporales de superusuario y permite rellenarlas en desarrollo", async () => {
+    vi.stubEnv("VITE_DEV_SUPERADMIN_PASSWORD", "clave-local-de-prueba");
+    renderApp();
+    await userEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
+    expect(screen.getByRole("complementary", { name: /acceso temporal de desarrollo/i }))
+      .toHaveTextContent("admin@trania.local");
+    expect(screen.getByRole("complementary", { name: /acceso temporal de desarrollo/i }))
+      .toHaveTextContent("clave-local-de-prueba");
+    await userEvent.click(screen.getByRole("button", { name: /usar este acceso/i }));
+    expect(screen.getByLabelText(/email/i)).toHaveValue("admin@trania.local");
+    expect(screen.getByLabelText(/contraseña/i)).toHaveValue("clave-local-de-prueba");
+  });
+
+  it("permite crear gimnasio con identificador automático y equipamiento opcional", async () => {
+    const superadmin = { ...base, gym_id: null, role: "SUPERADMIN", permissions: ["gyms:create"] };
+    sessionStorage.setItem("trania.token", "existing-token");
+    vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
+      const u = String(url);
+      if (u.includes("/auth/me")) return json(superadmin);
+      if (u.endsWith("/gyms") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        expect(body).toMatchObject({ name: "Gimnasio Ágora", additional_rooms: 2, pulleys: 3, benches: 1 });
+        expect(body).not.toHaveProperty("slug");
+        return json({ id: "gym-1", name: body.name, slug: "gimnas-agora", is_active: true, city: null });
+      }
+      if (u.endsWith("/gyms")) return json([]);
+      return json([]);
+    });
+    renderApp(["/gyms"]);
+    await userEvent.click(await screen.findByRole("button", { name: /nuevo gimnasio/i }));
+    await userEvent.type(screen.getByLabelText("Nombre"), "Gimnasio Ágora");
+    expect(screen.getByText(/identificador se generará automáticamente/i)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Salas adicionales"), "2");
+    await userEvent.type(screen.getByLabelText("Poleas"), "3");
+    await userEvent.type(screen.getByLabelText("Bancos"), "1");
+    await userEvent.click(screen.getByRole("button", { name: /guardar/i }));
+  });
+
+  it("permite editar el nombre del gimnasio desde el lápiz", async () => {
+    const superadmin = { ...base, gym_id: null, role: "SUPERADMIN", permissions: ["gyms:create"] };
+    sessionStorage.setItem("trania.token", "existing-token");
+    let updateAttempt = 0;
+    let gymName = "Centro Uno";
+    vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
+      const u = String(url);
+      if (u.includes("/auth/me")) return json(superadmin);
+      if (u.endsWith("/gyms") && init?.method !== "PATCH") return json([
+        { id: "gym-1", name: gymName, slug: "centro-uno", is_active: true, city: null },
+      ]);
+      if (u.endsWith("/gyms/gym-1") && init?.method === "PATCH") {
+        updateAttempt += 1;
+        const body = JSON.parse(String(init.body));
+        expect(body).toEqual({ name: "Centro Nuevo" });
+        return updateAttempt === 1 ? json({ detail: "Ya existe un gimnasio con ese nombre" }, 409)
+          : (gymName = body.name, json({ id: "gym-1", ...body, slug: "centro-uno", is_active: true, city: null }));
+      }
+      return json([]);
+    });
+    renderApp(["/gyms"]);
+    await userEvent.click(await screen.findByRole("button", { name: /editar nombre de centro uno/i }));
+    const input = screen.getByLabelText("Nombre");
+    await userEvent.clear(input);
+    await userEvent.type(input, "Centro Nuevo");
+    await userEvent.click(screen.getByRole("button", { name: /guardar/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/ya existe un gimnasio/i);
+    await userEvent.click(screen.getByRole("button", { name: /guardar/i }));
+    expect(await screen.findByText("Centro Nuevo")).toBeInTheDocument();
+  });
+
+  it("filtra el material por nombre, tipo y sala de forma combinada", async () => {
+    const adminWithFacilities = { ...admin, permissions: ["facilities:manage"] };
+    sessionStorage.setItem("trania.token", "existing-token");
+    vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+      const u = String(url);
+      if (u.includes("/auth/me")) return json(adminWithFacilities);
+      if (u.includes("/rooms")) return json([
+        { id: "room-a", name: "Sala principal", capacity: 20 },
+        { id: "room-b", name: "Sala fuerza", capacity: 15 },
+      ]);
+      if (u.includes("/equipment")) return json([
+        { id: "item-a", name: "Prensa", category: "machine", status: "available", room_id: "room-a" },
+        { id: "item-b", name: "Polea alta", category: "pulley", status: "available", room_id: "room-b" },
+        { id: "item-c", name: "Prensa compacta", category: "machine", status: "available", room_id: "room-b" },
+      ]);
+      return json([]);
+    });
+    renderApp(["/facilities"]);
+    expect(await screen.findByText("Polea alta")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole("searchbox", { name: /filtrar material por nombre/i }), "prensa");
+    expect(screen.getByText("Prensa")).toBeInTheDocument();
+    expect(screen.getByText("Prensa compacta")).toBeInTheDocument();
+    expect(screen.queryByText("Polea alta")).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: /filtrar material por tipo/i }), "machine");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: /filtrar material por sala/i }), "room-b");
+    expect(screen.getByText("Prensa compacta")).toBeInTheDocument();
+    expect(screen.queryByText("Prensa", { selector: "strong" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /limpiar filtros/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /limpiar filtros/i }));
+    expect(screen.getByText("Polea alta")).toBeInTheDocument();
   });
 
   it("admin: login y panel con KPIs y navegación según permisos", async () => {
@@ -56,6 +164,21 @@ describe("App", () => {
     expect(await screen.findByText(/hola, ana/i)).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: /del socio/i })).toHaveTextContent("Clases");
     expect(screen.queryByText("Socios activos")).not.toBeInTheDocument();
+  });
+
+  it("socio con baja programada conserva su membresía vigente en el resumen", async () => {
+    sessionStorage.setItem("trania.token", "existing-token");
+    const membership = { id: "m1", member_id: "member1", plan_id: "p1", category: "access", start_date: "2026-11-10", end_date: "2026-12-09", status: "cancelling", cancel_at_period_end: true, price_cents: 3000, currency: "EUR" };
+    vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+      const u = String(url);
+      if (u.includes("/auth/me")) return json(member);
+      if (u.includes("/me/memberships")) return json([membership]);
+      if (u.includes("/plans")) return json([{ id: "p1", name: "Mensual", price_cents: 3000, currency: "EUR", duration_days: 30, is_active: true, category: "access" }]);
+      return json([]);
+    });
+    renderApp();
+    expect(await screen.findByText(/baja programada/i)).toBeInTheDocument();
+    expect(screen.queryByText(/asistente de configuración de perfil/i)).not.toBeInTheDocument();
   });
 
   it("muestra error con credenciales inválidas", async () => {

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth";
 import { AdminShell, MemberShell, type NavItem } from "./layout/Shell";
@@ -8,7 +9,7 @@ import Facilities from "./pages/Facilities";
 import Gyms from "./pages/Gyms";
 import Body from "./pages/Body";
 import JoinGym from "./pages/JoinGym";
-import Login from "./pages/Login";
+import PublicEntry from "./pages/PublicEntry";
 import Members from "./pages/Members";
 import { MemberClasses, MemberHome, MemberProfile } from "./pages/MemberViews";
 import Payments from "./pages/Payments";
@@ -19,6 +20,7 @@ import Users from "./pages/Users";
 import WorkoutRunner from "./pages/Workout";
 import { MemberTraining, MyTraining } from "./pages/Training";
 import { CheckoutResult, DevCheckout, MemberSubscriptions } from "./pages/Subscriptions";
+import UserOnboardingWizard from "./pages/UserOnboardingWizard";
 
 const ADMIN_NAV: NavItem[] = [
   { to: "/", label: "Panel", icon: "dashboard", permission: "dashboard:read" },
@@ -43,8 +45,39 @@ const MEMBER_NAV: NavItem[] = [
 
 export default function App() {
   const { me, loading, gymId, can } = useAuth();
+  const [showUserWizard, setShowUserWizard] = useState(false);
+
+  useEffect(() => {
+    if (me && me.role === "MEMBER") {
+      const justRegistered = sessionStorage.getItem("trania_just_registered") === "true";
+      const dismissed = localStorage.getItem(`trania_user_wizard_dismissed_${me.id}`);
+      const completed = localStorage.getItem(`trania_user_wizard_completed_${me.id}`);
+      if (justRegistered || (!dismissed && !completed && me.gym_id === null)) {
+        setShowUserWizard(true);
+      }
+    }
+  }, [me?.id, me?.role, me?.gym_id]);
+
+  useEffect(() => {
+    const handleOpen = () => setShowUserWizard(true);
+    window.addEventListener("trania:open-user-wizard", handleOpen);
+    return () => window.removeEventListener("trania:open-user-wizard", handleOpen);
+  }, []);
+
+  const closeUserWizard = () => {
+    setShowUserWizard(false);
+    sessionStorage.removeItem("trania_just_registered");
+    if (me) localStorage.setItem(`trania_user_wizard_dismissed_${me.id}`, "true");
+  };
+
+  const completeUserWizard = () => {
+    setShowUserWizard(false);
+    sessionStorage.removeItem("trania_just_registered");
+    if (me) localStorage.setItem(`trania_user_wizard_completed_${me.id}`, "true");
+  };
+
   if (loading) return <p className="center muted" role="status">Cargando…</p>;
-  if (!me) return <Login />;
+  if (!me) return <PublicEntry />;
   if (me.role === "MEMBER" && me.gym_id === null) {
     return (
       <MemberShell items={[{ to: "/", label: "Unirme", icon: "dumbbell" }, { to: "/profile", label: "Perfil", icon: "user" }]}>
@@ -55,6 +88,9 @@ export default function App() {
           <Route path="/profile" element={<MemberProfile />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        {showUserWizard && (
+          <UserOnboardingWizard onClose={closeUserWizard} onComplete={completeUserWizard} />
+        )}
       </MemberShell>
     );
   }
@@ -73,6 +109,9 @@ export default function App() {
           <Route path="/profile" element={<MemberProfile />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        {showUserWizard && (
+          <UserOnboardingWizard onClose={closeUserWizard} onComplete={completeUserWizard} />
+        )}
       </MemberShell>
     );
   }

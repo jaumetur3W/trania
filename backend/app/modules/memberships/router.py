@@ -19,7 +19,7 @@ def to_out(m: Membership) -> MembershipOut:
     return MembershipOut(
         id=m.id, gym_id=m.gym_id, member_id=m.member_id, plan_id=m.plan_id,
         renewed_from_id=m.renewed_from_id, category=m.category, start_date=m.start_date, end_date=m.end_date,
-        price_cents=m.price_cents, currency=m.currency,
+        price_cents=m.price_cents, currency=m.currency, cancel_at_period_end=m.cancel_at_period_end,
         status=effective_status(m, date.today()), cancelled_at=m.cancelled_at,
     )
 
@@ -94,9 +94,43 @@ def cancel_membership(membership_id: uuid.UUID, db: DbSession,
     m = get_scoped(db, Membership, membership_id, actor, "Membresía")
     if m.status == "cancelled":
         raise HTTPException(409, "La membresía ya está cancelada")
-    m.status, m.cancelled_at = "cancelled", datetime.now(UTC)
+    m.status, m.cancelled_at, m.cancel_at_period_end = "cancelled", datetime.now(UTC), False
     audit.record(db, action="membership.cancel", entity_type="membership", entity_id=m.id,
                  actor_user_id=actor.id, gym_id=m.gym_id)
+    db.commit()
+    return to_out(m)
+
+
+@router.post("/me/memberships/{membership_id}/cancel", response_model=MembershipOut, tags=["me"])
+def cancel_my_membership(membership_id: uuid.UUID, db: DbSession, user: CurrentUser) -> MembershipOut:
+    member = member_of(db, user)
+    m = db.get(Membership, membership_id)
+    if member is None or m is None or m.member_id != member.id:
+        raise HTTPException(404, "Membresía no encontrada")
+    if m.status == "cancelled" or effective_status(m, date.today()) == "expired":
+        raise HTTPException(409, "La membresía ya no está vigente")
+    if m.cancel_at_period_end:
+        raise HTTPException(409, "La baja ya está programada")
+    m.cancel_at_period_end = True
+    m.cancelled_at = datetime.now(UTC)
+    audit.record(db, action="membership.self_cancel_scheduled", entity_type="membership", entity_id=m.id,
+                 actor_user_id=user.id, gym_id=m.gym_id)
+    db.commit()
+    return to_out(m)
+
+
+@router.post("/me/memberships/{membership_id}/resume", response_model=MembershipOut, tags=["me"])
+def resume_my_membership(membership_id: uuid.UUID, db: DbSession, user: CurrentUser) -> MembershipOut:
+    member = member_of(db, user)
+    m = db.get(Membership, membership_id)
+    if member is None or m is None or m.member_id != member.id:
+        raise HTTPException(404, "Membresía no encontrada")
+    if not m.cancel_at_period_end or m.status == "cancelled" or effective_status(m, date.today()) == "expired":
+        raise HTTPException(409, "La membresía no tiene una baja pendiente que se pueda deshacer")
+    m.cancel_at_period_end = False
+    m.cancelled_at = None
+    audit.record(db, action="membership.self_cancel_reverted", entity_type="membership", entity_id=m.id,
+                 actor_user_id=user.id, gym_id=m.gym_id)
     db.commit()
     return to_out(m)
 

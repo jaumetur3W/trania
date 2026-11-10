@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 SLUG = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 
@@ -22,7 +22,21 @@ class GymBase(BaseModel):
 
 class GymCreate(GymBase):
     name: str = Field(min_length=2, max_length=150)
-    slug: str = Field(min_length=2, max_length=80, pattern=SLUG)
+    additional_rooms: int = Field(default=0, ge=0, le=100)
+    pulleys: int = Field(default=0, ge=0, le=100)
+    benches: int = Field(default=0, ge=0, le=100)
+    barbells: int = Field(default=0, ge=0, le=100)
+    dumbbells: int = Field(default=0, ge=0, le=100)
+    machines: int = Field(default=0, ge=0, le=100)
+    accessories: int = Field(default=0, ge=0, le=100)
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, name: str) -> str:
+        name = name.strip()
+        if not name:
+            raise ValueError("El nombre no puede estar vacío")
+        return name
 
 
 class GymUpdate(BaseModel):
@@ -41,6 +55,16 @@ class GymUpdate(BaseModel):
     currency: str | None = Field(None, pattern=r"^[A-Z]{3}$")
     settings: dict[str, Any] | None = None
     is_active: bool | None = None
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, name: str | None) -> str | None:
+        if name is None:
+            return None
+        name = name.strip()
+        if not name:
+            raise ValueError("El nombre no puede estar vacío")
+        return name
 
 
 class GymOut(GymBase):

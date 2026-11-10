@@ -112,3 +112,28 @@ def test_my_memberships_for_member_user(client, world):
     mine = client.get("/me/memberships", headers=world.h["member"]).json()
     assert len(mine) == 1 and mine[0]["status"] == "active"
     assert client.get("/me/memberships", headers=world.h["trainer"]).json() == []
+
+
+def test_member_can_schedule_and_revert_cancellation(client, world):
+    h = world.h["admin"]
+    m = client.post("/members", json={"first_name": "A", "last_name": "B", "user_id": str(world.users["member"].id)}, headers=h).json()
+    p = client.post("/plans", json={"name": "Mensual", "price_cents": 3000, "duration_days": 30}, headers=h).json()
+    membership = client.post("/memberships", json={"member_id": m["id"], "plan_id": p["id"]}, headers=h).json()
+
+    cancel = client.post(f"/me/memberships/{membership['id']}/cancel", headers=world.h["member"])
+    assert cancel.status_code == 200, cancel.text
+    assert cancel.json()["status"] == "cancelling"
+    assert cancel.json()["cancel_at_period_end"] is True
+    assert cancel.json()["cancelled_at"] is not None
+    assert client.post(f"/me/memberships/{membership['id']}/cancel", headers=world.h["member"]).status_code == 409
+
+    code = client.get(f"/members/{m['id']}/qr", headers=h).json()["access_code"]
+    assert client.post("/access/scan", json={"code": code}, headers=world.h["trainer"]).json()["granted"] is True
+
+    resumed = client.post(f"/me/memberships/{membership['id']}/resume", headers=world.h["member"])
+    assert resumed.status_code == 200, resumed.text
+    assert resumed.json()["status"] == "active"
+    assert resumed.json()["cancel_at_period_end"] is False
+    assert resumed.json()["cancelled_at"] is None
+    assert client.post(f"/me/memberships/{membership['id']}/resume", headers=world.h["member"]).status_code == 409
+    assert client.post(f"/me/memberships/{membership['id']}/cancel", headers=world.h["trainer"]).status_code == 404

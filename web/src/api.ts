@@ -104,7 +104,7 @@ export interface Member {
 }
 export type PlanCategory = "access" | "classes" | "addon";
 export interface Plan { id: string; name: string; description: string | null; price_cents: number; currency: string; duration_days: number; is_active: boolean; category: PlanCategory }
-export interface Membership { category: PlanCategory; id: string; member_id: string; plan_id: string; start_date: string; end_date: string; status: string; price_cents: number; currency: string }
+export interface Membership { category: PlanCategory; id: string; member_id: string; plan_id: string; start_date: string; end_date: string; status: string; cancel_at_period_end: boolean; price_cents: number; currency: string }
 export interface Payment { membership_id?: string | null; id: string; member_id: string; amount_cents: number; refunded_cents: number; currency: string; method: string; status: string; concept: string | null; created_at: string }
 export interface GymClass { id: string; name: string; duration_minutes: number; default_capacity: number | null; default_trainer_id: string | null }
 export interface Employee { id: string; first_name: string; last_name: string; email: string | null; job_title: string | null; is_trainer: boolean; specialties: string[]; is_active: boolean; user_id: string | null }

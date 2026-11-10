@@ -83,6 +83,31 @@ def test_buying_again_continues_after_current_period(client, shop):
     assert date.fromisoformat(ms[1]["start_date"]) == date.fromisoformat(ms[0]["end_date"]) + timedelta(days=1)
 
 
+def test_pack_checkout_uses_gym_total_price_and_full_duration(client, shop):
+    p = client.post("/plans", json={"name": "Pack trimestral", "price_cents": 8100, "duration_days": 90},
+                    headers=shop.ha).json()
+    checkout = client.post("/me/checkout", json={"plan_id": p["id"]}, headers=shop.hm).json()
+    assert checkout["amount_cents"] == 8100
+    approve(client, shop, checkout["id"])
+    membership = my_memberships(client, shop)[0]
+    assert membership["price_cents"] == 8100
+    assert date.fromisoformat(membership["end_date"]) == date.today() + timedelta(days=89)
+
+
+def test_checkout_reverses_scheduled_cancellation_for_next_period(client, shop):
+    approve(client, shop, buy(client, shop)["id"])
+    previous = my_memberships(client, shop)[0]
+    scheduled = client.post(f"/me/memberships/{previous['id']}/cancel", headers=shop.hm)
+    assert scheduled.status_code == 200 and scheduled.json()["status"] == "cancelling"
+
+    approve(client, shop, buy(client, shop)["id"])
+    memberships = sorted(my_memberships(client, shop), key=lambda m: m["start_date"])
+    assert len(memberships) == 2
+    assert memberships[0]["cancel_at_period_end"] is False
+    assert memberships[0]["status"] == "active"
+    assert date.fromisoformat(memberships[1]["start_date"]) == date.fromisoformat(memberships[0]["end_date"]) + timedelta(days=1)
+
+
 def test_multiple_subscriptions_of_different_categories(client, shop):
     for k in ("access", "classes", "addon"):
         approve(client, shop, buy(client, shop, k)["id"])

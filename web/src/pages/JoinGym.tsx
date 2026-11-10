@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { http, type Checkout } from "../api";
+import { http, type Checkout, type Plan } from "../api";
 import { useApi } from "../hooks";
 import { Alert, Button, Card, money } from "../ui";
-import { Loading, PageHead, useAction } from "./common";
+import { Loading, PageHead, packSavings, useAction } from "./common";
 
 interface GymCard { id: string; name: string; city: string | null }
-interface PlanCard { id: string; name: string; description: string | null; price_cents: number; currency: string; duration_days: number }
+type PlanCard = Pick<Plan, "id" | "name" | "description" | "category" | "price_cents" | "currency" | "duration_days">;
 
 /** Pantalla de un usuario registrado que aún no es socio de ningún gimnasio: elige gimnasio y tarifa y paga online. */
 export default function JoinGym() {
@@ -26,6 +26,16 @@ export default function JoinGym() {
   return (
     <>
       <PageHead title="Únete a un gimnasio" subtitle="Elige tu gimnasio y tu tarifa. Serás socio en cuanto se confirme el pago." />
+      <Card title="Asistente de configuración inicial">
+        <div className="row between" style={{ alignItems: "center" }}>
+          <p className="muted" style={{ margin: 0 }}>
+            ¿Prefieres configurar tu cuenta paso a paso con el asistente guiado (membresía, foto de perfil y medidas corporales)?
+          </p>
+          <Button onClick={() => window.dispatchEvent(new CustomEvent("trania:open-user-wizard"))}>
+            Abrir asistente guiado
+          </Button>
+        </div>
+      </Card>
       {act.error && <Alert tone="danger">{act.error}</Alert>}
       {!gym ? (
         <>
@@ -44,9 +54,14 @@ export default function JoinGym() {
           <Loading error={plans.error} loading={plans.loading} />
           {plans.data?.length === 0 && <p className="muted">Este gimnasio no tiene tarifas disponibles online.</p>}
           <div className="stack">
-            {plans.data?.map((p) => (
-              <Card key={p.id}><div className="row between"><div><h3>{p.name}</h3><span className="muted">{p.duration_days} días · {money(p.price_cents, p.currency)}</span>{p.description && <p className="muted">{p.description}</p>}</div><Button onClick={() => join(p)}>Pagar y unirme</Button></div></Card>
-            ))}
+            {plans.data?.map((p) => {
+              const saving = packSavings(p, plans.data ?? []);
+              return (
+                <Card key={p.id}><div className="row between"><div><h3>{p.name}</h3><span className="muted">{p.duration_days} días · {money(p.price_cents, p.currency)}</span>
+                  {saving && <p className="pack-saving">Pack de {saving.months} meses · ahorras {money(saving.savings, p.currency)} ({saving.percentage}%) frente a mensualidades</p>}
+                  {p.description && <p className="muted">{p.description}</p>}</div><Button onClick={() => join(p)}>Pagar y unirme</Button></div></Card>
+              );
+            })}
           </div>
         </>
       )}

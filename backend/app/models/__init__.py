@@ -17,8 +17,10 @@ from app.models.training import (
 from app.models.user import User
 from app.models.wellness import BodyMeasurement, RecoveryCheckin
 
+RecoveryCheckIn = RecoveryCheckin
+
 __all__ = [
-    "BodyMeasurement", "RecoveryCheckin", "AccessLog", "Attendance", "AuditLog", "Booking", "CheckoutSession", "Employee", "Equipment", "EquipmentEvent",
+    "BodyMeasurement", "RecoveryCheckin", "RecoveryCheckIn", "AccessLog", "Attendance", "AuditLog", "Booking", "CheckoutSession", "Employee", "Equipment", "EquipmentEvent",
     "Gym", "GymClass", "Invoice", "Member", "Membership", "MembershipPlan", "Payment",
     "Permission", "Role", "RolePermission", "Room", "Schedule", "User", "Exercise", "MuscleGroup", "SportProfile",
     "WorkoutExercise", "WorkoutPlan", "WorkoutSession", "ExerciseLog", "PersonalRecord", "Recommendation", "SetLog", "WorkoutLog",

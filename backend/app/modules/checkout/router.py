@@ -58,6 +58,16 @@ def fulfill(db, c: CheckoutSession, *, reference: str | None, amount_cents: int 
             audit.record(db, action="member.self_joined", entity_type="member", entity_id=member.id,
                          actor_user_id=owner.id, gym_id=c.gym_id)
     today = date.today()
+    for existing in db.scalars(
+        select(Membership).where(
+            Membership.member_id == c.member_id,
+            Membership.category == plan.category,
+            Membership.status == "active",
+            Membership.cancel_at_period_end.is_(True),
+        )
+    ):
+        existing.cancel_at_period_end = False
+        existing.cancelled_at = None
     prev_end = latest_end(db, c.member_id, plan.category)
     start = max(today, prev_end + timedelta(days=1)) if prev_end else today  # renovar = continuar tras la vigente
     end = end_date_for(start, plan.duration_days)

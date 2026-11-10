@@ -185,6 +185,22 @@ def test_facilities_events_drive_availability(client, world):
     assert client.post("/rooms", json={"name": "N", "capacity": 1}, headers=world.h["trainer"]).status_code == 403
 
 
+def test_facility_names_are_editable_and_unique_per_gym(client, world):
+    h = world.h["admin"]
+    room = client.post("/rooms", json={"name": "Zona de fuerza", "capacity": 20}, headers=h).json()
+    assert client.patch(f"/rooms/{room['id']}", json={"name": "  Sala Fuerza  "}, headers=h).json()["name"] == "Sala Fuerza"
+    assert client.post("/rooms", json={"name": "sala fuerza", "capacity": 10}, headers=h).status_code == 409
+
+    first = client.post("/equipment", json={"name": "Polea izquierda", "category": "pulley"}, headers=h)
+    second = client.post("/equipment", json={"name": "Polea derecha", "category": "pulley"}, headers=h)
+    assert first.status_code == second.status_code == 201
+    first_id, second_id = first.json()["id"], second.json()["id"]
+    assert client.patch(f"/equipment/{first_id}", json={"name": "Polea central"}, headers=h).json()["name"] == "Polea central"
+    duplicate = client.patch(f"/equipment/{second_id}", json={"name": "POLEA CENTRAL"}, headers=h)
+    assert duplicate.status_code == 409
+    assert client.post("/equipment", json={"name": " polea CENTRAL ", "category": "pulley"}, headers=h).status_code == 409
+
+
 def test_dashboard_summary(client, world):
     h = world.h["admin"]
     m = mk_member(client, h, "Ana")

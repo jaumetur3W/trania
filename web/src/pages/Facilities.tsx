@@ -35,15 +35,41 @@ function EquipmentForm({ rooms, onDone, onClose }: { rooms: Room[]; onDone: () =
   );
 }
 
+function RenameForm({ title, name, onSave, onDone, onClose }: {
+  title: string; name: string; onSave: (name: string) => Promise<unknown>;
+  onDone: () => void; onClose: () => void;
+}) {
+  const [value, setValue] = useState(name);
+  const { run, busy, error } = useAction();
+  return (
+    <Modal title={title} onClose={onClose}>
+      <FormBody busy={busy} error={error} onSubmit={async () => {
+        if (await run(() => onSave(value.trim()))) { onDone(); onClose(); }
+      }}>
+        <Field label="Nombre"><Input autoFocus required minLength={1} maxLength={150} value={value}
+          onChange={(e) => setValue(e.target.value)} /></Field>
+      </FormBody>
+    </Modal>
+  );
+}
+
 export default function Facilities() {
   const { me, gymId, can } = useAuth();
   const needsGym = me?.role === "SUPERADMIN" && !gymId;
   const rooms = useApi<Room[]>(needsGym ? null : "/rooms");
   const eq = useApi<Equipment[]>(needsGym ? null : "/equipment");
   const [modal, setModal] = useState<"room" | "eq" | null>(null);
+  const [renaming, setRenaming] = useState<{ kind: "room" | "equipment"; id: string; name: string } | null>(null);
+  const [equipmentFilters, setEquipmentFilters] = useState({ name: "", category: "", roomId: "" });
   const act = useAction();
   if (needsGym) return <><PageHead title="Instalaciones" /><Alert tone="info">Elige un gimnasio en la barra superior.</Alert></>;
   const room = (id: string | null) => rooms.data?.find((r) => r.id === id)?.name ?? "—";
+  const filteredEquipment = (eq.data ?? []).filter((item) => {
+    const matchesName = item.name.toLocaleLowerCase().includes(equipmentFilters.name.trim().toLocaleLowerCase());
+    const matchesCategory = !equipmentFilters.category || item.category === equipmentFilters.category;
+    const matchesRoom = !equipmentFilters.roomId || item.room_id === equipmentFilters.roomId;
+    return matchesName && matchesCategory && matchesRoom;
+  });
   const ev = async (id: string, kind: string) => { if (await act.run(() => http.post(`/equipment/${id}/events`, { kind }))) eq.reload(); };
   const manage = can("facilities:manage");
   return (
@@ -52,9 +78,28 @@ export default function Facilities() {
         action={manage && <div className="row"><Button variant="secondary" onClick={() => setModal("room")}>Nueva sala</Button><Button icon="plus" onClick={() => setModal("eq")}>Nuevo equipo</Button></div>} />
       <Loading error={eq.error} loading={eq.loading} />
       {act.error && <Alert tone="danger">{act.error}</Alert>}
-      <Card title="Salas" flush>{rooms.data && <Table rows={rooms.data} rowKey={(r) => r.id} empty="Sin salas" columns={[{ header: "Nombre", cell: (r) => <strong>{r.name}</strong> }, { header: "Capacidad", numeric: true, cell: (r) => <span className="num">{r.capacity}</span> }]} />}</Card>
-      <Card title="Equipamiento" flush>{eq.data && <Table rows={eq.data} rowKey={(e) => e.id} empty="Sin equipos" columns={[
-        { header: "Equipo", cell: (e) => <strong>{e.name}</strong> },
+      <Card title="Salas" flush>{rooms.data && <Table rows={rooms.data} rowKey={(r) => r.id} empty="Sin salas" columns={[
+        { header: "Nombre", cell: (r) => <div className="row"><strong>{r.name}</strong>{manage && <Button size="sm" variant="ghost" icon="edit" aria-label={`Editar nombre de ${r.name}`} onClick={() => setRenaming({ kind: "room", id: r.id, name: r.name })} />}</div> },
+        { header: "Capacidad", numeric: true, cell: (r) => <span className="num">{r.capacity}</span> },
+      ]} />}</Card>
+      <Card title="Equipamiento" flush>
+        <div className="toolbar equipment-filters" aria-label="Filtros de material">
+          <Field label="Nombre"><Input aria-label="Filtrar material por nombre" type="search" placeholder="Buscar material" value={equipmentFilters.name}
+            onChange={(e) => setEquipmentFilters({ ...equipmentFilters, name: e.target.value })} /></Field>
+          <Field label="Tipo"><Select aria-label="Filtrar material por tipo" value={equipmentFilters.category}
+            onChange={(e) => setEquipmentFilters({ ...equipmentFilters, category: e.target.value })}>
+            <option value="">Todos los tipos</option>{Object.entries(CATS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </Select></Field>
+          <Field label="Sala"><Select aria-label="Filtrar material por sala" value={equipmentFilters.roomId}
+            onChange={(e) => setEquipmentFilters({ ...equipmentFilters, roomId: e.target.value })}>
+            <option value="">Todas las salas</option><option value="unassigned">Sin asignar</option>
+            {(rooms.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </Select></Field>
+          {(equipmentFilters.name || equipmentFilters.category || equipmentFilters.roomId) &&
+            <Button variant="ghost" onClick={() => setEquipmentFilters({ name: "", category: "", roomId: "" })}>Limpiar filtros</Button>}
+        </div>
+        {eq.data && <Table rows={filteredEquipment} rowKey={(e) => e.id} empty="No hay material que coincida con los filtros" columns={[
+        { header: "Equipo", cell: (e) => <div className="row"><strong>{e.name}</strong>{manage && <Button size="sm" variant="ghost" icon="edit" aria-label={`Editar nombre de ${e.name}`} onClick={() => setRenaming({ kind: "equipment", id: e.id, name: e.name })} />}</div> },
         { header: "Tipo", cell: (e) => CATS[e.category as keyof typeof CATS] },
         { header: "Sala", cell: (e) => room(e.room_id) },
         { header: "Estado", cell: (e) => { const [t, l] = ST[e.status as keyof typeof ST]; return <Badge tone={t}>{l}</Badge>; } },
@@ -62,9 +107,15 @@ export default function Facilities() {
           <div className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
             {e.status === "available" ? <><Button size="sm" variant="danger" onClick={() => ev(e.id, "breakdown")}>Avería</Button><Button size="sm" variant="secondary" onClick={() => ev(e.id, "maintenance")}>Mantenimiento</Button></> : <Button size="sm" onClick={() => ev(e.id, "repaired")}>Marcar reparado</Button>}
           </div>) },
-      ]} />}</Card>
+        ]} />}
+      </Card>
       {modal === "room" && <RoomForm onDone={rooms.reload} onClose={() => setModal(null)} />}
       {modal === "eq" && <EquipmentForm rooms={rooms.data ?? []} onDone={eq.reload} onClose={() => setModal(null)} />}
+      {renaming && <RenameForm title={renaming.kind === "room" ? "Editar nombre de sala" : "Editar nombre de equipo"}
+        name={renaming.name}
+        onSave={(name) => http.patch(`/${renaming.kind === "room" ? "rooms" : "equipment"}/${renaming.id}`, { name })}
+        onDone={renaming.kind === "room" ? rooms.reload : eq.reload}
+        onClose={() => setRenaming(null)} />}
     </>
   );
 }

@@ -2,30 +2,79 @@ from app.core.permissions import Role
 
 
 def gym_body(**kw):
-    return {"name": "Gym Nuevo", "slug": "gym-nuevo", **kw}
+    return {"name": "Gym Nuevo", **kw}
 
 
 def test_superadmin_gym_lifecycle(client, make_user, auth):
     make_user("root@example.com", Role.SUPERADMIN)
     h = auth("root@example.com")
-    r = client.post("/gyms", json=gym_body(city="Valencia"), headers=h)
+    r = client.post("/gyms", json=gym_body(name="Gym Nuevo! ", city="Valencia"), headers=h)
     assert r.status_code == 201
     gid = r.json()["id"]
-    assert client.post("/gyms", json=gym_body(), headers=h).status_code == 409  # slug duplicado
+    assert r.json()["slug"] == "gym-nuevo"
+    second = client.post("/gyms", json=gym_body(), headers=h)
+    assert second.status_code == 201 and second.json()["slug"] == "gym-nuevo-2"
     r = client.patch(f"/gyms/{gid}", json={"name": "Renombrado", "settings": {"qr": True}}, headers=h)
     assert r.json()["name"] == "Renombrado" and r.json()["settings"] == {"qr": True}
     assert client.delete(f"/gyms/{gid}", headers=h).status_code == 204
     assert client.get(f"/gyms/{gid}", headers=h).json()["is_active"] is False
     r = client.patch(f"/gyms/{gid}", json={"is_active": True}, headers=h)
     assert r.json()["is_active"] is True
-    assert len(client.get("/gyms", headers=h).json()) == 1
+    assert len(client.get("/gyms", headers=h).json()) == 2
 
 
 def test_invalid_input_rejected(client, make_user, auth):
     make_user("root@example.com", Role.SUPERADMIN)
     h = auth("root@example.com")
-    for bad in ({"name": "X", "slug": "Mal Slug"}, {"name": "Ok Ok", "slug": "ok", "currency": "eu"}):
+    for bad in ({"name": "X"}, {"name": "Ok Ok", "currency": "eu"}, {"name": "Valid Gym", "pulleys": -1}):
         assert client.post("/gyms", json=bad, headers=h).status_code == 422
+
+
+def test_gym_names_are_unique_and_editable(client, make_user, auth):
+    make_user("root@example.com", Role.SUPERADMIN)
+    h = auth("root@example.com")
+    first = client.post("/gyms", json={"name": "Centro Uno"}, headers=h)
+    assert first.status_code == 201
+    gym_id = first.json()["id"]
+    assert client.post("/gyms", json={"name": " centro uno "}, headers=h).status_code == 409
+    assert client.patch(f"/gyms/{gym_id}", json={"name": "Centro Renovado"}, headers=h).json()["name"] == "Centro Renovado"
+    assert client.post("/gyms", json={"name": "Centro Renovado"}, headers=h).status_code == 409
+
+
+def test_gym_creation_creates_main_room_and_optional_inventory(client, make_user, auth):
+    make_user("root@example.com", Role.SUPERADMIN)
+    h = auth("root@example.com")
+    response = client.post(
+        "/gyms",
+        json={
+            "name": "Gimnàs Ágora",
+            "additional_rooms": 2,
+            "pulleys": 2,
+            "benches": 1,
+            "dumbbells": 3,
+        },
+        headers=h,
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["slug"] == "gimnas-agora"
+    gym_id = response.json()["id"]
+    rooms = client.get(f"/rooms?gym_id={gym_id}", headers=h).json()
+    equipment = client.get(f"/equipment?gym_id={gym_id}", headers=h).json()
+    assert {room["name"] for room in rooms} == {"Sala principal", "Sala 2", "Sala 3"}
+    assert len(equipment) == 6
+    main_room_id = next(room["id"] for room in rooms if room["name"] == "Sala principal")
+    assert {item["room_id"] for item in equipment} == {main_room_id}
+    assert {item["category"] for item in equipment} == {"pulley", "bench", "dumbbell"}
+
+
+def test_gym_creation_without_optional_inventory(client, make_user, auth):
+    make_user("root@example.com", Role.SUPERADMIN)
+    h = auth("root@example.com")
+    response = client.post("/gyms", json={"name": "Gimnasio Vacío"}, headers=h)
+    assert response.status_code == 201, response.text
+    gym_id = response.json()["id"]
+    assert [room["name"] for room in client.get(f"/rooms?gym_id={gym_id}", headers=h).json()] == ["Sala principal"]
+    assert client.get(f"/equipment?gym_id={gym_id}", headers=h).json() == []
 
 
 def test_admin_cannot_create_or_deactivate_gyms(client, make_gym, make_user, auth):

@@ -15,6 +15,7 @@ a { color: var(--color-secondary); }
 code { font-family: ui-monospace, monospace; font-size: .85em; color: var(--color-secondary); }
 :focus-visible { outline: 2px solid var(--color-secondary); outline-offset: 2px; }
 .muted { color: var(--color-text-secondary); }
+.pack-saving { color: var(--color-success, #16804a); font-weight: 600; }
 .num { font-family: var(--font-heading); font-variant-numeric: tabular-nums; font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .stack { display: grid; gap: var(--space-4); }

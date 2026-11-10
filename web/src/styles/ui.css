@@ -133,11 +133,30 @@ button.avatar:hover { border-color: var(--color-primary); }
 /* ---------- Login / misc ---------- */
 .center { min-height: 100vh; display: grid; place-items: center; padding: var(--space-4); }
 .auth-card { width: min(100%, 400px); display: grid; gap: var(--space-4); }
+.dev-login-button { margin-top: var(--space-3); }
 .qr { background: #fff; padding: var(--space-3); border-radius: var(--radius-md); width: fit-content; line-height: 0; }
 .activity { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .activity li { display: flex; justify-content: space-between; gap: var(--space-3); font-size: .88rem; }
 .toolbar { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: end; }
 .toolbar .field { min-width: 180px; }
+.gym-setup { display: grid; gap: var(--space-3); padding-top: var(--space-2); }
+.gym-counts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); }
+.equipment-filters { padding: var(--space-4); align-items: end; }
+.equipment-filters .field-group { min-width: 160px; }
+.public-page { min-height: 100vh; padding: var(--space-4) clamp(var(--space-4), 6vw, 80px); }
+.public-header { max-width: 1280px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; }
+.public-hero { max-width: 1120px; min-height: calc(100vh - 100px); margin: 0 auto; display: grid; grid-template-columns: 1.2fr .8fr; align-items: center; gap: clamp(var(--space-5), 8vw, 100px); }
+.public-copy { display: grid; justify-items: start; gap: var(--space-5); }
+.public-copy h1 { max-width: 620px; font-size: clamp(2.5rem, 6vw, 4.5rem); }
+.public-copy > p { max-width: 520px; font-size: 1.15rem; }
+.public-highlights { display: grid; gap: var(--space-4); }
+.public-highlights .card { background: linear-gradient(145deg, var(--color-surface-raised), var(--color-surface)); }
+.public-preview { max-width: 1100px; margin: clamp(var(--space-6), 10vh, 100px) auto; display: grid; gap: var(--space-5); }
+.public-preview-action { margin-top: var(--space-4); }
+@media (max-width: 760px) {
+  .public-hero { min-height: auto; padding: 12vh 0; grid-template-columns: 1fr; gap: var(--space-6); }
+  .public-copy .row { align-items: stretch; flex-direction: column; width: 100%; }
+}
 
 /* ---------- Sesión de entrenamiento (controles grandes, alto contraste) ---------- */
 .runner-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin: var(--space-3) 0; }

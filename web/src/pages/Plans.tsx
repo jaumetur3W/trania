@@ -20,7 +20,8 @@ function PlanForm({ plan, onDone, onClose }: { plan?: Plan; onDone: () => void; 
           <Field label="Precio (€)"><Input required type="number" min="0" step="0.01" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field>
           <Field label="Duración (días)"><Input required type="number" min="1" value={f.days} onChange={(e) => setF({ ...f, days: e.target.value })} /></Field>
         </div>
-        {!plan && <Field label="Tipo de suscripción"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value as PlanCategory })}>{Object.entries(CATEGORY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>}
+          <p className="muted">En una tarifa de varios meses, indica el precio total del periodo completo. El socio verá el ahorro frente a la tarifa de 30 días cuando corresponda.</p>
+          {!plan && <Field label="Tipo de suscripción"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value as PlanCategory })}>{Object.entries(CATEGORY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>}
         <Field label="Descripción"><Input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         {plan && <Alert tone="info">Cambiar el precio no afecta a las membresías ya contratadas.</Alert>}
       </FormBody>
@@ -45,8 +46,8 @@ function AssignForm({ plans, onDone, onClose }: { plans: Plan[]; onDone: () => v
 }
 
 export const CATEGORY: Record<PlanCategory, string> = { access: "Acceso al gimnasio", classes: "Bono de clases", addon: "Extra" };
-const MS_TONE = { active: "success", upcoming: "info", expired: "warning", cancelled: "neutral" } as const;
-const MS_LABEL = { active: "Vigente", upcoming: "Próxima", expired: "Caducada", cancelled: "Cancelada" } as const;
+const MS_TONE = { active: "success", upcoming: "info", cancelling: "warning", expired: "warning", cancelled: "neutral" } as const;
+const MS_LABEL = { active: "Vigente", upcoming: "Próxima", cancelling: "Baja programada", expired: "Caducada", cancelled: "Cancelada" } as const;
 
 export default function Plans() {
   const { me, gymId, can } = useAuth();

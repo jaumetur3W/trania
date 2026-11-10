@@ -15,16 +15,27 @@ export function MemberHome() {
   const plans = useApi<Plan[]>("/plans");
   const qr = useApi<{ access_code: string }>("/me/qr");
   const bookings = useApi<Booking[]>("/me/bookings");
-  const active = ms.data?.find((m) => m.status === "active");
+  const active = ms.data?.find((m) => m.status === "active" || m.status === "cancelling");
   const plan = plans.data?.find((p) => p.id === active?.plan_id);
   return (
     <>
       <PageHead title={`Hola, ${me?.first_name}`} subtitle="Tu resumen en TranIA" />
       <Loading error={ms.error} loading={ms.loading} />
-      {ms.data && !active && <Alert tone="warning">No tienes una membresía vigente. Consulta en recepción para activarla.</Alert>}
+      {ms.data && !active && (
+        <Card title="Asistente de configuración de perfil">
+          <div className="row between" style={{ alignItems: "center" }}>
+            <p className="muted" style={{ margin: 0 }}>
+              No tienes una membresía vigente. Completa la configuración de tu cuenta y elige tu tarifa con el asistente paso a paso.
+            </p>
+            <Button onClick={() => window.dispatchEvent(new CustomEvent("trania:open-user-wizard"))}>
+              Abrir asistente guiado
+            </Button>
+          </div>
+        </Card>
+      )}
       <div className="grid kpis">
         <StatCard tone="accent" icon="tag" label="Membresía" value={active ? (plan?.name ?? "Vigente") : "—"}
-          hint={active ? `Hasta el ${dateFmt(active.end_date)}` : "Sin membresía"} />
+          hint={active ? `Hasta el ${dateFmt(active.end_date)}${active.status === "cancelling" ? " · Baja programada" : ""}` : "Sin membresía"} />
         <StatCard tone="info" icon="clock" label="Días restantes" value={active ? daysLeft(active.end_date) : 0} />
         <StatCard icon="calendar" label="Reservas activas" value={bookings.data?.length ?? 0} />
       </div>
@@ -85,6 +96,18 @@ export function MemberProfile() {
     <>
       <PageHead title="Perfil" />
       <Loading error={m.error} loading={m.loading} />
+      <Card title="Asistente de configuración guiada">
+        <div className="row between" style={{ alignItems: "center" }}>
+          <div>
+            <p className="muted" style={{ margin: 0 }}>
+              Configura o actualiza tu membresía, foto de perfil, medidas corporales y objetivos deportivos de forma guiada.
+            </p>
+          </div>
+          <Button onClick={() => window.dispatchEvent(new CustomEvent("trania:open-user-wizard"))}>
+            Abrir asistente guiado
+          </Button>
+        </div>
+      </Card>
       <Card title="Foto de perfil"><PhotoUploader path="/me/photo" name={`${me?.first_name} ${me?.last_name}`} hasPhoto={Boolean(me?.has_photo)} onChanged={() => void refreshMe()} /></Card>
       <Card>
         <div className="stack">

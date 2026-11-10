@@ -24,12 +24,12 @@ router = APIRouter(tags=["facilities"])
 _STATUS_BY_KIND = {"breakdown": "out_of_order", "maintenance": "maintenance", "repaired": "available"}
 
 
-def _dup(db) -> None:
+def _dup(db, entity: str) -> None:
     try:
         db.flush()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(409, "Ya existe una sala con ese nombre") from None
+        raise HTTPException(409, f"Ya existe {entity} con ese nombre") from None
 
 
 @router.post("/rooms", response_model=RoomOut, status_code=201)
@@ -37,7 +37,7 @@ def create_room(body: RoomIn, db: DbSession, gym_id: GymId,
                 actor: User = Depends(require(Permission.FACILITIES_MANAGE))) -> Room:
     r = Room(gym_id=gym_id, **body.model_dump())
     db.add(r)
-    _dup(db)
+    _dup(db, "una sala")
     audit.record(db, action="room.create", entity_type="room", entity_id=r.id,
                  actor_user_id=actor.id, gym_id=gym_id)
     db.commit()
@@ -56,7 +56,7 @@ def update_room(room_id: uuid.UUID, body: RoomUpdate, db: DbSession,
     r = get_scoped(db, Room, room_id, actor, "Sala")
     for k, v in body.model_dump(exclude_unset=True).items():
         setattr(r, k, v)
-    _dup(db)
+    _dup(db, "una sala")
     audit.record(db, action="room.update", entity_type="room", entity_id=r.id,
                  actor_user_id=actor.id, gym_id=r.gym_id)
     db.commit()
@@ -81,7 +81,7 @@ def create_equipment(body: EquipmentIn, db: DbSession, gym_id: GymId,
         get_in_gym(db, Room, body.room_id, gym_id, "Sala")
     e = Equipment(gym_id=gym_id, **body.model_dump())
     db.add(e)
-    db.flush()
+    _dup(db, "un equipo")
     audit.record(db, action="equipment.create", entity_type="equipment", entity_id=e.id,
                  actor_user_id=actor.id, gym_id=gym_id)
     db.commit()
@@ -111,6 +111,7 @@ def update_equipment(equipment_id: uuid.UUID, body: EquipmentUpdate, db: DbSessi
         get_in_gym(db, Room, changes["room_id"], e.gym_id, "Sala")
     for k, v in changes.items():
         setattr(e, k, v)
+    _dup(db, "un equipo")
     audit.record(db, action="equipment.update", entity_type="equipment", entity_id=e.id,
                  actor_user_id=actor.id, gym_id=e.gym_id, details={"fields": sorted(changes)})
     db.commit()

@@ -12,6 +12,8 @@ def effective_status(m: Membership, today: date) -> str:
         return "cancelled"
     if m.end_date < today:
         return "expired"
+    if m.cancel_at_period_end:
+        return "cancelling"
     if m.start_date > today:
         return "upcoming"
     return "active"

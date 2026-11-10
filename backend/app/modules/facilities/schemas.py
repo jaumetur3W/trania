@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Category = Literal["machine", "bench", "barbell", "dumbbell", "pulley", "accessory", "other"]
 
@@ -11,11 +11,29 @@ class RoomIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     capacity: int = Field(gt=0, le=2000)
 
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, name: str) -> str:
+        name = name.strip()
+        if not name:
+            raise ValueError("El nombre no puede estar vacío")
+        return name
+
 
 class RoomUpdate(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=100)
     capacity: int | None = Field(None, gt=0, le=2000)
     is_active: bool | None = None
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, name: str | None) -> str | None:
+        if name is None:
+            return None
+        name = name.strip()
+        if not name:
+            raise ValueError("El nombre no puede estar vacío")
+        return name
 
 
 class RoomOut(BaseModel):
@@ -34,6 +52,14 @@ class EquipmentIn(BaseModel):
     serial_number: str | None = Field(None, max_length=80)
     notes: str | None = Field(None, max_length=2000)
 
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, name: str) -> str:
+        name = name.strip()
+        if not name:
+            raise ValueError("El nombre no puede estar vacío")
+        return name
+
 
 class EquipmentUpdate(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=150)
@@ -42,6 +68,16 @@ class EquipmentUpdate(BaseModel):
     serial_number: str | None = Field(None, max_length=80)
     notes: str | None = Field(None, max_length=2000)
     is_active: bool | None = None
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, name: str | None) -> str | None:
+        if name is None:
+            return None
+        name = name.strip()
+        if not name:
+            raise ValueError("El nombre no puede estar vacío")
+        return name
 
 
 class EquipmentOut(BaseModel):

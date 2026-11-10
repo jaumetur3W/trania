@@ -1,5 +1,23 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+import type { Plan } from "../api";
 import { Alert, Button } from "../ui";
+
+type PackPrice = Pick<Plan, "id" | "category" | "currency" | "price_cents" | "duration_days">;
+
+export function packSavings(plan: PackPrice, plans: PackPrice[]) {
+  if (plan.duration_days <= 30 || plan.duration_days % 30 !== 0) return null;
+  const monthly = plans.find((candidate) =>
+    candidate.id !== plan.id && candidate.price_cents > 0
+    && candidate.category === plan.category && candidate.currency === plan.currency
+    && candidate.duration_days === 30,
+  );
+  if (!monthly) return null;
+  const months = plan.duration_days / 30;
+  const regularPrice = monthly.price_cents * months;
+  const savings = regularPrice - plan.price_cents;
+  if (savings <= 0) return null;
+  return { months, savings, percentage: Math.floor((savings * 100) / regularPrice) };
+}
 
 /** Ejecuta una acción mostrando error de API en pantalla. */
 export function useAction() {

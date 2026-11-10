@@ -22,5 +22,6 @@ class MembershipOut(BaseModel):
     end_date: date
     price_cents: int
     currency: str
-    status: str = F(description="active | expired | upcoming | cancelled (derivado)")
+    cancel_at_period_end: bool
+    status: str = F(description="active | upcoming | cancelling | expired | cancelled (derivado)")
     cancelled_at: datetime | None
