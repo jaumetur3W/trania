@@ -51,7 +51,10 @@ def create_employee(
     # Caso 1: Se proporciona user_id existente
     if assigned_user_id is not None:
         user = db.get(User, assigned_user_id)
-        if user is None or user.deleted_at is not None or (user.gym_id is not None and not can_access_gym(actor, user.gym_id)):
+        if user is None or user.deleted_at is not None:
+            raise HTTPException(404, "Usuario no encontrado")
+        # Un administrador de otro centro no puede ser vinculado como empleado sin permisos sobre su gimnasio
+        if user.role.name in (Role.ADMIN.value, Role.SUPERADMIN.value) and not can_access_gym(actor, user.gym_id):
             raise HTTPException(404, "Usuario no encontrado")
         # Comprobar que no está ya vinculado como empleado activo en este gimnasio
         existing_emp = db.scalar(
