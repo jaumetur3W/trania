@@ -165,7 +165,7 @@ describe("App", () => {
     renderApp();
     await login();
     expect(await screen.findByText(/hola, ana/i)).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: /del socio/i })).toHaveTextContent("Clases");
+    expect(screen.getByRole("navigation", { name: /del socio/i })).toHaveTextContent("Progreso");
     expect(screen.queryByText("Socios activos")).not.toBeInTheDocument();
   });
 

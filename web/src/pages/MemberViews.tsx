@@ -1,4 +1,5 @@
-import { Link, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   http,
   type BodySummary,
@@ -12,6 +13,7 @@ import {
   type PlanSummary,
   type RecordRow,
   type Schedule,
+  type SportProfile,
   type WorkoutLogData,
   type WorkoutPlan,
   type WorkoutSummary,
@@ -24,13 +26,19 @@ import {
   Button,
   Card,
   ChangePassword,
+  Icon,
   LineChart,
   PhotoUploader,
   ProgressBar,
   QrCode,
+  SegmentedNav,
   StatCard,
+  type SegmentItem,
 } from "../ui";
 import { Loading, PageHead, dateFmt, dateTimeFmt, useAction } from "./common";
+import { GOALS, JOINTS, LEVELS } from "./labels";
+import { MemberSubscriptions } from "./Subscriptions";
+import { ProfileForm } from "./Training";
 
 const daysLeft = (end: string) => Math.max(0, Math.ceil((new Date(`${end}T23:59:59`).getTime() - Date.now()) / 86400000));
 
@@ -89,11 +97,31 @@ export function MemberHome() {
         subtitle="Tu entrenamiento y progreso hoy"
         action={
           <div className="row" style={{ gap: "var(--space-2)" }}>
-            <Link className="btn secondary" to="/body">Registrar medidas</Link>
+            <Link className="btn secondary" to="/progress?tab=body">Registrar medidas</Link>
             <Link className="btn primary" to="/training">Ir a entrenar</Link>
           </div>
         }
       />
+
+      {/* --- ACCESOS RÁPIDOS A LAS 4 ÁREAS PRINCIPALES --- */}
+      <div className="quick-grid" aria-label="Accesos directos del socio">
+        <Link to="/training" className="quick-card">
+          <div className="quick-icon-wrap"><Icon name="dumbbell" size={22} /></div>
+          <span className="quick-title">Entrenar</span>
+        </Link>
+        <Link to="/progress" className="quick-card">
+          <div className="quick-icon-wrap"><Icon name="activity" size={22} /></div>
+          <span className="quick-title">Progreso</span>
+        </Link>
+        <Link to="/coach" className="quick-card">
+          <div className="quick-icon-wrap"><Icon name="sparkles" size={22} /></div>
+          <span className="quick-title">Coach IA</span>
+        </Link>
+        <Link to="/profile" className="quick-card">
+          <div className="quick-icon-wrap"><Icon name="user" size={22} /></div>
+          <span className="quick-title">Mi Perfil</span>
+        </Link>
+      </div>
 
       <Loading error={ms.error} loading={ms.loading} />
 
@@ -170,7 +198,7 @@ export function MemberHome() {
           hint={
             bodySum.data?.weight_change_30d !== null && bodySum.data?.weight_change_30d !== undefined
               ? `${bodySum.data.weight_change_30d > 0 ? "+" : ""}${bodySum.data.weight_change_30d} kg en 30 días`
-              : "Registra tu peso en Cuerpo"
+              : "Registra tu peso en Progreso"
           }
         />
         <StatCard
@@ -190,14 +218,14 @@ export function MemberHome() {
           icon="calendar"
           label="Clases reservadas"
           value={bookings.data?.length ?? 0}
-          hint={<Link to="/classes">Ver calendario</Link>}
+          hint={<Link to="/training?tab=classes">Ver calendario</Link>}
         />
       </div>
 
       {weightPoints.length > 1 ? (
         <Card
           title="Seguimiento de peso corporal"
-          action={<Link className="btn ghost" to="/body">Ver analítica completa</Link>}
+          action={<Link className="btn ghost" to="/progress?tab=body">Ver analítica completa</Link>}
         >
           <LineChart
             label="Evolución reciente de peso"
@@ -210,7 +238,7 @@ export function MemberHome() {
       ) : (
         <Card
           title="Seguimiento de peso corporal"
-          action={<Link className="btn secondary" to="/body">Registrar medidas</Link>}
+          action={<Link className="btn secondary" to="/progress?tab=body">Registrar medidas</Link>}
         >
           <p className="muted" style={{ margin: 0 }}>
             {bodySum.data?.goal_feedback || "Registra periódicamente tu peso para calcular el ritmo de adaptación física y composición corporal."}
@@ -265,7 +293,7 @@ export function MemberHome() {
 
         <Card
           title="Tu suscripción"
-          action={<Link className="btn ghost" to="/subscriptions">Ver detalles</Link>}
+          action={<Link className="btn ghost" to="/profile?tab=subscription">Ver detalles</Link>}
         >
           <div className="stack" style={{ gap: "var(--space-3)" }}>
             <div className="row between">
@@ -297,7 +325,7 @@ export function MemberHome() {
                 Elige un plan de acceso o bonos para entrenar en el centro.
               </p>
             )}
-            <Link className="btn secondary" to="/subscriptions" style={{ alignSelf: "flex-start", marginTop: "var(--space-1)" }}>
+            <Link className="btn secondary" to="/profile?tab=subscription" style={{ alignSelf: "flex-start", marginTop: "var(--space-1)" }}>
               Gestionar suscripción y pagos
             </Link>
           </div>
@@ -307,7 +335,7 @@ export function MemberHome() {
   );
 }
 
-export function MemberClasses() {
+export function MemberClasses({ embedded = false }: { embedded?: boolean }) {
   const sched = useApi<Schedule[]>("/schedules");
   const classes = useApi<GymClass[]>("/classes");
   const mine = useApi<Booking[]>("/me/bookings");
@@ -319,10 +347,10 @@ export function MemberClasses() {
   const upcoming = sched.data?.filter((s) => new Date(s.starts_at).getTime() <= limit);
   return (
     <>
-      <PageHead title="Clases" subtitle={`Reserva tu plaza (hasta ${BOOKING_WINDOW_DAYS} días de antelación)`} />
+      {!embedded && <PageHead title="Clases" subtitle={`Reserva tu plaza (hasta ${BOOKING_WINDOW_DAYS} días de antelación)`} />}
       <Loading error={sched.error} loading={sched.loading} />
       {act.error && <Alert tone="danger">{act.error}</Alert>}
-      {upcoming?.length === 0 && <p className="muted">No hay sesiones programadas.</p>}
+      {upcoming?.length === 0 && <p className="muted">No hay sesiones programadas en este momento.</p>}
       <div className="stack">
         {upcoming?.map((s) => {
           const b = booking(s.id);
@@ -342,35 +370,143 @@ export function MemberClasses() {
   );
 }
 
+type ProfileSubTab = "account" | "subscription" | "sport";
+
+const PROFILE_TABS: SegmentItem<ProfileSubTab>[] = [
+  { key: "account", label: "Mi cuenta", icon: "user" },
+  { key: "subscription", label: "Membresía y Pagos", icon: "wallet" },
+  { key: "sport", label: "Perfil deportivo", icon: "dumbbell" },
+];
+
 export function MemberProfile() {
-  const { me, refreshMe } = useAuth();
+  const { me, refreshMe, logout } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initial = searchParams.get("tab") as ProfileSubTab;
+  const [subTab, setSubTab] = useState<ProfileSubTab>(
+    initial === "subscription" || initial === "sport" ? initial : "account"
+  );
+  const handleTabChange = (t: ProfileSubTab) => {
+    setSubTab(t);
+    setSearchParams(t === "account" ? {} : { tab: t }, { replace: true });
+  };
+
   const m = useApi<Member>("/me/member");
+  const sp = useApi<SportProfile>("/me/sport-profile");
+  const [editingSport, setEditingSport] = useState(false);
+
   return (
     <>
-      <PageHead title="Perfil" />
-      <Loading error={m.error} loading={m.loading} />
-      <Card title="Asistente de configuración guiada">
-        <div className="row between" style={{ alignItems: "center" }}>
+      <PageHead
+        title="Perfil"
+        subtitle={
+          subTab === "account"
+            ? "Tu cuenta personal, seguridad y datos de acceso"
+            : subTab === "subscription"
+            ? "Estado de tu membresía, pagos y tarifas disponibles"
+            : "Tus objetivos, nivel, disponibilidad y molestias registradas"
+        }
+      />
+
+      <SegmentedNav
+        items={PROFILE_TABS}
+        activeKey={subTab}
+        onChange={handleTabChange}
+        ariaLabel="Subsecciones de perfil"
+      />
+
+      {subTab === "account" && (
+        <div className="stack" style={{ gap: "var(--space-4)" }}>
+          <Loading error={m.error} loading={m.loading} />
+          <Card title="Asistente de configuración guiada">
+            <div className="row between" style={{ alignItems: "center" }}>
+              <div>
+                <p className="muted" style={{ margin: 0 }}>
+                  Configura o actualiza tu membresía, foto de perfil, medidas corporales y objetivos deportivos de forma guiada.
+                </p>
+              </div>
+              <Button onClick={() => window.dispatchEvent(new CustomEvent("trania:open-user-wizard"))}>
+                Abrir asistente guiado
+              </Button>
+            </div>
+          </Card>
+          <Card title="Foto de perfil">
+            <PhotoUploader path="/me/photo" name={`${me?.first_name} ${me?.last_name}`} hasPhoto={Boolean(me?.has_photo)} onChanged={() => void refreshMe()} />
+          </Card>
+          <Card title="Datos de la cuenta">
+            <div className="stack">
+              <div><span className="muted">Nombre</span><p>{me?.first_name} {me?.last_name}</p></div>
+              <div><span className="muted">Email</span><p>{me?.email}</p></div>
+              {m.data && <div><span className="muted">Socio desde</span><p>{dateFmt(m.data.joined_at)}</p></div>}
+              <div><span className="muted">Rol</span><p>Socio</p></div>
+            </div>
+          </Card>
+          <Card title="Cambiar contraseña"><ChangePassword /></Card>
+          <Card title="Mis datos y privacidad">
+            <p className="muted">La exportación y eliminación de tus datos (RGPD) se gestiona de forma centralizada según los derechos ARCO.</p>
+          </Card>
           <div>
-            <p className="muted" style={{ margin: 0 }}>
-              Configura o actualiza tu membresía, foto de perfil, medidas corporales y objetivos deportivos de forma guiada.
-            </p>
+            <Button variant="danger" icon="logout" onClick={logout}>
+              Cerrar sesión
+            </Button>
           </div>
-          <Button onClick={() => window.dispatchEvent(new CustomEvent("trania:open-user-wizard"))}>
-            Abrir asistente guiado
-          </Button>
         </div>
-      </Card>
-      <Card title="Foto de perfil"><PhotoUploader path="/me/photo" name={`${me?.first_name} ${me?.last_name}`} hasPhoto={Boolean(me?.has_photo)} onChanged={() => void refreshMe()} /></Card>
-      <Card>
-        <div className="stack">
-          <div><span className="muted">Nombre</span><p>{me?.first_name} {me?.last_name}</p></div>
-          <div><span className="muted">Email</span><p>{me?.email}</p></div>
-          {m.data && <div><span className="muted">Socio desde</span><p>{dateFmt(m.data.joined_at)}</p></div>}
+      )}
+
+      {subTab === "subscription" && (
+        <div className="stack" style={{ gap: "var(--space-4)" }}>
+          <MemberSubscriptions embedded />
         </div>
-      </Card>
-      <Card title="Cambiar contraseña"><ChangePassword /></Card>
-      <Card title="Mis datos y privacidad"><p className="muted">La exportación y eliminación de tus datos (RGPD) estará disponible próximamente.</p></Card>
+      )}
+
+      {subTab === "sport" && (
+        <div className="stack" style={{ gap: "var(--space-4)" }}>
+          <Loading error={sp.error} loading={sp.loading} />
+          <Card
+            title="Perfil deportivo y objetivos"
+            action={sp.data && !editingSport && (
+              <Button size="sm" variant="secondary" icon="edit" onClick={() => setEditingSport(true)}>
+                Editar
+              </Button>
+            )}
+          >
+            {editingSport || !sp.data ? (
+              <ProfileForm
+                base="/me"
+                profile={sp.data}
+                onSaved={() => {
+                  setEditingSport(false);
+                  sp.reload();
+                }}
+              />
+            ) : (
+              <div className="stack" style={{ gap: "var(--space-4)" }}>
+                <div className="grid kpis">
+                  <StatCard label="Objetivo" value={GOALS[sp.data.goal] ?? sp.data.goal} tone="accent" />
+                  <StatCard label="Nivel" value={LEVELS[sp.data.experience_level] ?? sp.data.experience_level} />
+                  <StatCard label="Disponibilidad" value={`${sp.data.days_per_week} días`} hint={`${sp.data.session_minutes} min/sesión`} tone="info" />
+                  <StatCard label="Molestias" value={sp.data.limitations.length || "Ninguna"} hint={sp.data.limitations.map((l) => JOINTS[l] ?? l).join(", ") || undefined} />
+                </div>
+                <div>
+                  <span className="muted">Altura y peso inicial: </span>
+                  <strong>{sp.data.height_cm ? `${sp.data.height_cm} cm` : "—"}</strong> · <strong>{sp.data.weight_kg ? `${sp.data.weight_kg} kg` : "—"}</strong>
+                </div>
+                {sp.data.sports_history && (
+                  <div>
+                    <span className="muted">Historial deportivo: </span>
+                    <p>{sp.data.sports_history}</p>
+                  </div>
+                )}
+                {sp.data.limitations_note && (
+                  <div>
+                    <span className="muted">Notas sobre molestias: </span>
+                    <p>{sp.data.limitations_note}</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
     </>
   );
 }

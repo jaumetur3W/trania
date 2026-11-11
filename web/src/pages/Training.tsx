@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   api,
   http,
@@ -14,10 +14,12 @@ import {
   type WorkoutPlan,
 } from "../api";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, Field, Input, Modal, ProgressBar, Select, StatCard, Textarea, WorkoutCard } from "../ui";
+import { Alert, Badge, Button, Card, Field, Input, Modal, ProgressBar, SegmentedNav, Select, StatCard, Textarea, WorkoutCard, type SegmentItem } from "../ui";
 import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
 import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE, ROLE } from "./labels";
 import { ProgressPanel } from "./Progress";
+import { MemberClasses } from "./MemberViews";
+import { ExerciseCatalogView } from "./Exercises";
 
 /** Formulario del perfil deportivo. `base` = "/members/{id}" (personal) o "/me" (socio). */
 export function ProfileForm({ base, profile, onSaved }: { base: string; profile: SportProfile | null; onSaved: () => void }) {
@@ -349,8 +351,24 @@ export function MemberTraining() {
   );
 }
 
-/** Pestaña «Entrenar» del socio. */
+type TrainingSubTab = "routine" | "classes" | "catalog";
+
+const TRAINING_TABS: SegmentItem<TrainingSubTab>[] = [
+  { key: "routine", label: "Mi rutina", icon: "dumbbell" },
+  { key: "classes", label: "Clases y actividades", icon: "calendar" },
+  { key: "catalog", label: "Catálogo de ejercicios", icon: "activity" },
+];
+
+/** Pestaña «Entrenar» del socio con sub-apartados organizados. */
 export function MyTraining() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = (searchParams.get("tab") as TrainingSubTab) || "routine";
+  const [subTab, setSubTab] = useState<TrainingSubTab>(initialTab === "classes" || initialTab === "catalog" ? initialTab : "routine");
+  const handleTabChange = (t: TrainingSubTab) => {
+    setSubTab(t);
+    setSearchParams(t === "routine" ? {} : { tab: t }, { replace: true });
+  };
+
   const t = usePlanBlock("/me");
   const [editing, setEditing] = useState(false);
   const nav = useNavigate();
@@ -364,25 +382,49 @@ export function MyTraining() {
   };
   return (
     <>
-      <PageHead title="Entrenar" subtitle="Tu plan personalizado" />
-      {t.profile.loading ? <p className="muted">Cargando…</p> : (editing || t.noProfile) ? (
-        <Card title={t.noProfile ? "Cuéntanos sobre ti" : "Editar perfil"}><ProfileForm base="/me" profile={t.profile.data} onSaved={() => { setEditing(false); t.profile.reload(); }} /></Card>
-      ) : t.profile.error ? <Alert tone="danger">{t.profile.error}</Alert> : (
+      <PageHead
+        title="Entrenar"
+        subtitle={
+          subTab === "routine"
+            ? "Tu plan personalizado, sesión de hoy y runner"
+            : subTab === "classes"
+            ? "Horario semanal, reserva de plazas y actividades dirigidas"
+            : "Buscador de ejercicios, músculos, técnica y alternativas"
+        }
+      />
+
+      <SegmentedNav
+        items={TRAINING_TABS}
+        activeKey={subTab}
+        onChange={handleTabChange}
+        ariaLabel="Subsecciones de entrenamiento"
+      />
+
+      {subTab === "routine" && (
         <>
-          {current.data && <Alert tone="info">Tienes una sesión en curso: <strong>{current.data.session_name}</strong>. <Button size="sm" onClick={() => nav(`/training/session/${current.data!.id}`)}>Continuar</Button></Alert>}
-          {startAct.error && <Alert tone="danger">{startAct.error}</Alert>}
-          <AutoregulationCard />
-          {next && <WorkoutCard title={next.name} exercises={next.exercises.length} minutes={next.est_minutes} action={<Button size="lg" onClick={() => start(next)}>Empezar sesión</Button>} />}
-          <div className="row">
-            <Button icon="activity" disabled={t.act.busy} onClick={t.generate}>{t.active ? "Regenerar mi rutina" : "Generar mi rutina"}</Button>
-            <Button variant="secondary" icon="edit" onClick={() => setEditing(true)}>Editar perfil</Button>
-          </div>
-          {t.act.error && <Alert tone="danger">{t.act.error}</Alert>}
-          {plan && <PlanView plan={plan} onStart={start} />}
-          {plan && <ProgressPanel base="/me" canResolve />}
-          {!plan && !t.plans.loading && <Alert tone="info">Aún no tienes rutina. Genera la primera con el botón de arriba.</Alert>}
+          {t.profile.loading ? <p className="muted">Cargando…</p> : (editing || t.noProfile) ? (
+            <Card title={t.noProfile ? "Cuéntanos sobre ti" : "Editar perfil"}><ProfileForm base="/me" profile={t.profile.data} onSaved={() => { setEditing(false); t.profile.reload(); }} /></Card>
+          ) : t.profile.error ? <Alert tone="danger">{t.profile.error}</Alert> : (
+            <>
+              {current.data && <Alert tone="info">Tienes una sesión en curso: <strong>{current.data.session_name}</strong>. <Button size="sm" onClick={() => nav(`/training/session/${current.data!.id}`)}>Continuar</Button></Alert>}
+              {startAct.error && <Alert tone="danger">{startAct.error}</Alert>}
+              <AutoregulationCard />
+              {next && <WorkoutCard title={next.name} exercises={next.exercises.length} minutes={next.est_minutes} action={<Button size="lg" onClick={() => start(next)}>Empezar sesión</Button>} />}
+              <div className="row">
+                <Button icon="activity" disabled={t.act.busy} onClick={t.generate}>{t.active ? "Regenerar mi rutina" : "Generar mi rutina"}</Button>
+                <Button variant="secondary" icon="edit" onClick={() => setEditing(true)}>Editar perfil deportivo</Button>
+              </div>
+              {t.act.error && <Alert tone="danger">{t.act.error}</Alert>}
+              {plan && <PlanView plan={plan} onStart={start} />}
+              {!plan && !t.plans.loading && <Alert tone="info">Aún no tienes rutina. Genera la primera con el botón de arriba.</Alert>}
+            </>
+          )}
         </>
       )}
+
+      {subTab === "classes" && <MemberClasses embedded />}
+
+      {subTab === "catalog" && <ExerciseCatalogView />}
     </>
   );
 }

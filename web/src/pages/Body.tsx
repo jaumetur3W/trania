@@ -86,60 +86,11 @@ function useSafeAuth() {
   }
 }
 
-/** Cuerpo y recuperación del socio: medidas, tendencia, cuestionario diario y estado de adaptación. */
-export default function Body() {
-  const { me } = useSafeAuth();
+export function BodyMeasurementsView() {
   const sum = useApi<Summary>("/me/body-summary");
   const list = useApi<Measurement[]>("/me/measurements?limit=30");
-  const adapt = useApi<Adaptation>("/me/adaptation");
-  const [today, setToday] = useState<Checkin | null>(null);
   const [metric, setMetric] = useState<"weight" | "waist" | "fat">("weight");
   const reload = () => { sum.reload(); list.reload(); };
-
-  const isPlanGated =
-    me?.gym_plan_tier === "free" ||
-    (me?.gym_plan_features && !me.gym_plan_features.includes("wellness")) ||
-    (sum.error && (sum.error.toLowerCase().includes("wellness") || sum.error.includes("403")));
-
-  if (isPlanGated) {
-    return (
-      <>
-        <PageHead
-          title="Cuerpo y recuperación (Wellness)"
-          subtitle="Módulo exclusivo para centros deportivos con suscripción TranIA PRO o ELITE"
-        />
-        <Card>
-          <div
-            className="stack"
-            style={{
-              textAlign: "center",
-              padding: "var(--space-6) var(--space-4)",
-              gap: "var(--space-3)",
-              maxWidth: 540,
-              margin: "0 auto",
-            }}
-          >
-            <div style={{ fontSize: "2.6rem" }}>🔒</div>
-            <h2>Módulo Wellness bloqueado por el plan de tu gimnasio</h2>
-            <p className="muted">
-              Tu centro deportivo actual ({me?.gym_name ?? "tu gimnasio"}) cuenta con el plan{" "}
-              <strong>FREE</strong> de TranIA, el cual incluye gestión básica pero no dispone del motor
-              de Wellness y Recuperación deportiva.
-            </p>
-            <Alert tone="info">
-              <strong>Tus datos están a salvo:</strong> Tu historial previo de medidas corporales y registros
-              de salud se conserva seguro y no se ha eliminado. Se reactivará de forma instantánea en cuanto
-              el gimnasio mejore a un plan PRO o ELITE.
-            </Alert>
-            <p style={{ fontSize: ".85rem", color: "var(--color-text-muted)" }}>
-              Para desbloquear este módulo, el administrador del centro puede actualizar a <strong>TranIA PRO</strong> o <strong>ELITE</strong> desde el apartado de suscripción.
-            </p>
-          </div>
-        </Card>
-      </>
-    );
-  }
-
   const noProfile = (sum.error ?? "").toLowerCase().includes("perfil");
   const s = sum.data;
 
@@ -163,19 +114,18 @@ export default function Body() {
   const metricTitle = metric === "weight" ? "Evolución del peso corporal" : metric === "waist" ? "Evolución de cintura" : "Evolución del % graso";
 
   return (
-    <>
-      <PageHead title="Cuerpo y recuperación" subtitle="Tus medidas, cómo te recuperas y cómo estás respondiendo al entrenamiento" />
+    <div className="stack" style={{ gap: "var(--space-4)" }}>
       <Loading error={noProfile ? null : sum.error} loading={sum.loading} />
       <Alert tone="info">{s?.disclaimer ?? "Son indicadores orientativos: no son un diagnóstico ni sustituyen a un profesional sanitario."}</Alert>
       {s && (
         <div className="grid kpis">
           <StatCard tone="accent" icon="activity" label="Peso actual" value={s.latest?.weight_kg ? `${s.latest.weight_kg} kg` : "—"}
-            hint={s.weight_change_30d !== null ? `${s.weight_change_30d > 0 ? "+" : ""}${s.weight_change_30d} kg en 30 días` : "Registra tu peso para ver la tendencia"} />
+            hint={s.weight_change_30d !== null && s.weight_change_30d !== undefined ? `${s.weight_change_30d > 0 ? "+" : ""}${s.weight_change_30d} kg en 30 días` : "Registra tu peso para ver la tendencia"} />
           <StatCard icon="chart" label="IMC (orientativo)" value={s.bmi ?? "—"} hint={s.height_cm ? `Altura ${s.height_cm} cm` : "Añade tu altura en el perfil"} />
-          <StatCard tone="info" icon="chart" label="% graso estimado" value={s.est_body_fat_pct !== null ? `${s.est_body_fat_pct} %` : "—"} hint="Estimación con cintura y cuello" />
+          <StatCard tone="info" icon="chart" label="% graso estimado" value={s.est_body_fat_pct !== null && s.est_body_fat_pct !== undefined ? `${s.est_body_fat_pct} %` : "—"} hint="Estimación con cintura y cuello" />
         </div>
       )}
-      {s && <Card title="Tu tendencia"><p>{s.goal_feedback}</p></Card>}
+      {s && <Card title="Tu tendencia corporal"><p>{s.goal_feedback}</p></Card>}
 
       <Card
         title={metricTitle}
@@ -203,40 +153,109 @@ export default function Body() {
           </p>
         )}
       </Card>
-      <div className="grid two">
-        <Card title="Medidas de hoy"><MeasureForm onDone={reload} /></Card>
-        <Card title="Recuperación de hoy">
-          <CheckinForm onDone={setToday} />
-          {today && (
-            <div className="stack" style={{ marginTop: "var(--space-3)" }} role="status">
-              <div className="row"><strong>{today.score}/100</strong><Badge tone={BAND[today.band][0]}>{BAND[today.band][1]}</Badge></div>
-              {today.factors.length > 0 && <ul>{today.factors.map((x) => <li key={x}>{x}</li>)}</ul>}
-              <p>{today.advice}</p>
-            </div>
-          )}
-        </Card>
-      </div>
+
+      <Card title="Registrar medidas de hoy">
+        <MeasureForm onDone={reload} />
+      </Card>
+
       {noProfile && <NeedsProfile />}
-      <Card title="Adaptación al entrenamiento">
+
+      <Card title="Historial de medidas corporales" flush>
+        {list.data && list.data.length === 0 ? <p className="muted" style={{ padding: "var(--space-4)" }}>Todavía no has registrado medidas.</p> : list.data && (
+          <Table rows={list.data} rowKey={(m) => m.id} columns={[
+            { header: "Fecha", cell: (m) => dateFmt(m.measured_on) },
+            { header: "Peso", cell: (m) => m.weight_kg !== null && m.weight_kg !== undefined ? `${m.weight_kg} kg` : "—" },
+            { header: "Cintura", cell: (m) => m.waist_cm !== null && m.waist_cm !== undefined ? `${m.waist_cm} cm` : "—" },
+            { header: "Cadera", cell: (m) => m.hip_cm !== null && m.hip_cm !== undefined ? `${m.hip_cm} cm` : "—" },
+            { header: "Cuello", cell: (m) => m.neck_cm !== null && m.neck_cm !== undefined ? `${m.neck_cm} cm` : "—" },
+            { header: "% Graso", cell: (m) => m.body_fat_pct !== null && m.body_fat_pct !== undefined ? `${m.body_fat_pct} %` : "—" },
+          ]} />
+        )}
+      </Card>
+    </div>
+  );
+}
+
+export function WellnessRecoveryView() {
+  const { me } = useSafeAuth();
+  const adapt = useApi<Adaptation>("/me/adaptation");
+  const [today, setToday] = useState<Checkin | null>(null);
+
+  const isPlanGated =
+    me?.gym_plan_tier === "free" ||
+    (me?.gym_plan_features && !me.gym_plan_features.includes("wellness")) ||
+    (adapt.error && (adapt.error.toLowerCase().includes("wellness") || adapt.error.includes("403")));
+
+  if (isPlanGated) {
+    return (
+      <Card>
+        <div
+          className="stack"
+          style={{
+            textAlign: "center",
+            padding: "var(--space-6) var(--space-4)",
+            gap: "var(--space-3)",
+            maxWidth: 540,
+            margin: "0 auto",
+          }}
+        >
+          <div style={{ fontSize: "2.6rem" }}>🔒</div>
+          <h2>Módulo Wellness y Recuperación</h2>
+          <p className="muted">
+            Tu centro deportivo actual ({me?.gym_name ?? "tu gimnasio"}) cuenta con el plan{" "}
+            <strong>FREE</strong> de TranIA. El motor de autoregulación diaria, cuestionarios de recuperación y detección de fatiga está disponible en los planes PRO y ELITE.
+          </p>
+          <Alert tone="info">
+            <strong>Tus datos se conservan:</strong> Si previamente registraste datos de bienestar, continúan guardados de forma segura y se activarán al disponer de un plan PRO o ELITE.
+          </Alert>
+          <p style={{ fontSize: ".85rem", color: "var(--color-text-muted)" }}>
+            Para habilitar este módulo, el administrador del centro puede actualizar la suscripción del gimnasio.
+          </p>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="stack" style={{ gap: "var(--space-4)" }}>
+      <Card title="Cuestionario de recuperación de hoy">
+        <CheckinForm onDone={setToday} />
+        {today && (
+          <div className="stack" style={{ marginTop: "var(--space-3)" }} role="status">
+            <div className="row">
+              <strong>{today.score}/100</strong>
+              <Badge tone={BAND[today.band][0]}>{BAND[today.band][1]}</Badge>
+            </div>
+            {today.factors.length > 0 && <ul>{today.factors.map((x) => <li key={x}>{x}</li>)}</ul>}
+            <p>{today.advice}</p>
+          </div>
+        )}
+      </Card>
+
+      <Card title="Adaptación física y estado de fatiga">
         <Loading error={adapt.error} loading={adapt.loading} />
         {adapt.data && (
           <div className="stack">
-            <div className="row"><strong>{STATUS[adapt.data.status] ?? adapt.data.status}</strong><Badge tone="neutral">Confianza {adapt.data.confidence}</Badge></div>
+            <div className="row">
+              <strong>{STATUS[adapt.data.status] ?? adapt.data.status}</strong>
+              <Badge tone="neutral">Confianza {adapt.data.confidence}</Badge>
+            </div>
             {adapt.data.reasons.length > 0 && <ul>{adapt.data.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
             <ul>{adapt.data.suggestions.map((r) => <li key={r}>{r}</li>)}</ul>
           </div>
         )}
       </Card>
-      <Card title="Historial de medidas" flush>
-        {list.data && list.data.length === 0 ? <p className="muted" style={{ padding: "var(--space-4)" }}>Todavía no has registrado medidas.</p> : list.data && (
-          <Table rows={list.data} rowKey={(m) => m.id} columns={[
-            { header: "Fecha", cell: (m) => dateFmt(m.measured_on) },
-            { header: "Peso", cell: (m) => m.weight_kg ?? "—" },
-            { header: "Cintura", cell: (m) => m.waist_cm ?? "—" },
-            { header: "Cadera", cell: (m) => m.hip_cm ?? "—" },
-          ]} />
-        )}
-      </Card>
+    </div>
+  );
+}
+
+/** Redirección o renderizado de compatibilidad para /body y /wellness */
+export default function Body() {
+  return (
+    <>
+      <PageHead title="Cuerpo y recuperación" subtitle="Tus medidas corporales y estado de recuperación" />
+      <BodyMeasurementsView />
+      <WellnessRecoveryView />
     </>
   );
 }

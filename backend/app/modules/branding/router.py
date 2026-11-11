@@ -92,6 +92,7 @@ def _build_default_branding(gym: Gym | None = None) -> BrandingOut:
         is_active=True,
         is_custom=False,
         contrast_report=report,
+        extra_settings={},
     )
 
 
@@ -130,6 +131,7 @@ def _to_branding_out(branding: GymBranding, gym: Gym) -> BrandingOut:
         is_active=branding.is_active,
         is_custom=branding.is_active,
         contrast_report=report,
+        extra_settings=branding.extra_settings or {},
     )
 
 
@@ -366,6 +368,7 @@ def reset_gym_branding(
     branding.button_primary_color = DEFAULT_BUTTON_COLOR
     branding.button_primary_text_color = DEFAULT_BUTTON_TEXT_COLOR
     branding.is_active = True
+    branding.extra_settings = {}
 
     audit.record(
         db,

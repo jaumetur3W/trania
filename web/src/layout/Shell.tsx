@@ -198,15 +198,25 @@ export function AdminShell({ items, children }: { items: NavItem[]; children: Re
   );
 }
 
-/** Vista del socio: pensada para móvil (navegación inferior), misma identidad visual. */
+/** Vista del socio: responsive, desktop con barra superior y móvil con barra inferior de 5 accesos. */
 export function MemberShell({ items, children }: { items: NavItem[]; children: ReactNode }) {
   const { me, logout } = useAuth();
   const [photo, setPhoto] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   return (
-    <div className="main" style={{ maxWidth: 720, margin: "0 auto" }}>
-      <header className="topbar">
-        <BrandHeaderLogo />
+    <div className="member-shell">
+      <header className="topbar member-topbar">
+        <div className="row" style={{ gap: "var(--space-4)" }}>
+          <BrandHeaderLogo />
+          <nav className="member-desktop-nav" aria-label="Navegación principal">
+            {items.map((i) => (
+              <NavLink key={i.to} to={i.to} end={i.to === "/"} className="member-nav-link">
+                <Icon name={i.icon} />
+                <span>{i.label}</span>
+              </NavLink>
+            ))}
+          </nav>
+        </div>
         <div className="row">
           <button className="avatar" aria-label="Mi cuenta y privacidad" onClick={() => setPhoto(true)} style={{ background: "none", border: "none", padding: 0, cursor: "pointer" }}>
             {me && <Avatar name={`${me.first_name} ${me.last_name}`} path={me.has_photo ? "/me/photo" : null} size={32} />}
@@ -225,11 +235,16 @@ export function MemberShell({ items, children }: { items: NavItem[]; children: R
           <Button variant="ghost" size="sm" icon="logout" onClick={logout} aria-label="Salir" />
         </div>
       </header>
-      <main className="content" style={{ paddingBottom: 96 }}>{children}</main>
+      <main className="content member-content">{children}</main>
       {photo && <MyPhotoModal onClose={() => setPhoto(false)} />}
       {qrOpen && <MyQrModal onClose={() => setQrOpen(false)} />}
-      <nav className="bottomnav" style={{ display: "grid" }} aria-label="Navegación del socio">
-        {items.map((i) => <NavLink key={i.to} to={i.to} end={i.to === "/"}><Icon name={i.icon} />{i.label}</NavLink>)}
+      <nav className="bottomnav member-bottomnav" aria-label="Navegación del socio">
+        {items.map((i) => (
+          <NavLink key={i.to} to={i.to} end={i.to === "/"}>
+            <Icon name={i.icon} />
+            <span>{i.label}</span>
+          </NavLink>
+        ))}
       </nav>
     </div>
   );

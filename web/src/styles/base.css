@@ -24,4 +24,10 @@ code { font-family: ui-monospace, monospace; font-size: .85em; color: var(--colo
 .grid { display: grid; gap: var(--space-4); }
 .grid.kpis { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 .grid.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+@media (max-width: 640px) {
+  .grid.two { grid-template-columns: 1fr; }
+}
+@media (max-width: 440px) {
+  .grid.kpis { grid-template-columns: 1fr; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

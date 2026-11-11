@@ -50,6 +50,36 @@ function ExerciseForm({ onDone, onClose }: { onDone: () => void; onClose: () => 
   );
 }
 
+export function ExerciseCatalogView({ showHeader = false }: { showHeader?: boolean }) {
+  const [q, setQ] = useState(""); const [muscle, setMuscle] = useState(""); const [equipment, setEquipment] = useState(""); const [diff, setDiff] = useState("");
+  const [open, setOpen] = useState<Exercise | null>(null);
+  const qs = new URLSearchParams({ limit: "300" });
+  if (q) qs.set("q", q); if (muscle) qs.set("muscle", muscle); if (equipment) qs.set("equipment", equipment); if (diff) qs.set("max_difficulty", diff);
+  const { data, error, loading } = useApi<Exercise[]>(`/exercises?${qs}`);
+  return (
+    <>
+      {showHeader && <PageHead title="Catálogo de ejercicios" subtitle="Buscador, músculos implicados, técnica y alternativas" />}
+      <Card flush>
+        <div className="toolbar" style={{ padding: "var(--space-4)" }}>
+          <Field label="Buscar"><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre del ejercicio" /></Field>
+          <Field label="Músculo"><Select value={muscle} onChange={(e) => setMuscle(e.target.value)}><option value="">Todos los músculos</option>{Object.entries(MUSCLE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+          <Field label="Material"><Select value={equipment} onChange={(e) => setEquipment(e.target.value)}><option value="">Cualquier material</option>{Object.entries(EQUIPMENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+          <Field label="Dificultad"><Select value={diff} onChange={(e) => setDiff(e.target.value)}><option value="">Todas</option>{Object.entries(DIFFICULTY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+        </div>
+        <Loading error={error} loading={loading} />
+        {data && <Table rows={data} rowKey={(e) => e.id} empty="Sin ejercicios con esos filtros" columns={[
+          { header: "Ejercicio", cell: (e) => <button className="btn ghost sm" onClick={() => setOpen(e)}><strong>{e.name}</strong></button> },
+          { header: "Músculo", cell: (e) => MUSCLE[e.primary_muscle] },
+          { header: "Material", cell: (e) => e.equipment.map((x) => EQUIPMENT[x]).join(" · ") },
+          { header: "Nivel", cell: (e) => <Badge tone={e.difficulty === 1 ? "success" : e.difficulty === 2 ? "info" : "warning"}>{DIFFICULTY[e.difficulty]}</Badge> },
+          { header: "Origen", cell: (e) => (e.gym_id ? <Badge tone="primary">Propio</Badge> : <span className="muted">TranIA</span>) },
+        ]} />}
+      </Card>
+      {open && <Detail ex={open} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
 export default function Exercises() {
   const { can } = useAuth();
   const [q, setQ] = useState(""); const [muscle, setMuscle] = useState(""); const [equipment, setEquipment] = useState(""); const [diff, setDiff] = useState("");

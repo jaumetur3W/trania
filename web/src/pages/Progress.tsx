@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   api,
   http,
@@ -10,10 +10,11 @@ import {
   type WorkoutSummary,
 } from "../api";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, LineChart, BarChart, Modal, Select, Table } from "../ui";
-import { Loading, dateFmt, dateTimeFmt, useAction } from "./common";
+import { Alert, Badge, Button, Card, LineChart, BarChart, Modal, SegmentedNav, Select, Table, type SegmentItem } from "../ui";
+import { Loading, PageHead, dateFmt, dateTimeFmt, useAction } from "./common";
 import { kg } from "../lib";
 import { ProposalCard } from "./Coach";
+import { BodyMeasurementsView, WellnessRecoveryView } from "./Body";
 
 const KIND: Record<string, { label: string; tone: "success" | "info" | "warning" | "primary" | "neutral" }> = {
   increase_load: { label: "Subir carga", tone: "success" }, maintain: { label: "Mantener", tone: "neutral" }, add_reps: { label: "Más repeticiones", tone: "info" },
@@ -210,5 +211,53 @@ export function ProgressPanel({ base, canResolve }: { base: string; canResolve: 
         { header: "Series", numeric: true, cell: (w) => <span className="num">{w.working_sets}</span> },
         { header: "Volumen", numeric: true, cell: (w) => <span className="num">{Math.round(w.volume_kg)} kg</span> }]} />}</Card>
     </div>
+  );
+}
+
+type ProgressSubTab = "records" | "body" | "recovery";
+
+const PROGRESS_TABS: SegmentItem<ProgressSubTab>[] = [
+  { key: "records", label: "Evolución y Marcas", icon: "activity" },
+  { key: "body", label: "Medidas corporales", icon: "chart" },
+  { key: "recovery", label: "Recuperación y Wellness", icon: "shield" },
+];
+
+/** Pantalla unificada «Progreso» del área de socio. */
+export default function ProgressPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initial = searchParams.get("tab") as ProgressSubTab;
+  const [subTab, setSubTab] = useState<ProgressSubTab>(
+    initial === "body" || initial === "recovery" ? initial : "records"
+  );
+
+  const handleTabChange = (t: ProgressSubTab) => {
+    setSubTab(t);
+    setSearchParams(t === "records" ? {} : { tab: t }, { replace: true });
+  };
+
+  return (
+    <>
+      <PageHead
+        title="Progreso"
+        subtitle={
+          subTab === "records"
+            ? "Evolución de cargas, marcas personales (PRs) e historial de entrenamientos"
+            : subTab === "body"
+            ? "Composición corporal, peso, perímetros y evolución física"
+            : "Recuperación diaria, estado de adaptación y gestión de fatiga"
+        }
+      />
+
+      <SegmentedNav
+        items={PROGRESS_TABS}
+        activeKey={subTab}
+        onChange={handleTabChange}
+        ariaLabel="Subsecciones de progreso"
+      />
+
+      {subTab === "records" && <ProgressPanel base="/me" canResolve={true} />}
+      {subTab === "body" && <BodyMeasurementsView />}
+      {subTab === "recovery" && <WellnessRecoveryView />}
+    </>
   );
 }

@@ -25,6 +25,7 @@ import { color, radius, space } from "../theme/tokens";
 import { fontFamily } from "../theme/typography";
 import { Alert, Badge, Button, Card, Heading, Icon, Muted } from "../ui";
 import { Screen } from "../ui/Screen";
+import { useBrand } from "../brand";
 
 function ProposalBadge({ proposal }: { proposal: AIProposal }) {
   const isValidated = proposal.validation_status === "validated";
@@ -88,6 +89,7 @@ function ProposalBadge({ proposal }: { proposal: AIProposal }) {
 
 export function CoachScreen() {
   const { api } = useSession();
+  const { colors } = useBrand();
   const [status, setStatus] = useState<AIStatusOut | null>(null);
   const [conversations, setConversations] = useState<AIConversationItem[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
@@ -302,11 +304,11 @@ export function CoachScreen() {
                 <Pressable
                   key={c.id}
                   onPress={() => selectConversation(c.id)}
-                  style={[s.convChip, isActive && s.convChipActive]}
+                  style={[s.convChip, isActive && [s.convChipActive, { borderColor: colors.primary, backgroundColor: `${colors.primary}20` }]]}
                 >
                   <Text
                     numberOfLines={1}
-                    style={[s.convChipText, isActive && s.convChipTextActive]}
+                    style={[s.convChipText, isActive && [s.convChipTextActive, { color: colors.primary }]]}
                   >
                     {c.title}
                   </Text>
@@ -315,7 +317,7 @@ export function CoachScreen() {
                     onPress={() => deleteConversation(c.id)}
                     style={{ marginLeft: 6 }}
                   >
-                    <Icon name="trash-2" size={14} tint={isActive ? color["text-primary"] : color["text-secondary"]} />
+                    <Icon name="trash-2" size={14} tint={isActive ? colors.primary : color["text-secondary"]} />
                   </Pressable>
                 </Pressable>
               );
@@ -327,7 +329,7 @@ export function CoachScreen() {
         <Card>
           {loadingConv ? (
             <View style={{ padding: space[6], alignItems: "center" }}>
-              <ActivityIndicator color={color.primary} />
+              <ActivityIndicator color={colors.primary} />
               <Muted style={{ marginTop: space[2] }}>Cargando conversación…</Muted>
             </View>
           ) : (
@@ -339,7 +341,7 @@ export function CoachScreen() {
             >
               {!activeConv || activeConv.messages.length === 0 ? (
                 <View style={s.emptyState}>
-                  <Icon name="cpu" size={32} tint={color.primary} />
+                  <Icon name="cpu" size={32} tint={colors.primary} />
                   <Heading level={3} style={{ textAlign: "center" }}>
                     Hola, soy TranIA Coach
                   </Heading>
@@ -371,14 +373,14 @@ export function CoachScreen() {
                       key={m.id}
                       style={[s.msgContainer, isUser ? s.msgUserContainer : s.msgCoachContainer]}
                     >
-                      <View style={[s.bubble, isUser ? s.bubbleUser : s.bubbleCoach]}>
+                      <View style={[s.bubble, isUser ? [s.bubbleUser, { backgroundColor: colors.primary }] : s.bubbleCoach]}>
                         {!isUser ? (
                           <View style={s.coachHeader}>
-                            <Icon name="zap" size={14} tint={color.primary} />
-                            <Text style={s.coachLabel}>TranIA Coach</Text>
+                            <Icon name="zap" size={14} tint={colors.primary} />
+                            <Text style={[s.coachLabel, { color: colors.primary }]}>TranIA Coach</Text>
                           </View>
                         ) : null}
-                        <Text style={[s.msgText, isUser ? s.msgTextUser : s.msgTextCoach]}>
+                        <Text style={[s.msgText, isUser ? [s.msgTextUser, { color: colors.buttonText }] : s.msgTextCoach]}>
                           {m.content}
                         </Text>
                         {m.proposal ? <ProposalBadge proposal={m.proposal} /> : null}
@@ -391,7 +393,7 @@ export function CoachScreen() {
 
               {sending ? (
                 <View style={s.sendingRow}>
-                  <ActivityIndicator size="small" color={color.primary} />
+                  <ActivityIndicator size="small" color={colors.primary} />
                   <Muted style={{ fontSize: 13 }}>TranIA Coach está analizando tus datos…</Muted>
                 </View>
               ) : null}
@@ -439,7 +441,7 @@ export function CoachScreen() {
             <Heading level={2}>Explicación de tu rutina</Heading>
             {explainingRoutine ? (
               <View style={{ padding: space[4], alignItems: "center" }}>
-                <ActivityIndicator color={color.primary} />
+                <ActivityIndicator color={colors.primary} />
                 <Muted style={{ marginTop: space[2] }}>Analizando periodización deportiva…</Muted>
               </View>
             ) : routineData ? (

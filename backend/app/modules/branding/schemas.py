@@ -23,6 +23,7 @@ class BrandingBase(BaseModel):
     text_secondary_color: str = Field(default="#87939C", max_length=20)
     button_primary_color: str = Field(default="#B7F529", max_length=20)
     button_primary_text_color: str = Field(default="#101418", max_length=20)
+    extra_settings: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator(
         "primary_color",
@@ -61,6 +62,7 @@ class BrandingUpdate(BaseModel):
     text_secondary_color: str | None = Field(default=None, max_length=20)
     button_primary_color: str | None = Field(default=None, max_length=20)
     button_primary_text_color: str | None = Field(default=None, max_length=20)
+    extra_settings: dict[str, Any] | None = None
 
     @field_validator(
         "primary_color",
@@ -116,6 +118,7 @@ class BrandingOut(BaseModel):
     is_active: bool = True
     is_custom: bool = False
     contrast_report: dict[str, Any] | None = None
+    extra_settings: dict[str, Any] = Field(default_factory=dict)
 
 
 class ContrastCheckIn(BaseModel):

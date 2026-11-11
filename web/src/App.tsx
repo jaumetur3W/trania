@@ -25,6 +25,7 @@ import GymSubscription from "./pages/GymSubscription";
 import { CheckoutResult, DevCheckout, MemberSubscriptions } from "./pages/Subscriptions";
 import UserOnboardingWizard from "./pages/UserOnboardingWizard";
 import ActivateAccount from "./pages/ActivateAccount";
+import ProgressPage from "./pages/Progress";
 
 const ADMIN_NAV: NavItem[] = [
   { to: "/", label: "Panel", icon: "dashboard", permission: "dashboard:read" },
@@ -44,10 +45,8 @@ const ADMIN_NAV: NavItem[] = [
 const MEMBER_NAV: NavItem[] = [
   { to: "/", label: "Inicio", icon: "home" },
   { to: "/training", label: "Entrenar", icon: "dumbbell" },
+  { to: "/progress", label: "Progreso", icon: "activity" },
   { to: "/coach", label: "Coach", icon: "sparkles" },
-  { to: "/body", label: "Cuerpo", icon: "activity" },
-  { to: "/classes", label: "Clases", icon: "calendar" },
-  { to: "/subscriptions", label: "Suscripciones", icon: "tag" },
   { to: "/profile", label: "Perfil", icon: "user" },
 ];
 
@@ -110,13 +109,14 @@ export default function App() {
           <Route path="/" element={<MemberHome />} />
           <Route path="/training" element={<MyTraining />} />
           <Route path="/training/session/:logId" element={<WorkoutRunner />} />
+          <Route path="/progress" element={<ProgressPage />} />
           <Route path="/coach" element={<CoachPage />} />
           <Route path="/classes" element={<MemberClasses />} />
           <Route path="/subscriptions" element={<MemberSubscriptions />} />
           <Route path="/checkout/dev/:id" element={<DevCheckout />} />
           <Route path="/checkout/result" element={<CheckoutResult />} />
-          <Route path="/body" element={<Body />} />
-          <Route path="/wellness" element={<Body />} />
+          <Route path="/body" element={<ProgressPage />} />
+          <Route path="/wellness" element={<ProgressPage />} />
           <Route path="/profile" element={<MemberProfile />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

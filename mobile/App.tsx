@@ -12,10 +12,9 @@ import { BrandProvider, useBrand } from "./src/brand";
 import { LoginScreen } from "./src/screens/Login";
 import { HomeScreen } from "./src/screens/Home";
 import { TrainScreen } from "./src/screens/Train";
-import { ClassesScreen } from "./src/screens/Classes";
-import { SubscriptionsScreen } from "./src/screens/Subscriptions";
-import { ProfileScreen } from "./src/screens/Profile";
+import { ProgressScreen } from "./src/screens/Progress";
 import { CoachScreen } from "./src/screens/Coach";
+import { ProfileScreen } from "./src/screens/Profile";
 import { Icon, type IconName } from "./src/ui";
 import { color } from "./src/theme/tokens";
 import { fontFamily } from "./src/theme/typography";
@@ -25,9 +24,8 @@ const Tab = createBottomTabNavigator();
 const tabs: { name: string; label: string; icon: IconName; component: () => React.JSX.Element }[] = [
   { name: "Inicio", label: "Inicio", icon: "home", component: HomeScreen },
   { name: "Entrenar", label: "Entrenar", icon: "activity", component: TrainScreen },
+  { name: "Progreso", label: "Progreso", icon: "trending-up", component: ProgressScreen },
   { name: "Coach", label: "Coach", icon: "cpu", component: CoachScreen },
-  { name: "Clases", label: "Clases", icon: "calendar", component: ClassesScreen },
-  { name: "Suscripciones", label: "Suscripciones", icon: "credit-card", component: SubscriptionsScreen },
   { name: "Perfil", label: "Perfil", icon: "user", component: ProfileScreen },
 ];
 
@@ -38,8 +36,15 @@ function Tabs() {
     <Tab.Navigator screenOptions={{
       headerShown: false,
       tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.muted,
-      tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, height: 60 + insets.bottom, paddingTop: 6 },
-      tabBarLabelStyle: { fontFamily: fontFamily.bodyMedium, fontSize: 11 },
+      tabBarStyle: {
+        backgroundColor: colors.surface,
+        borderTopColor: colors.border,
+        height: 58 + insets.bottom,
+        paddingTop: 5,
+        paddingBottom: Math.max(insets.bottom, 6),
+      },
+      tabBarItemStyle: { paddingVertical: 2 },
+      tabBarLabelStyle: { fontFamily: fontFamily.bodyMedium, fontSize: 11, letterSpacing: -0.01 },
     }}>
       {tabs.map((t) => (
         <Tab.Screen key={t.name} name={t.name} component={t.component}

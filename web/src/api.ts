@@ -257,6 +257,15 @@ export interface ContrastCheckResult {
   warning: string | null;
 }
 
+export interface BrandingExtraSettings {
+  border_radius?: "sharp" | "rounded" | "pill";
+  logo_size?: "sm" | "md" | "lg";
+  font_family?: "space_grotesk" | "inter" | "system";
+  button_style?: "solid" | "rounded" | "pill";
+  preset_name?: string;
+  [key: string]: unknown;
+}
+
 export interface Branding {
   id?: string;
   gym_id?: string;
@@ -283,6 +292,7 @@ export interface Branding {
   is_active: boolean;
   is_custom: boolean;
   contrast_report?: ContrastReport | null;
+  extra_settings?: BrandingExtraSettings;
 }
 
 /* ---------- Tipos de dominio usados por la UI ---------- */

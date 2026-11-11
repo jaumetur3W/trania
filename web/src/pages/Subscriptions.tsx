@@ -8,7 +8,7 @@ import { Loading, PageHead, dateFmt, dateTimeFmt, packSavings, useAction } from 
 import { CATEGORY } from "./Plans";
 
 /** Suscripciones del socio: lo que tiene vigente y lo que puede contratar online. */
-export function MemberSubscriptions() {
+export function MemberSubscriptions({ embedded = false }: { embedded?: boolean }) {
   const ms = useApi<Membership[]>("/me/memberships");
   const plans = useApi<Plan[]>("/plans");
   const act = useAction();
@@ -34,7 +34,7 @@ export function MemberSubscriptions() {
   const statusLabel = { active: "Vigente", upcoming: "Próxima", cancelling: "Baja programada" } as const;
   return (
     <>
-      <PageHead title="Suscripciones" subtitle="Contrata o renueva online" />
+      {!embedded && <PageHead title="Suscripciones" subtitle="Contrata o renueva online" />}
       <Loading error={ms.error ?? plans.error} loading={ms.loading || plans.loading} />
       {act.error && <Alert tone="danger">{act.error}</Alert>}
       {current.length > 0 && <div className="grid kpis">{current.map((m) => (

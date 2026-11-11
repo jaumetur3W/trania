@@ -1,24 +1,57 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { Alert, Badge, Button, Card, Chip, Empty, Field, Heading, Input, Loading, Muted, ProgressBar, StatCard } from "../ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Chip,
+  Empty,
+  Field,
+  Heading,
+  Input,
+  Loading,
+  Muted,
+  ProgressBar,
+  SegmentedNav,
+  StatCard,
+  type SegmentItem,
+} from "../ui";
 import { Screen } from "../ui/Screen";
 import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
 import { dateFmt } from "../lib/format";
 import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE, ROLE } from "../lib/labels";
-import { color, space } from "../theme/tokens";
-import { Pressable, Text } from "react-native";
+import { useBrand } from "../brand";
+import { color, radius, space } from "../theme/tokens";
 import { fontFamily } from "../theme/typography";
-import type { PlanSession, SportProfile, SportProfileInput, WorkoutLog, WorkoutPlan } from "../api";
+import type { ExerciseCatalogItem, PlanSession, SportProfile, SportProfileInput, WorkoutLog, WorkoutPlan } from "../api";
 import { WorkoutRunner } from "./WorkoutRunner";
+import { ClassesView } from "./Classes";
 
 export const MEDICAL_NOTICE = "Las rutinas son orientativas y no sustituyen a un profesional sanitario. TranIA no realiza diagnósticos.";
 
-/** Convierte el formulario (texto) en el cuerpo del PUT. Devuelve un error si algo no es válido. */
+type TrainSubTab = "routine" | "classes" | "catalog";
+
+const TRAIN_TABS: SegmentItem<TrainSubTab>[] = [
+  { key: "routine", label: "Mis rutinas", icon: "activity" },
+  { key: "classes", label: "Clases y actividades", icon: "calendar" },
+  { key: "catalog", label: "Catálogo ejercicios", icon: "database" },
+];
+
 export function buildProfileInput(f: {
-  goal: string; experience_level: string; days_per_week: string; session_minutes: string; equipment: string[]; limitations: string[];
-  limitations_note: string; height_cm: string; weight_kg: string; sports_history: string; consent: boolean;
+  goal: string;
+  experience_level: string;
+  days_per_week: string;
+  session_minutes: string;
+  equipment: string[];
+  limitations: string[];
+  limitations_note: string;
+  height_cm: string;
+  weight_kg: string;
+  sports_history: string;
+  consent: boolean;
 }): { ok: true; body: SportProfileInput } | { ok: false; error: string } {
   const days = Number(f.days_per_week), mins = Number(f.session_minutes);
   if (!f.consent) return { ok: false, error: "Debes dar tu consentimiento para tratar tus datos de salud." };
@@ -26,35 +59,65 @@ export function buildProfileInput(f: {
   if (!Number.isInteger(mins) || mins < 15 || mins > 240) return { ok: false, error: "Los minutos por sesión deben estar entre 15 y 240." };
   const num = (v: string) => (v.trim() ? Number(v.replace(",", ".")) : null);
   const h = num(f.height_cm), w = num(f.weight_kg);
-  if ((h !== null && (Number.isNaN(h) || h < 80 || h > 250)) || (w !== null && (Number.isNaN(w) || w < 25 || w > 400))) return { ok: false, error: "Revisa la altura (80–250 cm) y el peso (25–400 kg)." };
-  return { ok: true, body: {
-    goal: f.goal, experience_level: f.experience_level, days_per_week: days, session_minutes: mins, equipment: f.equipment, limitations: f.limitations,
-    limitations_note: f.limitations_note.trim() || null, height_cm: h, weight_kg: w, sports_history: f.sports_history.trim() || null, health_data_consent: true,
-  } };
+  if ((h !== null && (Number.isNaN(h) || h < 80 || h > 250)) || (w !== null && (Number.isNaN(w) || w < 25 || w > 400))) {
+    return { ok: false, error: "Revisa la altura (80–250 cm) y el peso (25–400 kg)." };
+  }
+  return {
+    ok: true,
+    body: {
+      goal: f.goal,
+      experience_level: f.experience_level,
+      days_per_week: days,
+      session_minutes: mins,
+      equipment: f.equipment,
+      limitations: f.limitations,
+      limitations_note: f.limitations_note.trim() || null,
+      height_cm: h,
+      weight_kg: w,
+      sports_history: f.sports_history.trim() || null,
+      health_data_consent: true,
+    },
+  };
 }
 
 function Chips({ options, value, onToggle, radio }: { options: Record<string, string>; value: string[]; onToggle: (k: string) => void; radio?: boolean }) {
-  return <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>{Object.entries(options).map(([k, v]) => <Chip key={k} label={v} radio={radio} selected={value.includes(k)} onPress={() => onToggle(k)} />)}</View>;
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
+      {Object.entries(options).map(([k, v]) => (
+        <Chip key={k} label={v} radio={radio} selected={value.includes(k)} onPress={() => onToggle(k)} />
+      ))}
+    </View>
+  );
 }
 
 function ProfileForm({ profile, onSaved, onCancel }: { profile: SportProfile | null; onSaved: () => void; onCancel?: () => void }) {
   const { api } = useSession();
+  const { colors } = useBrand();
   const [f, setF] = useState({
-    goal: profile?.goal ?? "hypertrophy", experience_level: profile?.experience_level ?? "beginner",
-    days_per_week: String(profile?.days_per_week ?? 3), session_minutes: String(profile?.session_minutes ?? 60),
-    equipment: profile?.equipment ?? Object.keys(EQUIPMENT), limitations: profile?.limitations ?? [],
-    limitations_note: profile?.limitations_note ?? "", height_cm: profile?.height_cm?.toString() ?? "", weight_kg: profile?.weight_kg?.toString() ?? "",
-    sports_history: profile?.sports_history ?? "", consent: Boolean(profile),
+    goal: profile?.goal ?? "hypertrophy",
+    experience_level: profile?.experience_level ?? "beginner",
+    days_per_week: String(profile?.days_per_week ?? 3),
+    session_minutes: String(profile?.session_minutes ?? 60),
+    equipment: profile?.equipment ?? Object.keys(EQUIPMENT),
+    limitations: profile?.limitations ?? [],
+    limitations_note: profile?.limitations_note ?? "",
+    height_cm: profile?.height_cm?.toString() ?? "",
+    weight_kg: profile?.weight_kg?.toString() ?? "",
+    sports_history: profile?.sports_history ?? "",
+    consent: Boolean(profile),
   });
   const [localErr, setLocalErr] = useState<string | null>(null);
   const act = useAction();
-  const toggle = (key: "equipment" | "limitations", v: string) => setF((p) => ({ ...p, [key]: p[key].includes(v) ? p[key].filter((x) => x !== v) : [...p[key], v] }));
+  const toggle = (key: "equipment" | "limitations", v: string) =>
+    setF((p) => ({ ...p, [key]: p[key].includes(v) ? p[key].filter((x) => x !== v) : [...p[key], v] }));
+
   const submit = async () => {
     const r = buildProfileInput(f);
     if (!r.ok) { setLocalErr(r.error); return; }
     setLocalErr(null);
     if (await act.run(() => api.saveSportProfile(r.body))) onSaved();
   };
+
   return (
     <View style={{ gap: space[4] }}>
       <Field label="Objetivo"><Chips radio options={GOALS} value={[f.goal]} onToggle={(k) => setF({ ...f, goal: k })} /></Field>
@@ -64,17 +127,30 @@ function ProfileForm({ profile, onSaved, onCancel }: { profile: SportProfile | n
       <Input label="Altura (cm, opcional)" keyboardType="decimal-pad" value={f.height_cm} onChangeText={(v) => setF({ ...f, height_cm: v })} />
       <Input label="Peso (kg, opcional)" keyboardType="decimal-pad" value={f.weight_kg} onChangeText={(v) => setF({ ...f, weight_kg: v })} />
       <Field label="Material disponible"><Chips options={EQUIPMENT} value={f.equipment} onToggle={(k) => toggle("equipment", k)} /></Field>
-      <Field label="Zonas con molestias o limitaciones (se evitarán ejercicios que las carguen)"><Chips options={JOINTS} value={f.limitations} onToggle={(k) => toggle("limitations", k)} /></Field>
+      <Field label="Zonas con molestias o limitaciones"><Chips options={JOINTS} value={f.limitations} onToggle={(k) => toggle("limitations", k)} /></Field>
       <Input label="Notas sobre limitaciones" value={f.limitations_note} onChangeText={(v) => setF({ ...f, limitations_note: v })} />
       <Input label="Historial deportivo" multiline value={f.sports_history} onChangeText={(v) => setF({ ...f, sports_history: v })} />
       <Pressable
-        accessibilityRole="checkbox" accessibilityState={{ checked: f.consent }} onPress={() => setF({ ...f, consent: !f.consent })}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: f.consent }}
+        onPress={() => setF({ ...f, consent: !f.consent })}
         style={{ flexDirection: "row", gap: space[3], minHeight: 44, alignItems: "center" }}
       >
-        <View style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: f.consent ? color.primary : color.border, backgroundColor: f.consent ? color.primary : "transparent", alignItems: "center", justifyContent: "center" }}>
-          {f.consent ? <Text style={{ color: color["primary-contrast"], fontFamily: fontFamily.bodyBold }}>✓</Text> : null}
+        <View
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: 8,
+            borderWidth: 2,
+            borderColor: f.consent ? colors.primary : color.border,
+            backgroundColor: f.consent ? colors.primary : "transparent",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          {f.consent ? <Text style={{ color: colors.buttonText, fontFamily: fontFamily.bodyBold }}>✓</Text> : null}
         </View>
-        <Text style={{ flex: 1, color: color["text-primary"], fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20 }}>
+        <Text style={{ flex: 1, color: colors.text, fontFamily: fontFamily.body, fontSize: 14, lineHeight: 20 }}>
           Consiento el tratamiento de mis datos de salud (peso, altura, limitaciones) para personalizar mi entrenamiento.
         </Text>
       </Pressable>
@@ -89,15 +165,18 @@ function ProfileForm({ profile, onSaved, onCancel }: { profile: SportProfile | n
 const range = (a: number, b: number) => (a === b ? String(a) : `${a}–${b}`);
 
 function SessionCard({ s, onStart }: { s: PlanSession; onStart?: () => void }) {
+  const { colors } = useBrand();
   return (
     <Card title={`Día ${s.day_index} · ${s.name}`} action={<Muted>{s.est_minutes} min</Muted>}>
       {s.exercises.map((e, i) => (
-        <View key={`${e.exercise_name}-${i}`} style={{ gap: 2 }} accessible accessibilityLabel={`${e.exercise_name}, ${e.sets} series de ${range(e.reps_min, e.reps_max)} repeticiones, descanso ${e.rest_seconds} segundos, RIR ${e.rir_target}`}>
+        <View key={`${e.exercise_name}-${i}`} style={{ gap: 2 }} accessible accessibilityLabel={`${e.exercise_name}, ${e.sets} series de ${range(e.reps_min, e.reps_max)} repeticiones`}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[2], alignItems: "center" }}>
-            <Text style={{ flex: 1, color: color["text-primary"], fontFamily: fontFamily.bodyBold, fontSize: 15 }}>{e.exercise_name}</Text>
+            <Text style={{ flex: 1, color: colors.text, fontFamily: fontFamily.bodyBold, fontSize: 15 }}>{e.exercise_name}</Text>
             <Badge tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>{ROLE[e.role] ?? e.role}</Badge>
           </View>
-          <Muted><Text style={{ color: color["text-primary"], fontFamily: fontFamily.heading }}>{e.sets} × {range(e.reps_min, e.reps_max)}</Text> · descanso {e.rest_seconds}s · RIR {e.rir_target}</Muted>
+          <Muted>
+            <Text style={{ color: colors.text, fontFamily: fontFamily.heading }}>{e.sets} × {range(e.reps_min, e.reps_max)}</Text> · descanso {e.rest_seconds}s · RIR {e.rir_target}
+          </Muted>
         </View>
       ))}
       {onStart ? (
@@ -111,10 +190,15 @@ function SessionCard({ s, onStart }: { s: PlanSession; onStart?: () => void }) {
 
 export function PlanView({ plan, onStartSession }: { plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void }) {
   const nav = useNavigation<any>();
+  const { colors } = useBrand();
+
   return (
     <View style={{ gap: space[4] }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[3], alignItems: "center" }}>
-        <View style={{ flex: 1 }}><Heading level={2}>{plan.name}</Heading><Muted>Generada el {dateFmt(plan.created_at)}</Muted></View>
+        <View style={{ flex: 1 }}>
+          <Heading level={2}>{plan.name}</Heading>
+          <Muted>Generada el {dateFmt(plan.created_at)}</Muted>
+        </View>
         <Badge tone={plan.status === "active" ? "success" : "neutral"}>{plan.status === "active" ? "Activa" : "Archivada"}</Badge>
       </View>
       <Button
@@ -135,23 +219,98 @@ export function PlanView({ plan, onStartSession }: { plan: WorkoutPlan; onStartS
       <Card title="Series semanales por músculo">
         {Object.entries(plan.weekly_sets).map(([m, v]) => (
           <View key={m} style={{ gap: 6 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text style={{ color: color["text-primary"], fontFamily: fontFamily.body }}>{MUSCLE[m] ?? m}</Text><Text style={{ color: color["text-primary"], fontFamily: fontFamily.heading }}>{v}</Text></View>
+            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+              <Text style={{ color: colors.text, fontFamily: fontFamily.body }}>{MUSCLE[m] ?? m}</Text>
+              <Text style={{ color: colors.text, fontFamily: fontFamily.heading }}>{v}</Text>
+            </View>
             <ProgressBar tone="info" label={`Series de ${MUSCLE[m] ?? m}`} value={v} max={20} />
           </View>
         ))}
       </Card>
       <Card title="¿Por qué esta rutina?">
-        {plan.rationale.length === 0 ? <Muted>Sin explicación disponible.</Muted> : plan.rationale.map((d, i) => (
-          <View key={i} style={{ flexDirection: "row", gap: space[2] }}><Text style={{ color: color.primary }}>•</Text><Text style={{ flex: 1, color: color["text-primary"], fontFamily: fontFamily.body, lineHeight: 21 }}>{d.message}</Text></View>
-        ))}
+        {plan.rationale.length === 0 ? (
+          <Muted>Sin explicación disponible.</Muted>
+        ) : (
+          plan.rationale.map((d, i) => (
+            <View key={i} style={{ flexDirection: "row", gap: space[2] }}>
+              <Text style={{ color: colors.primary }}>•</Text>
+              <Text style={{ flex: 1, color: colors.text, fontFamily: fontFamily.body, lineHeight: 21 }}>
+                {d.message}
+              </Text>
+            </View>
+          ))
+        )}
       </Card>
-      {plan.warnings.map((w, i) => <Alert key={i} tone={i === plan.warnings.length - 1 ? "info" : "warning"}>{w}</Alert>)}
+      {plan.warnings.map((w, i) => (
+        <Alert key={i} tone={i === plan.warnings.length - 1 ? "info" : "warning"}>{w}</Alert>
+      ))}
+    </View>
+  );
+}
+
+function ExerciseCatalogView() {
+  const { api } = useSession();
+  const { colors } = useBrand();
+  const [selectedMuscle, setSelectedMuscle] = useState<string>("");
+  const catalog = useLoad(() => api.exercisesCatalog(selectedMuscle || undefined), [api, selectedMuscle]);
+
+  const muscles: Record<string, string> = {
+    "": "Todos",
+    chest: "Pecho",
+    back: "Espalda",
+    quads: "Cuádriceps",
+    hamstrings: "Isquios",
+    glutes: "Glúteos",
+    shoulders: "Hombros",
+    biceps: "Bíceps",
+    triceps: "Tríceps",
+    core: "Core",
+  };
+
+  return (
+    <View style={{ gap: space[3] }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
+        {Object.entries(muscles).map(([k, label]) => (
+          <Chip
+            key={k}
+            label={label}
+            selected={selectedMuscle === k}
+            onPress={() => setSelectedMuscle(k)}
+          />
+        ))}
+      </View>
+
+      {catalog.loading && !catalog.data ? (
+        <Loading />
+      ) : !catalog.data || catalog.data.length === 0 ? (
+        <Card><Empty icon="database">No se encontraron ejercicios con el filtro seleccionado.</Empty></Card>
+      ) : (
+        catalog.data.map((ex) => (
+          <Card key={ex.id}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: space[2] }}>
+              <Heading level={3} style={{ flex: 1 }}>{ex.name}</Heading>
+              <Badge tone="primary">{MUSCLE[ex.primary_muscle] ?? ex.primary_muscle}</Badge>
+            </View>
+            <Muted style={{ marginTop: 4 }}>
+              Patrón: {ex.movement_pattern} · Material: {ex.equipment.map((eq) => EQUIPMENT[eq] ?? eq).join(", ")}
+            </Muted>
+            {ex.secondary_muscles.length > 0 && (
+              <Muted style={{ fontSize: 12 }}>
+                Músculos secundarios: {ex.secondary_muscles.map((sm) => MUSCLE[sm] ?? sm).join(", ")}
+              </Muted>
+            )}
+          </Card>
+        ))
+      )}
     </View>
   );
 }
 
 export function TrainScreen() {
   const { api } = useSession();
+  const { colors } = useBrand();
+  const [subTab, setSubTab] = useState<TrainSubTab>("routine");
+
   const profile = useLoad(() => api.sportProfile(), [api]);
   const plans = useLoad(() => api.workoutPlans(), [api]);
   const currentWorkout = useLoad(() => api.currentWorkout(), [api]);
@@ -160,11 +319,23 @@ export function TrainScreen() {
   const [editing, setEditing] = useState(false);
   const [activeWorkoutId, setActiveWorkoutId] = useState<string | null>(null);
   const act = useAction();
-  const generate = async () => { if (await act.run(() => api.generatePlan())) { await plans.reload(); await full.reload(); } };
+
+  const generate = async () => {
+    if (await act.run(() => api.generatePlan())) {
+      await plans.reload();
+      await full.reload();
+    }
+  };
   const noProfile = !profile.loading && !profile.error && profile.data === null;
   const p = profile.data;
   const plan = full.data;
-  const refresh = () => { void profile.reload(); void plans.reload(); void full.reload(); void currentWorkout.reload(); };
+
+  const refresh = () => {
+    void profile.reload();
+    void plans.reload();
+    void full.reload();
+    void currentWorkout.reload();
+  };
 
   const startSession = async (s: PlanSession) => {
     let created: WorkoutLog | null = null;
@@ -180,7 +351,7 @@ export function TrainScreen() {
   return (
     <Screen
       title={activeWorkoutId ? "Entrenando" : "Entrenar"}
-      subtitle={activeWorkoutId ? "Sesión en curso" : "Tu plan personalizado"}
+      subtitle={activeWorkoutId ? "Sesión en curso" : "Tu actividad deportiva"}
       onRefresh={refresh}
       refreshing={plans.loading && !!plans.data}
     >
@@ -197,63 +368,85 @@ export function TrainScreen() {
             void currentWorkout.reload();
           }}
         />
-      ) : profile.loading && !profile.data && !profile.error ? (
-        <Loading />
-      ) : profile.error ? (
-        <Alert tone="danger">{profile.error}</Alert>
-      ) : editing || noProfile ? (
-        <Card title={noProfile ? "Cuéntanos sobre ti" : "Editar perfil"}>
-          <ProfileForm
-            profile={p}
-            onSaved={() => {
-              setEditing(false);
-              void profile.reload();
-            }}
-            onCancel={editing ? () => setEditing(false) : undefined}
-          />
-        </Card>
-      ) : p ? (
+      ) : (
         <>
-          {currentWorkout.data ? (
-            <Card title="Sesión en curso" style={{ borderColor: color.primary, borderWidth: 1 }}>
-              <View style={{ gap: space[2] }}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <Text style={{ color: color["text-primary"], fontFamily: fontFamily.bodyBold, fontSize: 16 }}>
-                    {currentWorkout.data.session_name}
-                  </Text>
-                  <Badge tone="primary">En progreso</Badge>
-                </View>
-                <Muted>Tienes una sesión abierta. Continúa registrando tus series.</Muted>
-                <Button
-                  size="md"
-                  icon="play"
-                  onPress={() => setActiveWorkoutId(currentWorkout.data!.id)}
-                >
-                  Continuar entrenamiento
-                </Button>
-              </View>
-            </Card>
-          ) : null}
+          <SegmentedNav items={TRAIN_TABS} activeKey={subTab} onChange={setSubTab} ariaLabel="Subsecciones de entrenamiento" />
 
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3] }}>
-            <StatCard tone="accent" label="Objetivo" value={GOALS[p.goal] ?? p.goal} />
-            <StatCard label="Experiencia" value={LEVELS[p.experience_level] ?? p.experience_level} />
-            <StatCard tone="info" label="Disponibilidad" value={`${p.days_per_week} d`} hint={`${p.session_minutes} min por sesión`} />
-            <StatCard label="Limitaciones" value={p.limitations.length || "—"} hint={p.limitations.map((l) => JOINTS[l] ?? l).join(", ") || undefined} />
-          </View>
-          <Button icon="activity" busy={act.busy} onPress={() => void generate()}>{plan ? "Regenerar mi rutina" : "Generar mi rutina"}</Button>
-          <Button variant="secondary" icon="edit-2" onPress={() => setEditing(true)}>Editar perfil</Button>
-          {plan ? <Muted>La rutina activa actual se archivará al regenerar.</Muted> : null}
-          {act.error ? <Alert tone="danger">{act.error}</Alert> : null}
-          {plans.error ? <Alert tone="danger">{plans.error}</Alert> : null}
-          {full.loading && !plan && activeId ? <Loading /> : plan ? (
-            <PlanView plan={plan} onStartSession={startSession} />
-          ) : (
-            <Card><Empty icon="clipboard">Aún no tienes rutina. Genera la primera con el botón de arriba.</Empty></Card>
+          {subTab === "routine" && (
+            <>
+              {profile.loading && !profile.data && !profile.error ? (
+                <Loading />
+              ) : profile.error ? (
+                <Alert tone="danger">{profile.error}</Alert>
+              ) : editing || noProfile ? (
+                <Card title={noProfile ? "Cuéntanos sobre ti" : "Editar perfil"}>
+                  <ProfileForm
+                    profile={p}
+                    onSaved={() => {
+                      setEditing(false);
+                      void profile.reload();
+                    }}
+                    onCancel={editing ? () => setEditing(false) : undefined}
+                  />
+                </Card>
+              ) : p ? (
+                <View style={{ gap: space[4] }}>
+                  {currentWorkout.data ? (
+                    <Card title="Sesión en curso" style={{ borderColor: colors.primary, borderWidth: 1 }}>
+                      <View style={{ gap: space[2] }}>
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                          <Text style={{ color: colors.text, fontFamily: fontFamily.bodyBold, fontSize: 16 }}>
+                            {currentWorkout.data.session_name}
+                          </Text>
+                          <Badge tone="primary">En progreso</Badge>
+                        </View>
+                        <Muted>Tienes una sesión abierta. Continúa registrando tus series.</Muted>
+                        <Button
+                          size="md"
+                          icon="play"
+                          onPress={() => setActiveWorkoutId(currentWorkout.data!.id)}
+                        >
+                          Continuar entrenamiento
+                        </Button>
+                      </View>
+                    </Card>
+                  ) : null}
+
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3] }}>
+                    <StatCard tone="accent" label="Objetivo" value={GOALS[p.goal] ?? p.goal} />
+                    <StatCard label="Experiencia" value={LEVELS[p.experience_level] ?? p.experience_level} />
+                    <StatCard tone="info" label="Disponibilidad" value={`${p.days_per_week} d`} hint={`${p.session_minutes} min por sesión`} />
+                    <StatCard label="Limitaciones" value={p.limitations.length || "—"} hint={p.limitations.map((l) => JOINTS[l] ?? l).join(", ") || undefined} />
+                  </View>
+
+                  <Button icon="activity" busy={act.busy} onPress={() => void generate()}>
+                    {plan ? "Regenerar mi rutina" : "Generar mi rutina"}
+                  </Button>
+                  <Button variant="secondary" icon="edit-2" onPress={() => setEditing(true)}>
+                    Editar perfil
+                  </Button>
+                  {plan ? <Muted>La rutina activa actual se archivará al regenerar.</Muted> : null}
+                  {act.error ? <Alert tone="danger">{act.error}</Alert> : null}
+                  {plans.error ? <Alert tone="danger">{plans.error}</Alert> : null}
+
+                  {full.loading && !plan && activeId ? (
+                    <Loading />
+                  ) : plan ? (
+                    <PlanView plan={plan} onStartSession={startSession} />
+                  ) : (
+                    <Card><Empty icon="clipboard">Aún no tienes rutina. Genera la primera con el botón de arriba.</Empty></Card>
+                  )}
+                  <Alert tone="info">{MEDICAL_NOTICE}</Alert>
+                </View>
+              ) : null}
+            </>
           )}
-          <Alert tone="info">{MEDICAL_NOTICE}</Alert>
+
+          {subTab === "classes" && <ClassesView />}
+
+          {subTab === "catalog" && <ExerciseCatalogView />}
         </>
-      ) : null}
+      )}
     </Screen>
   );
 }

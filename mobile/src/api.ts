@@ -229,8 +229,50 @@ export interface Branding {
   button_primary_text_color: string;
   welcome_title: string | null;
   welcome_subtitle: string | null;
+  extra_settings?: Record<string, any>;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface RecordRow {
+  exercise_id: string;
+  exercise_name: string;
+  kind: "max_weight" | "est_1rm" | "max_reps" | string;
+  value: number;
+  reps: number;
+  weight_kg: number;
+  achieved_at: string;
+}
+
+export interface Measurement {
+  id: string;
+  measured_on: string;
+  weight_kg: number | null;
+  waist_cm: number | null;
+  hip_cm: number | null;
+  neck_cm: number | null;
+  body_fat_pct: number | null;
+}
+
+export interface BodySummary {
+  latest: Measurement | null;
+  height_cm: number | null;
+  bmi: number | null;
+  waist_hip_ratio: number | null;
+  est_body_fat_pct: number | null;
+  weight_change_30d: number | null;
+  weight_trend_per_week: number | null;
+  goal_feedback: string;
+  disclaimer: string;
+}
+
+export interface ExerciseCatalogItem {
+  id: string;
+  name: string;
+  primary_muscle: string;
+  secondary_muscles: string[];
+  equipment: string[];
+  movement_pattern: string;
 }
 
 export interface AIStatusOut {
@@ -387,6 +429,21 @@ export function createClient(opts: ClientOptions = {}) {
     saveDailyCheckin: (c: CheckinInput) => request<RecoveryCheckin>("/me/recovery", send("PUT", c)),
     async autoregulation(): Promise<AutoregulationAdjustment | null> {
       try { return await request<AutoregulationAdjustment>("/me/autoregulation"); } catch (e) { if (e instanceof ApiError && (e.status === 404 || e.status === 409)) return null; throw e; }
+    },
+    records: () => request<RecordRow[]>("/me/records"),
+    recommendations: (status = "pending") =>
+      request<Recommendation[]>(`/me/recommendations${status ? `?status=${status}` : ""}`),
+    async bodySummary(): Promise<BodySummary | null> {
+      try { return await request<BodySummary>("/me/body-summary"); } catch (e) { if (e instanceof ApiError && (e.status === 404 || e.status === 409)) return null; throw e; }
+    },
+    measurements: (limit = 10) => request<Measurement[]>(`/me/measurements?limit=${limit}`),
+    saveMeasurement: (data: Partial<Measurement>) => request<Measurement>("/me/measurements", send("PUT", data)),
+    exercisesCatalog: (muscle?: string, equipment?: string) => {
+      const q = new URLSearchParams();
+      if (muscle) q.set("muscle", muscle);
+      if (equipment) q.set("equipment", equipment);
+      const qs = q.toString();
+      return request<ExerciseCatalogItem[]>(`/exercises${qs ? `?${qs}` : ""}`);
     },
 
     checkout: (planId: string) => request<Checkout>("/me/checkout", send("POST", { plan_id: planId })),

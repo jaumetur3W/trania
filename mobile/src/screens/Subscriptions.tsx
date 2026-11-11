@@ -1,29 +1,33 @@
-import { useEffect, useState } from "react";
-import { Modal, View } from "react-native";
+import { useState } from "react";
+import { Modal, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { Alert, Badge, Button, Card, Empty, Heading, Loading, Muted, StatCard } from "../ui";
 import { Screen } from "../ui/Screen";
 import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
-import { checkoutKind, pollCheckout } from "../lib/checkout";
+import { checkoutKind } from "../lib/checkout";
 import { membershipState } from "../lib/membership";
 import { dateFmt, money } from "../lib/format";
 import { CATEGORY } from "../lib/labels";
-import { Text } from "react-native";
+import { useBrand } from "../brand";
 import { color, space } from "../theme/tokens";
 import { fontFamily } from "../theme/typography";
 import type { Checkout, Plan } from "../api";
 
 type Flow = { step: "sim"; checkout: Checkout } | { step: "result"; id: string } | null;
 
-export function SubscriptionsScreen() {
+export function SubscriptionsView() {
   const { api } = useSession();
+  const { colors } = useBrand();
   const ms = useLoad(() => api.memberships(), [api]);
   const plans = useLoad(() => api.plans(), [api]);
   const act = useAction();
   const [flow, setFlow] = useState<Flow>(null);
 
-  const current = (ms.data ?? []).filter((m) => { const s = membershipState(m); return s === "active" || s === "upcoming"; });
+  const current = (ms.data ?? []).filter((m) => {
+    const s = membershipState(m);
+    return s === "active" || s === "upcoming";
+  });
   const planName = (id: string) => plans.data?.find((p) => p.id === id)?.name ?? "Suscripción";
 
   const buy = async (plan: Plan) => {
@@ -36,49 +40,86 @@ export function SubscriptionsScreen() {
     else if (kind === "external" && created.checkout_url) {
       try { await WebBrowser.openBrowserAsync(created.checkout_url); } catch { /* el usuario puede cerrarlo */ }
       setFlow({ step: "result", id: created.id });
-    } else act.run(async () => { throw new Error("No se pudo iniciar el pago. Inténtalo de nuevo más tarde."); });
+    } else {
+      act.run(async () => { throw new Error("No se pudo iniciar el pago. Inténtalo de nuevo más tarde."); });
+    }
   };
   const closeFlow = () => { setFlow(null); void ms.reload(); };
 
   return (
-    <Screen title="Suscripciones" subtitle="Contrata o renueva online" onRefresh={() => { void ms.reload(); void plans.reload(); }} refreshing={ms.loading && !!ms.data}>
+    <View style={{ gap: space[4] }}>
       {(ms.error ?? plans.error) ? <Alert tone="danger">{ms.error ?? plans.error ?? ""}</Alert> : null}
       {act.error ? <Alert tone="danger">{act.error}</Alert> : null}
       {current.length > 0 && (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3] }}>
           {current.map((m) => (
-            <StatCard key={m.id} icon="tag" tone={membershipState(m) === "active" ? "accent" : "info"} label={CATEGORY[m.category] ?? m.category} value={planName(m.plan_id)}
-              hint={membershipState(m) === "upcoming" ? `Empieza el ${dateFmt(m.start_date)}` : `Hasta el ${dateFmt(m.end_date)}`} />
+            <StatCard
+              key={m.id}
+              icon="tag"
+              tone={membershipState(m) === "active" ? "accent" : "info"}
+              label={CATEGORY[m.category] ?? m.category}
+              value={planName(m.plan_id)}
+              hint={membershipState(m) === "upcoming" ? `Empieza el ${dateFmt(m.start_date)}` : `Hasta el ${dateFmt(m.end_date)}`}
+            />
           ))}
         </View>
       )}
-      <Heading level={2}>Tarifas disponibles</Heading>
-      {plans.loading && !plans.data ? <Loading /> : (plans.data ?? []).filter((p) => p.price_cents > 0 && p.is_active).length === 0 ? (
+      <Heading level={2}>Tarifas y membresías disponibles</Heading>
+      {plans.loading && !plans.data ? (
+        <Loading />
+      ) : (plans.data ?? []).filter((p) => p.price_cents > 0 && p.is_active).length === 0 ? (
         <Card><Empty icon="tag">No hay tarifas disponibles para contratar online.</Empty></Card>
-      ) : (plans.data ?? []).filter((p) => p.price_cents > 0 && p.is_active).map((p) => {
-        const has = current.some((m) => m.category === p.category);
-        return (
-          <Card key={p.id}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[3], alignItems: "flex-start" }}>
-              <Heading level={3} style={{ flex: 1 }}>{p.name}</Heading><Badge tone="info">{CATEGORY[p.category] ?? p.category}</Badge>
-            </View>
-            {p.description ? <Muted>{p.description}</Muted> : null}
-            <View style={{ flexDirection: "row", alignItems: "baseline", gap: space[2] }}>
-              <Text style={{ color: color.primary, fontFamily: fontFamily.heading, fontSize: 26 }}>{money(p.price_cents, p.currency)}</Text>
-              <Muted>/ {p.duration_days} días</Muted>
-            </View>
-            {has ? <Muted style={{ fontSize: 13 }}>Se añadirá a continuación de tu periodo actual.</Muted> : null}
-            <Button busy={act.busy} accessibilityLabel={`${has ? "Renovar" : "Contratar"} ${p.name} online`} onPress={() => void buy(p)}>{has ? "Renovar online" : "Contratar online"}</Button>
-          </Card>
-        );
-      })}
+      ) : (
+        (plans.data ?? []).filter((p) => p.price_cents > 0 && p.is_active).map((p) => {
+          const has = current.some((m) => m.category === p.category);
+          return (
+            <Card key={p.id}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[3], alignItems: "flex-start" }}>
+                <Heading level={3} style={{ flex: 1 }}>{p.name}</Heading>
+                <Badge tone="info">{CATEGORY[p.category] ?? p.category}</Badge>
+              </View>
+              {p.description ? <Muted>{p.description}</Muted> : null}
+              <View style={{ flexDirection: "row", alignItems: "baseline", gap: space[2] }}>
+                <Text style={{ color: colors.primary, fontFamily: fontFamily.heading, fontSize: 26 }}>
+                  {money(p.price_cents, p.currency)}
+                </Text>
+                <Muted>/ {p.duration_days} días</Muted>
+              </View>
+              {has ? <Muted style={{ fontSize: 13 }}>Se añadirá a continuación de tu periodo actual.</Muted> : null}
+              <Button
+                busy={act.busy}
+                accessibilityLabel={`${has ? "Renovar" : "Contratar"} ${p.name} online`}
+                onPress={() => void buy(p)}
+              >
+                {has ? "Renovar online" : "Contratar online"}
+              </Button>
+            </Card>
+          );
+        })
+      )}
 
       <Modal visible={flow !== null} animationType="slide" onRequestClose={closeFlow} transparent={false}>
-        <View style={{ flex: 1, backgroundColor: color.background, padding: space[4], justifyContent: "center", gap: space[4] }}>
+        <View style={{ flex: 1, backgroundColor: colors.background, padding: space[4], justifyContent: "center", gap: space[4] }}>
           {flow?.step === "sim" && <SimulatorView checkout={flow.checkout} onDone={(id) => setFlow({ step: "result", id })} onClose={closeFlow} />}
           {flow?.step === "result" && <ResultView id={flow.id} onClose={closeFlow} />}
         </View>
       </Modal>
+    </View>
+  );
+}
+
+export function SubscriptionsScreen() {
+  const { api } = useSession();
+  const ms = useLoad(() => api.memberships(), [api]);
+  const plans = useLoad(() => api.plans(), [api]);
+  return (
+    <Screen
+      title="Suscripciones"
+      subtitle="Contrata o renueva online"
+      onRefresh={() => { void ms.reload(); void plans.reload(); }}
+      refreshing={ms.loading && !!ms.data}
+    >
+      <SubscriptionsView />
     </Screen>
   );
 }
@@ -101,26 +142,36 @@ function SimulatorView({ checkout, onDone, onClose }: { checkout: Checkout; onDo
   );
 }
 
-/** Resultado: consulta GET /me/checkout/{id} con reintentos hasta que se confirme. */
 function ResultView({ id, onClose }: { id: string; onClose: () => void }) {
   const { api } = useSession();
-  const [state, setState] = useState<{ c: Checkout | null; error: string | null; done: boolean }>({ c: null, error: null, done: false });
-  useEffect(() => {
-    let alive = true;
-    pollCheckout(() => api.getCheckout(id))
-      .then((c) => { if (alive) setState({ c, error: null, done: true }); })
-      .catch((e: unknown) => { if (alive) setState({ c: null, error: e instanceof Error ? e.message : "Error inesperado", done: true }); });
-    return () => { alive = false; };
-  }, [api, id]);
-  const st = state.c?.status;
+  const chk = useLoad(() => api.getCheckout(id), [api, id]);
+  const pending = chk.data?.status === "pending";
   return (
     <Card>
-      {!state.done ? <><Loading /><Alert tone="info">Confirmando el pago…</Alert></> : null}
-      {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
-      {st === "completed" ? <Alert tone="success">¡Pago confirmado! Tu suscripción ya está activa.</Alert> : null}
-      {state.done && st === "open" ? <Alert tone="info">Seguimos esperando la confirmación del banco. Revisa tus suscripciones en unos minutos.</Alert> : null}
-      {st && st !== "completed" && st !== "open" ? <Alert tone="danger">El pago no se ha completado. No se ha activado ninguna suscripción.</Alert> : null}
-      <Button onPress={onClose}>Volver a mis suscripciones</Button>
+      {chk.loading && !chk.data ? (
+        <Loading />
+      ) : chk.data?.status === "approved" ? (
+        <>
+          <Badge tone="success">Pago completado</Badge>
+          <Heading>¡Todo listo!</Heading>
+          <Muted>Tu membresía se ha actualizado correctamente. Ya puedes acceder al gimnasio.</Muted>
+          <Button size="lg" onPress={onClose}>Volver a mis suscripciones</Button>
+        </>
+      ) : chk.data?.status === "rejected" ? (
+        <>
+          <Badge tone="danger">Pago rechazado</Badge>
+          <Heading>No se pudo procesar</Heading>
+          <Muted>Tu entidad rechazó la operación o se canceló el proceso. No se ha realizado ningún cargo.</Muted>
+          <Button size="lg" variant="secondary" onPress={onClose}>Intentar de nuevo</Button>
+        </>
+      ) : (
+        <>
+          <Badge tone="info">Comprobando</Badge>
+          <Heading>Procesando pago…</Heading>
+          <Muted>Estamos esperando la confirmación de la pasarela. Puede tardar unos segundos.</Muted>
+          <Button size="lg" disabled={pending} onPress={onClose}>Aceptar</Button>
+        </>
+      )}
     </Card>
   );
 }

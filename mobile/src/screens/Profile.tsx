@@ -1,17 +1,30 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { Alert, Avatar, Button, Card, Heading, Muted } from "../ui";
+import {
+  Alert,
+  Avatar,
+  Button,
+  Card,
+  Heading,
+  Loading,
+  Muted,
+  SegmentedNav,
+  StatCard,
+  type SegmentItem,
+} from "../ui";
 import { Screen } from "../ui/Screen";
 import { useSession, useUser } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
 import { dateFmt, initials } from "../lib/format";
+import { GOALS, JOINTS, LEVELS } from "../lib/labels";
+import { useBrand } from "../brand";
 import { color, space } from "../theme/tokens";
+import { SubscriptionsView } from "./Subscriptions";
 
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
 
-/** Valida una foto elegida (tipo y tamaño) antes de subirla. Devuelve el mensaje de error o null. */
 export function validatePhoto(a: { mimeType?: string | null; fileSize?: number | null; uri: string }): string | null {
   const type = a.mimeType ?? guessMime(a.uri);
   if (!ALLOWED.includes(type)) return "Formato no admitido. Usa JPEG, PNG o WebP.";
@@ -23,15 +36,37 @@ export function guessMime(uri: string): string {
   return ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : ext === "jpg" || ext === "jpeg" ? "image/jpeg" : "application/octet-stream";
 }
 
+type ProfileSubTab = "account" | "subscription" | "sport";
+
+const PROFILE_TABS: SegmentItem<ProfileSubTab>[] = [
+  { key: "account", label: "Mi cuenta", icon: "user" },
+  { key: "subscription", label: "Membresía y Pagos", icon: "credit-card" },
+  { key: "sport", label: "Perfil deportivo", icon: "target" },
+];
+
 export function ProfileScreen() {
-  const { api, logout, refreshUser } = useSession();
-  const user = useUser();
+  const { state, api, logout, refreshUser } = useSession();
+  const user = state.status === "in" ? state.user : null;
+  const { colors } = useBrand();
+  const [subTab, setSubTab] = useState<ProfileSubTab>("account");
+
   const member = useLoad(() => api.member(), [api]);
   const photo = useLoad(() => api.photo(), [api]);
+  const sportProfile = useLoad(() => api.sportProfile(), [api]);
+
   const up = useAction();
   const [picked, setPicked] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+
   useEffect(() => { setPicked(null); }, [photo.data]);
+
+  if (!user) {
+    return (
+      <Screen title="Perfil" subtitle="Tu cuenta y configuración">
+        <Loading />
+      </Screen>
+    );
+  }
 
   const choose = async () => {
     setMsg(null);
@@ -47,36 +82,100 @@ export function ProfileScreen() {
     if (await up.run(() => api.uploadPhoto({ uri: a.uri, name: `foto.${ext}`, type }))) {
       setPicked(a.uri);
       setMsg("Foto actualizada.");
-      void photo.reload(); void refreshUser().catch(() => {});
+      void photo.reload();
+      void refreshUser().catch(() => {});
     }
   };
 
   const m = member.data;
+  const sp = sportProfile.data;
+
+  const reloadAll = () => {
+    void member.reload();
+    void photo.reload();
+    void sportProfile.reload();
+  };
+
   return (
-    <Screen title="Perfil" subtitle="Tus datos de socio" onRefresh={() => { void member.reload(); void photo.reload(); }} refreshing={member.loading && !!member.data}>
-      <Card>
-        <View style={{ alignItems: "center", gap: space[3] }}>
-          <Avatar uri={picked ?? photo.data} text={initials(user.first_name, user.last_name)} size={96} />
-          <Heading level={2}>{user.first_name} {user.last_name}</Heading>
-          <Muted>{user.email}</Muted>
+    <Screen
+      title="Perfil"
+      subtitle="Tu cuenta y configuración"
+      onRefresh={reloadAll}
+      refreshing={member.loading && !!member.data}
+    >
+      <SegmentedNav items={PROFILE_TABS} activeKey={subTab} onChange={setSubTab} ariaLabel="Subsecciones de perfil" />
+
+      {/* 1. MI CUENTA Y DATOS PERSONALES */}
+      {subTab === "account" && (
+        <View style={{ gap: space[4] }}>
+          <Card>
+            <View style={{ alignItems: "center", gap: space[3] }}>
+              <Avatar uri={picked ?? photo.data} text={initials(user.first_name, user.last_name)} size={96} />
+              <Heading level={2}>{user.first_name} {user.last_name}</Heading>
+              <Muted>{user.email}</Muted>
+            </View>
+            <Button variant="secondary" icon="camera" busy={up.busy} onPress={() => void choose()}>
+              {photo.data || picked ? "Cambiar foto de perfil" : "Añadir foto"}
+            </Button>
+            {msg ? <Alert tone={msg === "Foto actualizada." ? "success" : "warning"}>{msg}</Alert> : null}
+            {up.error ? <Alert tone="danger">{up.error}</Alert> : null}
+            {photo.error ? <Alert tone="warning">No se pudo cargar tu foto.</Alert> : null}
+          </Card>
+
+          <Card title="Datos personales y membresía">
+            {member.error ? <Alert tone="danger">{member.error}</Alert> : null}
+            <Row k="Estado" v={m ? (m.status === "active" ? "Activo" : m.status) : "—"} highlightColor={colors.text} />
+            <Row k="Socio desde" v={m ? dateFmt(m.joined_at) : "—"} highlightColor={colors.text} />
+            <Row k="Teléfono" v={m?.phone ?? "No indicado"} highlightColor={colors.text} />
+            <Row k="Rol en la plataforma" v="Socio" highlightColor={colors.text} />
+          </Card>
+
+          <Button variant="danger" size="lg" icon="log-out" onPress={() => void logout()}>
+            Cerrar sesión
+          </Button>
         </View>
-        <Button variant="secondary" icon="camera" busy={up.busy} onPress={() => void choose()}>{photo.data || picked ? "Cambiar foto" : "Añadir foto"}</Button>
-        {msg ? <Alert tone={msg === "Foto actualizada." ? "success" : "warning"}>{msg}</Alert> : null}
-        {up.error ? <Alert tone="danger">{up.error}</Alert> : null}
-        {photo.error ? <Alert tone="warning">No se pudo cargar tu foto.</Alert> : null}
-      </Card>
-      <Card title="Datos del socio">
-        {member.error ? <Alert tone="danger">{member.error}</Alert> : null}
-        <Row k="Estado" v={m ? (m.status === "active" ? "Activo" : m.status) : "—"} />
-        <Row k="Socio desde" v={m ? dateFmt(m.joined_at) : "—"} />
-        <Row k="Teléfono" v={m?.phone ?? "No indicado"} />
-      </Card>
-      <Button variant="danger" size="lg" icon="log-out" onPress={() => void logout()}>Cerrar sesión</Button>
+      )}
+
+      {/* 2. MEMBRESÍA Y PAGOS (Suscripciones integradas) */}
+      {subTab === "subscription" && <SubscriptionsView />}
+
+      {/* 3. PERFIL DEPORTIVO */}
+      {subTab === "sport" && (
+        <View style={{ gap: space[4] }}>
+          {sp ? (
+            <>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3] }}>
+                <StatCard tone="accent" label="Objetivo" value={GOALS[sp.goal] ?? sp.goal} />
+                <StatCard label="Nivel" value={LEVELS[sp.experience_level] ?? sp.experience_level} />
+                <StatCard tone="info" label="Frecuencia" value={`${sp.days_per_week} días/sem`} hint={`${sp.session_minutes} min/sesión`} />
+                <StatCard label="Molestias" value={sp.limitations.length || "Ninguna"} hint={sp.limitations.map((l) => JOINTS[l] ?? l).join(", ") || undefined} />
+              </View>
+
+              <Card title="Historial deportivo y salud">
+                <Row k="Altura" v={sp.height_cm ? `${sp.height_cm} cm` : "No indicada"} highlightColor={colors.text} />
+                <Row k="Peso inicial" v={sp.weight_kg ? `${sp.weight_kg} kg` : "No indicado"} highlightColor={colors.text} />
+                <Row k="Historial" v={sp.sports_history ?? "Sin historial registrado"} highlightColor={colors.text} />
+                {sp.limitations_note ? (
+                  <Row k="Notas" v={sp.limitations_note} highlightColor={colors.text} />
+                ) : null}
+              </Card>
+            </>
+          ) : (
+            <Card title="Sin perfil deportivo">
+              <Muted>
+                Completa tu perfil en la sección Entrenar para que TranIA calcule tu rutina personalizada.
+              </Muted>
+            </Card>
+          )}
+        </View>
+      )}
     </Screen>
   );
 }
-const Row = ({ k, v }: { k: string; v: string }) => (
+
+const Row = ({ k, v, highlightColor }: { k: string; v: string; highlightColor?: string }) => (
   <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[3], minHeight: 32 }} accessible accessibilityLabel={`${k}: ${v}`}>
-    <Muted>{k}</Muted><Muted style={{ color: color["text-primary"] }}>{v}</Muted>
+    <Muted>{k}</Muted>
+    <Muted style={{ color: highlightColor ?? color["text-primary"] }}>{v}</Muted>
   </View>
 );

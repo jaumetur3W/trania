@@ -6,6 +6,7 @@ export { Icon } from "./Icon";
 export { Avatar, useAuthedImage } from "./Avatar";
 export { PhotoUploader } from "./PhotoUploader";
 export { ChangePassword } from "./ChangePassword";
+export { SegmentedNav, type SegmentItem } from "./SegmentedNav";
 export type { IconName } from "./Icon";
 
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(" ");

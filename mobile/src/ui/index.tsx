@@ -283,3 +283,5 @@ const dialogStyle = StyleSheet.create({
   card: { width: "100%", maxWidth: 440, maxHeight: "90%", backgroundColor: color.surface, borderRadius: radius.lg, padding: space[4], gap: space[3], borderWidth: 1, borderColor: color.border },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space[2] },
 });
+
+export * from "./SegmentedNav";

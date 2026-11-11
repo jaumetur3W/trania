@@ -1,18 +1,45 @@
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { Alert, Badge, Card, Empty, Heading, Loading, Muted, ProgressBar, QrCode, StatCard } from "../ui";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Empty,
+  Heading,
+  Icon,
+  Loading,
+  Muted,
+  ProgressBar,
+  QrCode,
+  StatCard,
+  type IconName,
+} from "../ui";
 import { Screen } from "../ui/Screen";
 import { useSession, useUser } from "../session";
 import { useLoad } from "../lib/useLoad";
 import { currentMembership, daysLeft, elapsedDays, totalDays } from "../lib/membership";
 import { dateFmt, dateTimeFmt } from "../lib/format";
 import { CATEGORY } from "../lib/labels";
-import { space } from "../theme/tokens";
+import { useBrand } from "../brand";
+import { color, radius, space } from "../theme/tokens";
+import { fontFamily } from "../theme/typography";
 import { RecoveryCard, RecoveryModal } from "./RecoveryModal";
 
+interface QuickAction {
+  label: string;
+  icon: IconName;
+  target: string;
+  badge?: string;
+}
+
 export function HomeScreen() {
-  const { api } = useSession();
-  const user = useUser();
+  const { api, state } = useSession();
+  const user = state.status === "in" ? state.user : null;
+  const nav = useNavigation<any>();
+  const { colors } = useBrand();
+
   const ms = useLoad(() => api.memberships(), [api]);
   const plans = useLoad(() => api.plans(), [api]);
   const bookings = useLoad(() => api.bookings(), [api]);
@@ -20,36 +47,152 @@ export function HomeScreen() {
   const classes = useLoad(() => api.classes(), [api]);
   const qr = useLoad(() => api.qr(), [api]);
   const recovery = useLoad(() => api.dailyCheckin(), [api]);
+  const currentWorkout = useLoad(() => api.currentWorkout(), [api]);
+  const workoutPlans = useLoad(() => api.workoutPlans(), [api]);
+
   const [showRecoveryModal, setShowRecoveryModal] = useState(false);
+
+  if (!user) {
+    return (
+      <Screen title="Inicio" subtitle="Cargando sesión…">
+        <Loading />
+      </Screen>
+    );
+  }
 
   const cur = ms.data ? currentMembership(ms.data) : null;
   const planName = cur ? plans.data?.find((p) => p.id === cur.plan_id)?.name ?? "Suscripción" : null;
-  const active = (bookings.data ?? []).filter((b) => b.status === "booked" || b.status === "waitlist");
-  const rows = active.map((b) => {
-    const s = schedules.data?.find((x) => x.id === b.schedule_id);
-    return { b, s, name: classes.data?.find((c) => c.id === s?.class_id)?.name ?? "Clase" };
-  }).sort((x, y) => (x.s?.starts_at ?? "").localeCompare(y.s?.starts_at ?? ""));
-  const refresh = () => { void Promise.all([ms, plans, bookings, schedules, classes, qr, recovery].map((l) => l.reload())); };
+  const activeBookings = (bookings.data ?? []).filter((b) => b.status === "booked" || b.status === "waitlist");
+  const activePlan = workoutPlans.data?.find((p) => p.status === "active");
+
+  const rows = activeBookings
+    .map((b) => {
+      const s = schedules.data?.find((x) => x.id === b.schedule_id);
+      return { b, s, name: classes.data?.find((c) => c.id === s?.class_id)?.name ?? "Clase" };
+    })
+    .sort((x, y) => (x.s?.starts_at ?? "").localeCompare(y.s?.starts_at ?? ""));
+
+  const refresh = () => {
+    void Promise.all([
+      ms.reload(),
+      plans.reload(),
+      bookings.reload(),
+      schedules.reload(),
+      classes.reload(),
+      qr.reload(),
+      recovery.reload(),
+      currentWorkout.reload(),
+      workoutPlans.reload(),
+    ]);
+  };
+
   const err = ms.error ?? bookings.error;
 
+  const quickActions: QuickAction[] = [
+    { label: "Entrenar", icon: "activity", target: "Entrenar" },
+    { label: "Coach IA", icon: "cpu", target: "Coach" },
+    { label: "Progreso", icon: "trending-up", target: "Progreso" },
+    { label: "Mi perfil", icon: "user", target: "Perfil" },
+  ];
+
   return (
-    <Screen title={`Hola, ${user.first_name}`} subtitle="Tu resumen de hoy" onRefresh={refresh} refreshing={ms.loading && !!ms.data}>
+    <Screen
+      title={`Hola, ${user.first_name}`}
+      subtitle="Tu panel deportivo de hoy"
+      onRefresh={refresh}
+      refreshing={ms.loading && !!ms.data}
+    >
       {err ? <Alert tone="danger">{err}</Alert> : null}
-      {ms.loading && !ms.data ? <Loading /> : cur ? (
+
+      {/* 1. ACCESOS RÁPIDOS PRINCIPALES */}
+      <View style={s.quickGrid}>
+        {quickActions.map((qa) => (
+          <TouchableOpacity
+            key={qa.label}
+            style={[s.quickBtn, { borderColor: color.border, backgroundColor: color.surface }]}
+            onPress={() => nav.navigate(qa.target)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`Acceso rápido a ${qa.label}`}
+          >
+            <View style={[s.quickIconCircle, { backgroundColor: color["surface-raised"] }]}>
+              <Icon name={qa.icon} size={20} tint={colors.primary} />
+            </View>
+            <Text style={[s.quickLabel, { color: colors.text }]}>{qa.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {/* 2. SESIÓN EN CURSO O PRÓXIMO ENTRENAMIENTO */}
+      {currentWorkout.data ? (
+        <Card title="Sesión en curso" style={{ borderColor: colors.primary, borderWidth: 1 }}>
+          <View style={{ gap: space[2] }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Heading level={3} style={{ flex: 1 }}>{currentWorkout.data.session_name}</Heading>
+              <Badge tone="primary">En curso</Badge>
+            </View>
+            <Muted>Tienes una sesión abierta. Continúa registrando tus series.</Muted>
+            <Button size="md" icon="play" onPress={() => nav.navigate("Entrenar")}>
+              Continuar entrenamiento
+            </Button>
+          </View>
+        </Card>
+      ) : activePlan ? (
+        <Card
+          title="Tu próximo entrenamiento"
+          action={
+            <Button size="sm" variant="ghost" onPress={() => nav.navigate("Entrenar")}>
+              Ver rutina
+            </Button>
+          }
+        >
+          <View style={{ gap: space[2] }}>
+            <Heading level={3}>{activePlan.name}</Heading>
+            <Muted>Generada con TranIA Intelligence. Lista para entrenar.</Muted>
+            <Button size="md" icon="play" onPress={() => nav.navigate("Entrenar")}>
+              Ir al entrenamiento
+            </Button>
+          </View>
+        </Card>
+      ) : null}
+
+      {/* 3. ESTADO DE MEMBRESÍA */}
+      {ms.loading && !ms.data ? (
+        <Loading />
+      ) : cur ? (
         <>
           <View style={s.row}>
-            <StatCard tone="accent" icon="award" label="Membresía" value={planName ?? ""} hint={`${CATEGORY[cur.category] ?? cur.category} · hasta el ${dateFmt(cur.end_date)}`} />
+            <StatCard
+              tone="accent"
+              icon="award"
+              label="Membresía"
+              value={planName ?? ""}
+              hint={`${CATEGORY[cur.category] ?? cur.category} · hasta el ${dateFmt(cur.end_date)}`}
+            />
             <StatCard tone="info" icon="clock" label="Días restantes" value={daysLeft(cur.end_date)} />
           </View>
-          <Card title="Tu periodo">
+          <Card title="Tu periodo de abono">
             <ProgressBar tone="info" label="Periodo de membresía consumido" value={elapsedDays(cur)} max={totalDays(cur)} />
             <Muted>{elapsedDays(cur)} de {totalDays(cur)} días consumidos</Muted>
           </Card>
         </>
       ) : (
-        <Card title="Membresía"><Empty icon="credit-card">No tienes ninguna membresía vigente. Contrata una en la pestaña Suscripciones.</Empty></Card>
+        <Card title="Membresía">
+          <Empty icon="credit-card">
+            No tienes ninguna membresía vigente. Contrata o renueva en Perfil &gt; Membresía.
+          </Empty>
+          <Button
+            size="md"
+            variant="secondary"
+            onPress={() => nav.navigate("Perfil")}
+            style={{ marginTop: space[2] }}
+          >
+            Ver tarifas disponibles
+          </Button>
+        </Card>
       )}
 
+      {/* 4. RECUPERACIÓN & WELLNESS */}
       <RecoveryCard
         checkin={recovery.data}
         onOpenModal={() => setShowRecoveryModal(true)}
@@ -62,22 +205,53 @@ export function HomeScreen() {
         onSaved={() => { void recovery.reload(); }}
       />
 
+      {/* 5. CÓDIGO QR DE ACCESO AL CENTRO */}
       <Card title="Tu código de acceso">
-        {qr.loading && !qr.data ? <Loading /> : qr.error ? <Alert tone="danger">{qr.error}</Alert> : (
+        {qr.loading && !qr.data ? (
+          <Loading />
+        ) : qr.error ? (
+          <Alert tone="danger">{qr.error}</Alert>
+        ) : (
           <>
-            <QrCode value={qr.data?.access_code} size={200} label="Código QR de acceso al gimnasio" />
-            <Muted style={{ textAlign: "center" }}>Preséntalo en el control de acceso. Mantén el brillo de la pantalla alto.</Muted>
+            <QrCode value={qr.data?.access_code} size={190} label="Código QR de acceso al gimnasio" />
+            <Muted style={{ textAlign: "center" }}>
+              Preséntalo en el torno o recepción. Pulsa sobre el código para ampliarlo.
+            </Muted>
           </>
         )}
       </Card>
 
-      <Card title="Reservas activas">
-        {bookings.loading && !bookings.data ? <Loading /> : rows.length === 0 ? <Empty icon="calendar">Aún no tienes reservas. Reserva una clase en la pestaña Clases.</Empty> : (
+      {/* 6. CLASES RESERVADAS ACTIVAS */}
+      <Card
+        title="Tus clases reservadas"
+        action={
+          <Button size="sm" variant="ghost" onPress={() => nav.navigate("Entrenar")}>
+            Reservar más
+          </Button>
+        }
+      >
+        {bookings.loading && !bookings.data ? (
+          <Loading />
+        ) : rows.length === 0 ? (
+          <Empty icon="calendar">
+            Aún no tienes reservas activas. Encuentra y reserva clases en la pestaña Entrenar.
+          </Empty>
+        ) : (
           <View style={{ gap: space[3] }}>
             {rows.map(({ b, s: sch, name }) => (
-              <View key={b.id} style={s.item} accessible accessibilityLabel={`${name}, ${sch ? dateTimeFmt(sch.starts_at) : ""}, ${b.status === "booked" ? "reservada" : "en lista de espera"}`}>
-                <View style={{ flex: 1 }}><Heading level={3}>{name}</Heading><Muted>{sch ? dateTimeFmt(sch.starts_at) : "—"}</Muted></View>
-                <Badge tone={b.status === "booked" ? "success" : "warning"}>{b.status === "booked" ? "Reservada" : "En espera"}</Badge>
+              <View
+                key={b.id}
+                style={s.item}
+                accessible
+                accessibilityLabel={`${name}, ${sch ? dateTimeFmt(sch.starts_at) : ""}, ${b.status === "booked" ? "reservada" : "en lista de espera"}`}
+              >
+                <View style={{ flex: 1 }}>
+                  <Heading level={3}>{name}</Heading>
+                  <Muted>{sch ? dateTimeFmt(sch.starts_at) : "—"}</Muted>
+                </View>
+                <Badge tone={b.status === "booked" ? "success" : "warning"}>
+                  {b.status === "booked" ? "Reservada" : "En espera"}
+                </Badge>
               </View>
             ))}
           </View>
@@ -86,7 +260,45 @@ export function HomeScreen() {
     </Screen>
   );
 }
+
 const s = StyleSheet.create({
-  row: { flexDirection: "row", gap: space[3], flexWrap: "wrap" },
-  item: { flexDirection: "row", alignItems: "center", gap: space[3], minHeight: 44 },
+  row: {
+    flexDirection: "row",
+    gap: space[3],
+    flexWrap: "wrap",
+  },
+  quickGrid: {
+    flexDirection: "row",
+    gap: space[2],
+    justifyContent: "space-between",
+  },
+  quickBtn: {
+    flex: 1,
+    minWidth: 68,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: space[3],
+    paddingHorizontal: space[1],
+    borderRadius: radius.md,
+    borderWidth: 1,
+    gap: 6,
+  },
+  quickIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickLabel: {
+    fontFamily: fontFamily.bodyMedium,
+    fontSize: 11,
+    textAlign: "center",
+  },
+  item: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    minHeight: 44,
+  },
 });
