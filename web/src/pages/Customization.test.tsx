@@ -128,4 +128,43 @@ describe("Customization Page («Personalizar app cliente»)", () => {
 
     expect(await screen.findByText(/personalización guardada correctamente/i)).toBeInTheDocument();
   });
+
+  it("permite aplicar una paleta predeterminada corporativa en 1 clic", async () => {
+    render(<Customization />);
+    await screen.findByRole("heading", { name: /personalizar app cliente/i });
+
+    // Buscar y pulsar el preset de Gimnasio Olimpo
+    const olimpoBtn = screen.getByRole("button", { name: /gimnasio olimpo/i });
+    expect(olimpoBtn).toBeInTheDocument();
+    await userEvent.click(olimpoBtn);
+
+    // Debe mostrar el mensaje de confirmación de paleta aplicada
+    expect(await screen.findByText(/paleta «Gimnasio Olimpo» aplicada/i)).toBeInTheDocument();
+
+    // El color primario debe haberse actualizado a #D4AF37
+    expect(screen.getAllByDisplayValue("#D4AF37").length).toBeGreaterThan(0);
+  });
+
+  it("permite configurar las geometrías y estilos de interfaz (White Label)", async () => {
+    render(<Customization />);
+    await screen.findByRole("heading", { name: /personalizar app cliente/i });
+
+    // Verificar sección de geometrías
+    expect(screen.getByRole("heading", { name: /tamaños y estilos de interfaz/i })).toBeInTheDocument();
+
+    // Cambiar a radio Sharp
+    const sharpBtn = screen.getByRole("button", { name: /recto \/ sharp/i });
+    await userEvent.click(sharpBtn);
+    expect(sharpBtn.className).toContain("primary");
+
+    // Cambiar a logo compacto
+    const compactLogoBtn = screen.getByRole("button", { name: /compacto/i });
+    await userEvent.click(compactLogoBtn);
+    expect(compactLogoBtn.className).toContain("primary");
+
+    // Cambiar tipografía a Inter
+    const interBtn = screen.getByRole("button", { name: /inter/i });
+    await userEvent.click(interBtn);
+    expect(interBtn.className).toContain("primary");
+  });
 });

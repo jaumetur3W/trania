@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import { api, type Branding } from "../api";
 import { useAuth } from "../auth";
 import { useBrand, DEFAULT_BRAND } from "../brand";
+import { BRAND_PRESETS, type BrandPreset } from "../brandPresets";
 import { Alert, Button, Card, Field, Icon, Modal } from "../ui";
 import { PageHead } from "./common";
 
@@ -70,6 +71,29 @@ export default function Customization() {
 
   const handleChange = (key: keyof Branding, value: string | boolean) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    setSuccess(null);
+  };
+
+  const handleApplyPreset = (preset: BrandPreset) => {
+    setForm((prev) => ({
+      ...prev,
+      ...preset.tokens,
+      extra_settings: {
+        ...(prev.extra_settings || {}),
+        ...preset.styles,
+      },
+    }));
+    setSuccess(`Paleta «${preset.name}» aplicada. Puedes ajustarla o guardarla.`);
+  };
+
+  const handleExtraSettingChange = (key: string, value: string) => {
+    setForm((prev) => ({
+      ...prev,
+      extra_settings: {
+        ...(prev.extra_settings || {}),
+        [key]: value,
+      },
+    }));
     setSuccess(null);
   };
 
@@ -298,6 +322,70 @@ export default function Customization() {
               Ajusta los códigos de color en formato HEX (#RRGGBB). Se evalúa automáticamente el contraste según el estándar WCAG 2.1.
             </p>
 
+            {/* Paletas predeterminadas corporativas */}
+            <div style={{ marginBottom: 20, paddingBottom: 16, borderBottom: "1px solid var(--color-border)" }}>
+              <span style={{ fontSize: "0.88rem", fontWeight: 600, display: "block", marginBottom: 6 }}>
+                Paletas corporativas predeterminadas (1-Click Presets)
+              </span>
+              <p className="muted" style={{ fontSize: "0.8rem", marginBottom: 12 }}>
+                Selecciona una identidad cromática lista para producción, optimizada para legibilidad y contraste deportivo:
+              </p>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 8 }}>
+                {BRAND_PRESETS.map((p) => {
+                  const isActive =
+                    form.primary_color.toUpperCase() === p.tokens.primary_color.toUpperCase() &&
+                    form.background_color.toUpperCase() === p.tokens.background_color.toUpperCase();
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => handleApplyPreset(p)}
+                      style={{
+                        padding: "10px 12px",
+                        textAlign: "left",
+                        background: isActive ? "color-mix(in srgb, var(--color-primary) 12%, var(--color-surface))" : "var(--color-surface)",
+                        border: `1px solid ${isActive ? "var(--color-primary)" : "var(--color-border)"}`,
+                        borderRadius: "var(--radius-md)",
+                        cursor: "pointer",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 6,
+                        transition: "all var(--motion-fast)",
+                      }}
+                    >
+                      <div className="row between" style={{ width: "100%", gap: 4 }}>
+                        <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--color-text-primary)" }}>
+                          {p.name}
+                        </span>
+                        <span style={{ fontSize: "0.68rem", padding: "1px 6px", borderRadius: 4, background: "var(--color-surface-raised)", color: "var(--color-text-secondary)" }}>
+                          {p.tag}
+                        </span>
+                      </div>
+                      <span className="muted" style={{ fontSize: "0.74rem", lineHeight: 1.25 }}>
+                        {p.subtitle}
+                      </span>
+                      <div style={{ display: "flex", gap: 5, alignItems: "center", marginTop: 4 }}>
+                        {[p.tokens.primary_color, p.tokens.secondary_color, p.tokens.background_color, p.tokens.surface_color].map((col, idx) => (
+                          <span
+                            key={idx}
+                            title={col}
+                            style={{
+                              width: 14,
+                              height: 14,
+                              borderRadius: "50%",
+                              background: col,
+                              border: "1px solid rgba(255,255,255,0.25)",
+                              display: "inline-block",
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
               {COLOR_FIELDS.map((item) => {
                 const val = (form[item.key] as string) || "#000000";
@@ -357,6 +445,130 @@ export default function Customization() {
             )}
           </Card>
 
+          {/* SECCIÓN ESTILOS Y GEOMETRÍA */}
+          <Card>
+            <h2 style={{ fontSize: "1.1rem", marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
+              <Icon name="sparkles" /> Tamaños y estilos de interfaz (White Label)
+            </h2>
+            <p className="muted" style={{ fontSize: "0.85rem", marginBottom: 16 }}>
+              Personaliza la curvatura geométrica, escala del logotipo, tipografías y el estilo de los botones para adaptarlos al carácter corporativo de tu gimnasio.
+            </p>
+
+            <div className="stack" style={{ gap: 16 }}>
+              {/* Radio de curvatura */}
+              <div>
+                <label style={{ fontSize: "0.82rem", fontWeight: 600, display: "block", marginBottom: 6 }}>
+                  Radio de esquinas (Curvatura)
+                </label>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
+                  {[
+                    { id: "sharp", label: "Recto / Sharp", desc: "Industrial / 2–4px" },
+                    { id: "rounded", label: "Redondeado", desc: "Estándar / 8–14px" },
+                    { id: "pill", label: "Cápsula / Pill", desc: "Suave / 16–999px" },
+                  ].map((opt) => {
+                    const sel = (form.extra_settings?.border_radius || "rounded") === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleExtraSettingChange("border_radius", opt.id)}
+                        className={`btn ${sel ? "primary" : "secondary"}`}
+                        style={{ flexDirection: "column", height: "auto", padding: "8px 10px", alignItems: "flex-start", textAlign: "left" }}
+                      >
+                        <span style={{ fontSize: "0.82rem", fontWeight: 600 }}>{opt.label}</span>
+                        <span style={{ fontSize: "0.72rem", opacity: 0.8 }}>{opt.desc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Tamaño del logotipo */}
+              <div>
+                <label style={{ fontSize: "0.82rem", fontWeight: 600, display: "block", marginBottom: 6 }}>
+                  Tamaño del logotipo en cabecera
+                </label>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
+                  {[
+                    { id: "sm", label: "Compacto", desc: "28px altura" },
+                    { id: "md", label: "Estándar", desc: "38px altura" },
+                    { id: "lg", label: "Prominente", desc: "52px altura" },
+                  ].map((opt) => {
+                    const sel = (form.extra_settings?.logo_size || "md") === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleExtraSettingChange("logo_size", opt.id)}
+                        className={`btn ${sel ? "primary" : "secondary"}`}
+                        style={{ flexDirection: "column", height: "auto", padding: "8px 10px", alignItems: "flex-start", textAlign: "left" }}
+                      >
+                        <span style={{ fontSize: "0.82rem", fontWeight: 600 }}>{opt.label}</span>
+                        <span style={{ fontSize: "0.72rem", opacity: 0.8 }}>{opt.desc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Tipografía de cabeceras */}
+              <div>
+                <label style={{ fontSize: "0.82rem", fontWeight: 600, display: "block", marginBottom: 6 }}>
+                  Tipografía de cabecera
+                </label>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
+                  {[
+                    { id: "space_grotesk", label: "Space Grotesk", desc: "Atlética y tech" },
+                    { id: "inter", label: "Inter", desc: "Corporativa limpia" },
+                    { id: "system", label: "Sistema Nativo", desc: "Directo del SO" },
+                  ].map((opt) => {
+                    const sel = (form.extra_settings?.font_family || "space_grotesk") === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleExtraSettingChange("font_family", opt.id)}
+                        className={`btn ${sel ? "primary" : "secondary"}`}
+                        style={{ flexDirection: "column", height: "auto", padding: "8px 10px", alignItems: "flex-start", textAlign: "left" }}
+                      >
+                        <span style={{ fontSize: "0.82rem", fontWeight: 600 }}>{opt.label}</span>
+                        <span style={{ fontSize: "0.72rem", opacity: 0.8 }}>{opt.desc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Estilo de botones de acción */}
+              <div>
+                <label style={{ fontSize: "0.82rem", fontWeight: 600, display: "block", marginBottom: 6 }}>
+                  Estilo de botones de acción
+                </label>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
+                  {[
+                    { id: "solid", label: "Sólido Recto", desc: "Esquinas 4px" },
+                    { id: "rounded", label: "Redondeado", desc: "Esquinas 8-10px" },
+                    { id: "pill", label: "Píldora Completa", desc: "Cápsula ovalada" },
+                  ].map((opt) => {
+                    const sel = (form.extra_settings?.button_style || "rounded") === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleExtraSettingChange("button_style", opt.id)}
+                        className={`btn ${sel ? "primary" : "secondary"}`}
+                        style={{ flexDirection: "column", height: "auto", padding: "8px 10px", alignItems: "flex-start", textAlign: "left" }}
+                      >
+                        <span style={{ fontSize: "0.82rem", fontWeight: 600 }}>{opt.label}</span>
+                        <span style={{ fontSize: "0.72rem", opacity: 0.8 }}>{opt.desc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </Card>
+
           {/* SECCIÓN C: PANTALLA DE BIENVENIDA */}
           <Card>
             <h2 style={{ fontSize: "1.1rem", marginBottom: 16, display: "flex", alignItems: "center", gap: 8 }}>
@@ -413,125 +625,180 @@ export default function Customization() {
             </div>
 
             {/* MOCKUP DE DISPOSITIVO CLIENTE */}
-            <div
-              style={{
-                borderRadius: "var(--radius-xl)",
-                border: `2px solid ${form.border_color}`,
-                background: form.background_color,
-                color: form.text_primary_color,
-                padding: 16,
-                overflow: "hidden",
-                boxShadow: "0 20px 40px rgba(0,0,0,0.4)",
-              }}
-            >
-              {/* CABECERA SIMULADA */}
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  paddingBottom: 12,
-                  borderBottom: `1px solid ${form.border_color}`,
-                  marginBottom: 16,
-                }}
-              >
-                {form.logo_url ? (
-                  <img src={form.logo_url} alt="Logo" style={{ maxHeight: 28, maxWidth: 120, objectFit: "contain" }} />
-                ) : (
-                  <div style={{ fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: "1.1rem" }}>
-                    {form.short_name || form.name || "TranIA"}
-                  </div>
-                )}
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <div
-                    style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: "50%",
-                      background: form.surface_raised_color,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: "0.75rem",
-                    }}
-                  >
-                    👤
-                  </div>
-                </div>
-              </div>
+            {(() => {
+              const previewRadius =
+                form.extra_settings?.border_radius === "sharp"
+                  ? "4px"
+                  : form.extra_settings?.border_radius === "pill"
+                  ? "20px"
+                  : "12px";
+              const previewBtnRadius =
+                form.extra_settings?.button_style === "pill"
+                  ? "999px"
+                  : form.extra_settings?.button_style === "solid"
+                  ? "4px"
+                  : "8px";
+              const previewLogoH =
+                form.extra_settings?.logo_size === "sm"
+                  ? 22
+                  : form.extra_settings?.logo_size === "lg"
+                  ? 44
+                  : 30;
+              const previewHeadingFont =
+                form.extra_settings?.font_family === "inter"
+                  ? "'Inter Variable', 'Inter', sans-serif"
+                  : form.extra_settings?.font_family === "system"
+                  ? "system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+                  : "'Space Grotesk Variable', 'Space Grotesk', sans-serif";
 
-              {/* BIENVENIDA */}
-              <div style={{ marginBottom: 16 }}>
-                <h3 style={{ fontSize: "1.1rem", fontWeight: 700, color: form.text_primary_color, margin: 0 }}>
-                  {form.welcome_title || `Bienvenido a ${form.name}`}
-                </h3>
-                <p style={{ fontSize: "0.8rem", color: form.text_secondary_color, margin: "4px 0 0" }}>
-                  {form.welcome_subtitle || "Entrenamiento inteligente y superación personal"}
-                </p>
-              </div>
-
-              {/* TARJETA DE ENTRENAMIENTO */}
-              <div
-                style={{
-                  background: form.surface_color,
-                  border: `1px solid ${form.border_color}`,
-                  borderRadius: "var(--radius-md)",
-                  padding: 14,
-                  marginBottom: 14,
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-                  <span style={{ fontSize: "0.82rem", color: form.text_secondary_color }}>Sesión de hoy</span>
-                  <span style={{ fontSize: "0.75rem", color: form.secondary_color, fontWeight: 600 }}>Fase Hipertrofia</span>
-                </div>
-                <div style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: 8, color: form.text_primary_color }}>
-                  Torso: Empuje y Tracción A
-                </div>
+              return (
                 <div
                   style={{
-                    height: 6,
-                    background: form.surface_raised_color,
-                    borderRadius: 3,
+                    borderRadius: previewRadius,
+                    border: `2px solid ${form.border_color}`,
+                    background: form.background_color,
+                    color: form.text_primary_color,
+                    padding: 16,
                     overflow: "hidden",
-                    marginBottom: 12,
+                    boxShadow: "0 20px 40px rgba(0,0,0,0.4)",
                   }}
                 >
-                  <div style={{ width: "65%", height: "100%", background: form.primary_color }} />
-                </div>
-                <button
-                  style={{
-                    width: "100%",
-                    padding: "10px 0",
-                    background: form.button_primary_color,
-                    color: form.button_primary_text_color,
-                    fontWeight: 700,
-                    fontSize: "0.88rem",
-                    borderRadius: "var(--radius-md)",
-                    border: "none",
-                    cursor: "pointer",
-                  }}
-                >
-                  Comenzar entrenamiento
-                </button>
-              </div>
+                  {/* CABECERA SIMULADA */}
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      paddingBottom: 12,
+                      borderBottom: `1px solid ${form.border_color}`,
+                      marginBottom: 16,
+                    }}
+                  >
+                    {form.logo_url ? (
+                      <img
+                        src={form.logo_url}
+                        alt="Logo"
+                        style={{ maxHeight: previewLogoH, maxWidth: 120, objectFit: "contain" }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          fontFamily: previewHeadingFont,
+                          fontWeight: 700,
+                          fontSize: "1.1rem",
+                        }}
+                      >
+                        {form.short_name || form.name || "TranIA"}
+                      </div>
+                    )}
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <div
+                        style={{
+                          width: 28,
+                          height: 28,
+                          borderRadius: "50%",
+                          background: form.surface_raised_color,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: "0.75rem",
+                        }}
+                      >
+                        👤
+                      </div>
+                    </div>
+                  </div>
 
-              {/* BOTÓN SECUNDARIO */}
-              <button
-                style={{
-                  width: "100%",
-                  padding: "8px 0",
-                  background: "transparent",
-                  color: form.secondary_color,
-                  border: `1px solid ${form.border_color}`,
-                  fontWeight: 600,
-                  fontSize: "0.84rem",
-                  borderRadius: "var(--radius-md)",
-                  cursor: "pointer",
-                  marginBottom: 16,
-                }}
-              >
-                Ver horario de clases
-              </button>
+                  {/* BIENVENIDA */}
+                  <div style={{ marginBottom: 16 }}>
+                    <h3
+                      style={{
+                        fontFamily: previewHeadingFont,
+                        fontSize: "1.1rem",
+                        fontWeight: 700,
+                        color: form.text_primary_color,
+                        margin: 0,
+                      }}
+                    >
+                      {form.welcome_title || `Bienvenido a ${form.name}`}
+                    </h3>
+                    <p style={{ fontSize: "0.8rem", color: form.text_secondary_color, margin: "4px 0 0" }}>
+                      {form.welcome_subtitle || "Entrenamiento inteligente y superación personal"}
+                    </p>
+                  </div>
+
+                  {/* TARJETA DE ENTRENAMIENTO */}
+                  <div
+                    style={{
+                      background: form.surface_color,
+                      border: `1px solid ${form.border_color}`,
+                      borderRadius: previewRadius,
+                      padding: 14,
+                      marginBottom: 14,
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                      <span style={{ fontSize: "0.82rem", color: form.text_secondary_color }}>Sesión de hoy</span>
+                      <span style={{ fontSize: "0.75rem", color: form.secondary_color, fontWeight: 600 }}>Fase Hipertrofia</span>
+                    </div>
+                    <div
+                      style={{
+                        fontFamily: previewHeadingFont,
+                        fontSize: "1.05rem",
+                        fontWeight: 700,
+                        marginBottom: 8,
+                        color: form.text_primary_color,
+                      }}
+                    >
+                      Torso: Empuje y Tracción A
+                    </div>
+                    <div
+                      style={{
+                        height: 6,
+                        background: form.surface_raised_color,
+                        borderRadius: 3,
+                        overflow: "hidden",
+                        marginBottom: 12,
+                      }}
+                    >
+                      <div style={{ width: "65%", height: "100%", background: form.primary_color }} />
+                    </div>
+                    <button
+                      type="button"
+                      style={{
+                        width: "100%",
+                        padding: "10px 0",
+                        background: form.button_primary_color,
+                        color: form.button_primary_text_color,
+                        fontWeight: 700,
+                        fontSize: "0.88rem",
+                        borderRadius: previewBtnRadius,
+                        border: "none",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Comenzar entrenamiento
+                    </button>
+                  </div>
+
+                  {/* BOTÓN SECUNDARIO */}
+                  <button
+                    type="button"
+                    style={{
+                      width: "100%",
+                      padding: "8px 0",
+                      background: "transparent",
+                      color: form.secondary_color,
+                      border: `1px solid ${form.border_color}`,
+                      fontWeight: 600,
+                      fontSize: "0.84rem",
+                      borderRadius: previewBtnRadius,
+                      cursor: "pointer",
+                      marginBottom: 16,
+                    }}
+                  >
+                    Ver horario de clases
+                  </button>
 
               {/* BARRA DE NAVEGACIÓN INFERIOR */}
               <div
@@ -562,6 +829,8 @@ export default function Customization() {
                 </div>
               </div>
             </div>
+          );
+        })()}
 
             {/* BOTONES DE ACCIÓN PRINCIPALES */}
             <div style={{ display: "flex", gap: 12, marginTop: 24 }}>

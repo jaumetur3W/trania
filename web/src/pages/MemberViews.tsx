@@ -106,19 +106,19 @@ export function MemberHome() {
       {/* --- ACCESOS RÁPIDOS A LAS 4 ÁREAS PRINCIPALES --- */}
       <div className="quick-grid" aria-label="Accesos directos del socio">
         <Link to="/training" className="quick-card">
-          <div className="quick-icon-wrap"><Icon name="dumbbell" size={22} /></div>
+          <div className="quick-icon-wrap"><Icon name="dumbbell" size={18} /></div>
           <span className="quick-title">Entrenar</span>
         </Link>
         <Link to="/progress" className="quick-card">
-          <div className="quick-icon-wrap"><Icon name="activity" size={22} /></div>
+          <div className="quick-icon-wrap"><Icon name="activity" size={18} /></div>
           <span className="quick-title">Progreso</span>
         </Link>
         <Link to="/coach" className="quick-card">
-          <div className="quick-icon-wrap"><Icon name="sparkles" size={22} /></div>
+          <div className="quick-icon-wrap"><Icon name="sparkles" size={18} /></div>
           <span className="quick-title">Coach IA</span>
         </Link>
         <Link to="/profile" className="quick-card">
-          <div className="quick-icon-wrap"><Icon name="user" size={22} /></div>
+          <div className="quick-icon-wrap"><Icon name="user" size={18} /></div>
           <span className="quick-title">Mi Perfil</span>
         </Link>
       </div>
