@@ -257,36 +257,8 @@ export function MemberHome() {
             )}
             <div style={{ flex: 1, minWidth: 170, display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
               <p className="muted" style={{ margin: 0, fontSize: "0.85rem", lineHeight: 1.4 }}>
-                Muestra este código en recepción o escanéalo en el torno. Haz clic en el QR para ampliarlo.
+                Muestra este código en recepción o escanéalo en el torno. Haz clic en el QR para ampliarlo y ver tu código de acceso.
               </p>
-              {qr.data?.access_code && (
-                <div
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "var(--space-2)",
-                    background: "var(--color-surface-raised)",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: "var(--radius-md)",
-                    padding: "8px 14px",
-                    width: "fit-content",
-                  }}
-                >
-                  <span className="muted" style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>
-                    Código:
-                  </span>
-                  <strong
-                    style={{
-                      fontFamily: "ui-monospace, monospace",
-                      fontSize: "1.05rem",
-                      letterSpacing: "0.12em",
-                      color: "var(--color-primary)",
-                    }}
-                  >
-                    {qr.data.access_code}
-                  </strong>
-                </div>
-              )}
             </div>
           </div>
         </Card>

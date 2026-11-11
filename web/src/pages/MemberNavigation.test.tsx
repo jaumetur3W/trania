@@ -163,6 +163,12 @@ describe("Reorganización de la Navegación y Responsive Web del Socio", () => {
     expect(within(quickGrid).getByRole("link", { name: /progreso/i })).toBeInTheDocument();
     expect(within(quickGrid).getByRole("link", { name: /coach ia/i })).toBeInTheDocument();
     expect(within(quickGrid).getByRole("link", { name: /mi perfil/i })).toBeInTheDocument();
+    // El código de acceso no se muestra si no se pulsa sobre el QR
+    expect(screen.queryByText("TRN-9988")).not.toBeInTheDocument();
+
+    // Al pulsar sobre el código QR, se abre el modal y se muestra el código de acceso
+    const qrButton = screen.getByRole("button", { name: /tu código qr de acceso/i });
+    fireEvent.click(qrButton);
     expect(screen.getByText("TRN-9988")).toBeInTheDocument();
   });
 
