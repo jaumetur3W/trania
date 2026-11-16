@@ -7,9 +7,6 @@ from sqlalchemy.orm import Session
 
 from app.core import audit, media
 from app.models import (
-    AIConversation,
-    AIMessage,
-    AIUsageLog,
     BodyMeasurement,
     Booking,
     Invoice,
@@ -175,35 +172,6 @@ def export_member_data(db: Session, member: Member) -> dict[str, Any]:
         for inv in invoices
     ]
 
-    # Conversaciones con la IA (Art. 20 RGPD Portabilidad)
-    ai_convs_data = []
-    if member.user_id:
-        convs = db.scalars(
-            select(AIConversation)
-            .where(AIConversation.user_id == member.user_id)
-            .order_by(AIConversation.created_at.desc())
-        ).all()
-        for c in convs:
-            msgs = db.scalars(
-                select(AIMessage)
-                .where(AIMessage.conversation_id == c.id)
-                .order_by(AIMessage.created_at.asc())
-            ).all()
-            ai_convs_data.append({
-                "conversation_id": str(c.id),
-                "title": c.title,
-                "created_at": c.created_at.isoformat(),
-                "messages": [
-                    {
-                        "role": m.role,
-                        "content": m.content,
-                        "proposal": m.proposal,
-                        "created_at": m.created_at.isoformat(),
-                    }
-                    for m in msgs
-                ],
-            })
-
     return {
         "export_metadata": {
             "exported_at": datetime.now(UTC).isoformat(),
@@ -235,7 +203,6 @@ def export_member_data(db: Session, member: Member) -> dict[str, Any]:
         "memberships": memberships_data,
         "bookings": bookings_data,
         "invoices": invoices_data,
-        "ai_conversations": ai_convs_data,
     }
 
 
@@ -276,11 +243,6 @@ def anonymize_member(db: Session, member: Member, actor_id: uuid.UUID) -> dict[s
     if sport_prof:
         sport_prof.limitations = []
         sport_prof.limitations_note = None
-
-    # Suprimir interacciones y registros de IA (Art. 17 RGPD Derecho al olvido)
-    if member.user_id:
-        db.execute(delete(AIConversation).where(AIConversation.user_id == member.user_id))
-        db.execute(delete(AIUsageLog).where(AIUsageLog.user_id == member.user_id))
 
     # Anonimizar usuario vinculado si existe
     if member.user_id:

@@ -6,7 +6,7 @@ import { useAction } from "../lib/useLoad";
 import { RECOVERY_BAND } from "../lib/labels";
 import { color, space } from "../theme/tokens";
 import { fontFamily } from "../theme/typography";
-import type { CheckinInput, Me, RecoveryCheckin } from "../api";
+import type { AutoregulationAdjustment, CheckinInput, Me, RecoveryCheckin } from "../api";
 
 const QUALITY_LABELS: Record<number, string> = { 1: "1 · Muy mala", 2: "2 · Mala", 3: "3 · Normal", 4: "4 · Buena", 5: "5 · Excelente" };
 const SORENESS_LABELS: Record<number, string> = { 1: "1 · Ninguna", 2: "2 · Leves", 3: "3 · Medias", 4: "4 · Fuertes", 5: "5 · Severas" };
@@ -196,6 +196,14 @@ export function RecoveryCard({
             <Text style={st.scoreText}>{checkin.score}</Text>
             <Text style={st.scoreMax}>/ 100</Text>
           </View>
+          {checkin.factors && checkin.factors.length > 0 ? (
+            <View style={{ gap: 2 }}>
+              <Muted>Por qué esta puntuación (readiness score):</Muted>
+              {checkin.factors.map((f, i) => (
+                <Muted key={i}>• {f}</Muted>
+              ))}
+            </View>
+          ) : null}
           <Button variant="secondary" size="sm" icon="check" onPress={onOpenModal}>
             Actualizar cuestionario
           </Button>
@@ -228,3 +236,33 @@ const st = StyleSheet.create({
   scoreText: { color: color.primary, fontFamily: fontFamily.heading, fontSize: 32 },
   scoreMax: { color: color["text-secondary"], fontFamily: fontFamily.body, fontSize: 16 },
 });
+
+/** Ajuste de la sesión de hoy calculado por el motor de autorregulación, con sus motivos. */
+export function AutoregulationCard({ adjustment }: { adjustment: AutoregulationAdjustment | null }) {
+  if (!adjustment || !adjustment.session) return null;
+  const session = adjustment.session;
+  const changed = session.exercises.filter((e) => e.target_sets !== e.original_sets || e.rir_offset !== 0);
+  return (
+    <View style={st.cardContainer}>
+      <View style={st.cardInner}>
+        <View style={st.rowBetween}>
+          <View style={{ flex: 1 }}>
+            <Heading level={2}>{`Ajuste de hoy: ${session.name}`}</Heading>
+            <Muted>{adjustment.adjustment_summary}</Muted>
+          </View>
+          <Badge tone="info">{`${adjustment.readiness_score}/100`}</Badge>
+        </View>
+        <Muted>{adjustment.coach_advice}</Muted>
+        {adjustment.readiness_factors.map((f, i) => (
+          <Muted key={i}>• {f}</Muted>
+        ))}
+        {changed.map((e, i) => (
+          <Muted key={`ex-${i}`}>
+            {e.exercise_name}: {e.original_sets} → {e.target_sets} series
+            {e.rir_offset ? ` · RIR ${e.rir_offset > 0 ? "+" : ""}${e.rir_offset}` : ""}
+          </Muted>
+        ))}
+      </View>
+    </View>
+  );
+}

@@ -441,6 +441,14 @@ function WorkoutSummaryView({
                 <Text style={{ color: color["text-primary"], fontFamily: fontFamily.body, fontSize: 14 }}>
                   {rec.message}
                 </Text>
+                {rec.reasons && rec.reasons.length > 0 ? (
+                  <View style={{ gap: 2 }}>
+                    <Muted>¿Por qué? (confianza {rec.confidence})</Muted>
+                    {rec.reasons.map((reason, i) => (
+                      <Muted key={i}>• {reason}</Muted>
+                    ))}
+                  </View>
+                ) : null}
               </View>
             ))}
           </View>

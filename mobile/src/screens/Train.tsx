@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
 import {
   Alert,
   Badge,
@@ -189,7 +188,6 @@ function SessionCard({ s, onStart }: { s: PlanSession; onStart?: () => void }) {
 }
 
 export function PlanView({ plan, onStartSession }: { plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void }) {
-  const nav = useNavigation<any>();
   const { colors } = useBrand();
 
   return (
@@ -201,14 +199,6 @@ export function PlanView({ plan, onStartSession }: { plan: WorkoutPlan; onStartS
         </View>
         <Badge tone={plan.status === "active" ? "success" : "neutral"}>{plan.status === "active" ? "Activa" : "Archivada"}</Badge>
       </View>
-      <Button
-        size="sm"
-        variant="secondary"
-        icon="cpu"
-        onPress={() => nav.navigate("Coach")}
-      >
-        Consultar con TranIA Coach
-      </Button>
       {plan.sessions.map((s) => (
         <SessionCard
           key={s.day_index}
@@ -227,7 +217,7 @@ export function PlanView({ plan, onStartSession }: { plan: WorkoutPlan; onStartS
           </View>
         ))}
       </Card>
-      <Card title="¿Por qué esta rutina?">
+      <Card title="¿Por qué esta rutina? (decisiones del motor)">
         {plan.rationale.length === 0 ? (
           <Muted>Sin explicación disponible.</Muted>
         ) : (

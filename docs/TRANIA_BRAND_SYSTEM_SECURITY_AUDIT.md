@@ -1,5 +1,7 @@
 # TRANIA — AUDITORÍA TÉCNICA INDEPENDIENTE: BRAND SYSTEM, WHITE LABEL Y SESIONES PERSISTENTES
 
+> **⚠️ Documento histórico (anterior al 2026-11-16).** Describe el antiguo Coach IA basado en LLM (Qwen 2.5 7B / Ollama / GPU), eliminado en la revisión Alembic `0017`. TranIA es ahora 100 % algorítmica y determinista y no requiere GPU; el estado vigente está en `docs/TRANIA_PRODUCTION_READINESS_REPORT.md`, `docs/INTELLIGENCE.md` y `README.md`. Las referencias a IA/LLM de este informe ya no aplican.
+
 **Fecha de emisión:** 11 de noviembre de 2026  
 **Responsable de la auditoría:** Arquitecto de Software Senior, Ingeniero DevOps, Especialista en Seguridad y QA  
 **Entorno auditado:** Staging / Pre-producción local (FastAPI 0.115 + PostgreSQL 16 + React 18 / Vite + React Native / Expo)  

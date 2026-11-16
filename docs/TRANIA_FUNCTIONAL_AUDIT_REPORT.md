@@ -1,5 +1,7 @@
 # TRANIA — INFORME DE AUDITORÍA FUNCIONAL, PLANES SAAS Y ESTABILIDAD
 
+> **⚠️ Documento histórico (anterior al 2026-11-16).** Describe el antiguo Coach IA basado en LLM (Qwen 2.5 7B / Ollama / GPU), eliminado en la revisión Alembic `0017`. TranIA es ahora 100 % algorítmica y determinista y no requiere GPU; el estado vigente está en `docs/TRANIA_PRODUCTION_READINESS_REPORT.md`, `docs/INTELLIGENCE.md` y `README.md`. Las referencias a IA/LLM de este informe ya no aplican.
+
 **Fecha de emisión:** 10 de noviembre de 2026  
 **Entorno auditado:** Staging / Local Multi-tenant  
 **Revisión de base de datos:** Alembic `20261110_0015` (`gym_saas_subscriptions_and_invoices`)  

@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -22,7 +22,7 @@ COMMERCIAL_PLANS: dict[str, PlanDefinition] = {
         max_members=50,
         max_trainers=2,
         features=["members", "scheduling", "classes", "billing", "qr", "exercises", "basic_training"],
-        description="Gestión básica de gimnasio, socios y clases. Hasta 50 socios y 2 entrenadores. Sin Wellness ni Coach IA.",
+        description="Gestión básica de gimnasio, socios y clases. Hasta 50 socios y 2 entrenadores. Sin Wellness ni inteligencia deportiva.",
     ),
     "pro": PlanDefinition(
         name="Pro",
@@ -41,10 +41,10 @@ COMMERCIAL_PLANS: dict[str, PlanDefinition] = {
             "basic_training",
             "intelligence",
             "tracking",
-            "coach",
+            "explainability",
             "wellness",
         ],
-        description="Crecimiento acelerado con Inteligencia Deportiva, TranIA Coach (IA propia) y Módulo Wellness & Recuperación. Hasta 250 socios y 10 entrenadores.",
+        description="Crecimiento acelerado con inteligencia deportiva determinista (progresión 1RM Epley, periodización), autorregulación diaria, readiness score y explicabilidad técnica de cada decisión, más el Módulo Wellness & Recuperación. Hasta 250 socios y 10 entrenadores.",
     ),
     "elite": PlanDefinition(
         name="Elite",
@@ -63,13 +63,13 @@ COMMERCIAL_PLANS: dict[str, PlanDefinition] = {
             "basic_training",
             "intelligence",
             "tracking",
-            "coach",
+            "explainability",
             "wellness",
             "custom_branding",
             "advanced_analytics",
             "priority_support",
         ],
-        description="Plataforma sin límites con Brand System / White Label personalizado, socios y entrenadores ilimitados y soporte prioritario.",
+        description="Todo lo de Pro (inteligencia determinista, autorregulación, readiness score y explicabilidad técnica) más Brand System / White Label personalizado, socios y entrenadores ilimitados y soporte prioritario.",
     ),
 }
 

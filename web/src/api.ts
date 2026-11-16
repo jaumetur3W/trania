@@ -214,17 +214,9 @@ export const api = {
     checkContrast: (textColor: string, bgColor: string) =>
       http.post<ContrastCheckResult>("/branding/contrast-check", { text_color: textColor, bg_color: bgColor }),
   },
-  ai: {
-    status: () => http.get<AIStatusOut>("/me/ai/status"),
-    conversations: () => http.get<AIConversationItem[]>("/me/ai/conversations"),
-    conversation: (id: string) => http.get<AIConversationDetail>(`/me/ai/conversations/${id}`),
-    deleteConversation: (id: string) => http.del<void>(`/me/ai/conversations/${id}`),
-    chat: (message: string, conversation_id?: string) =>
-      http.post<AIChatOut>("/me/ai/chat", { message, conversation_id }),
-    explainRoutine: (session_id?: string) =>
-      http.post<AIExplainRoutineOut>("/me/ai/explain-routine", { session_id }),
-    analyzePlateau: (exercise_id: string) =>
-      http.post<AIPlateauAnalysisOut>("/me/ai/analyze-plateau", { exercise_id }),
+  explain: {
+    routine: () => http.get<RoutineExplanation>("/me/explain/routine"),
+    exercise: (exercise_id: string) => http.get<ExerciseAnalysis>(`/me/explain/exercises/${exercise_id}`),
   },
 };
 
@@ -681,84 +673,34 @@ export async function openInvoicePrint(invoiceId: string): Promise<void> {
   window.open(url, "_blank");
 }
 
-/* ---------- Tipos de Inteligencia Artificial (TranIA AI Coach) ---------- */
-export interface AIProposal {
-  kind: string;
-  exercise_id: string | null;
-  exercise_name: string | null;
-  adjustment: string;
-  rationale: string;
-  details: Record<string, unknown>;
-  validation_status: "pending" | "validated" | "rejected";
-  validation_notes: string | null;
+/* ---------- Explicabilidad determinista (motores de engines/, sin LLM) ---------- */
+export interface EngineDecision {
+  code: string;
+  message: string;
 }
 
-export interface AIMessage {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  proposal: AIProposal | null;
-  created_at: string;
-}
-
-export interface AIConversationItem {
-  id: string;
-  title: string;
-  created_at: string;
-  updated_at: string;
-  message_count: number;
-}
-
-export interface AIConversationDetail {
-  id: string;
-  title: string;
-  created_at: string;
-  updated_at: string;
-  messages: AIMessage[];
-}
-
-export interface AIChatOut {
-  conversation_id: string;
-  message_id: string;
-  reply: string;
-  proposal: AIProposal | null;
-  disclaimer: string | null;
-  model: string;
-  tokens_used: number;
-  latency_ms: number;
-}
-
-export interface AIExplainRoutineOut {
-  explanation: string;
+export interface RoutineExplanation {
+  plan_id: string;
   routine_name: string;
   goal: string;
+  engine_version: string;
+  weekly_sets: Record<string, number>;
   key_points: string[];
-  model: string;
-  tokens_used: number;
+  decisions: EngineDecision[];
+  warnings: unknown[];
 }
 
-export interface AIPlateauAnalysisOut {
+export interface ExerciseAnalysis {
+  exercise_id: string;
   exercise_name: string;
-  analysis: string;
+  sessions_analyzed: number;
+  verdict: string;
+  stalled: boolean;
+  message: string;
   facts: string[];
   estimates: string[];
-  hypotheses: string[];
-  proposal: AIProposal | null;
-  model: string;
-  tokens_used: number;
-}
-
-export interface AIStatusOut {
-  enabled: boolean;
-  provider: string;
-  model: string;
-  base_url: string;
-  is_healthy: boolean;
-  quota_used_today: number;
-  quota_limit_daily: number;
-  plan_tier?: string;
-  plan_name?: string;
-  feature_allowed?: boolean;
-  gym_quota_used_today?: number;
-  gym_quota_limit_daily?: number;
+  reasons: string[];
+  confidence: "low" | "medium" | "high";
+  suggestion: { from_kg?: number | null; to_kg?: number | null; target_reps?: number[] | null; set_delta?: number };
+  engine_version: string;
 }

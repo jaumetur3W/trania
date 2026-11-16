@@ -13,7 +13,6 @@ import { LoginScreen } from "./src/screens/Login";
 import { HomeScreen } from "./src/screens/Home";
 import { TrainScreen } from "./src/screens/Train";
 import { ProgressScreen } from "./src/screens/Progress";
-import { CoachScreen } from "./src/screens/Coach";
 import { ProfileScreen } from "./src/screens/Profile";
 import { Icon, type IconName } from "./src/ui";
 import { color } from "./src/theme/tokens";
@@ -25,7 +24,6 @@ const tabs: { name: string; label: string; icon: IconName; component: () => Reac
   { name: "Inicio", label: "Inicio", icon: "home", component: HomeScreen },
   { name: "Entrenar", label: "Entrenar", icon: "activity", component: TrainScreen },
   { name: "Progreso", label: "Progreso", icon: "trending-up", component: ProgressScreen },
-  { name: "Coach", label: "Coach", icon: "cpu", component: CoachScreen },
   { name: "Perfil", label: "Perfil", icon: "user", component: ProfileScreen },
 ];
 

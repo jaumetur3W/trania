@@ -39,18 +39,10 @@ class Settings(BaseSettings):
     media_dir: str = "~/.local/share/trania/media"
     max_photo_bytes: int = 2 * 1024 * 1024
 
-    # TranIA AI Engine (Modelos de pesos abiertos autoalojados en infraestructura propia)
-    ai_enabled: bool = True
-    ai_provider: Literal["ollama", "vllm"] = "ollama"
-    ai_base_url: str = "http://127.0.0.1:11434"
-    ai_model: str = "qwen2.5:7b-instruct"
-    ai_timeout_seconds: float = 45.0
-    ai_max_tokens: int = 1024
-    ai_temperature: float = 0.3
-    ai_daily_quota_per_user: int = 30
-    ai_daily_quota_per_gym: int = 500
-    ai_max_concurrent_requests: int = 4
-    ai_api_key: str = ""  # Opcional para vLLM / gateway interno
+    # Pool de conexiones por worker de Uvicorn. Con 2 workers: 2 x (5+5) = 20 conexiones máx.
+    # (PostgreSQL de 4 GB: max_connections=50, ver infra/postgres/trania-4gb.conf).
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
 
     cors_origins: list[str] = [
         "http://localhost:5173",

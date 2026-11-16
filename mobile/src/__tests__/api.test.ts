@@ -139,4 +139,13 @@ describe("cliente API", () => {
       await expect(api.autoregulation()).resolves.toBeNull();
     }
   });
+
+  it("explicabilidad determinista: llama a /me/explain y ya no existe el cliente del chat IA", async () => {
+    const { api, fetchImpl } = setup(json(200, { plan_id: "p1", decisions: [{ code: "split", message: "Torso/pierna por 4 días" }] }));
+    api.setToken("t");
+    const out = await api.explainRoutine();
+    expect(out.decisions[0].message).toContain("Torso");
+    expect(String((fetchImpl as jest.Mock).mock.calls[0][0])).toContain("/me/explain/routine");
+    expect((api as Record<string, unknown>).postAIChat).toBeUndefined();
+  });
 });

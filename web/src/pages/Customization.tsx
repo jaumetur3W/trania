@@ -820,8 +820,8 @@ export default function Customization() {
                   <div>Entrenar</div>
                 </div>
                 <div style={{ textAlign: "center" }}>
-                  <div>✨</div>
-                  <div>Coach</div>
+                  <div>📈</div>
+                  <div>Progreso</div>
                 </div>
                 <div style={{ textAlign: "center" }}>
                   <div>📅</div>

@@ -3,8 +3,8 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import {
   api,
   http,
-  type AIExplainRoutineOut,
   type AutoregulatedSession,
+  type RoutineExplanation,
   type Member,
   type MesocyclePlan,
   type PlanSession,
@@ -201,54 +201,41 @@ function AutoregulationCard() {
 }
 
 function ExplainRoutineModal({ onClose }: { onClose: () => void }) {
-  const [data, setData] = useState<AIExplainRoutineOut | null>(null);
+  const [data, setData] = useState<RoutineExplanation | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const navigate = useNavigate();
 
   useEffect(() => {
-    api.ai.explainRoutine()
+    api.explain.routine()
       .then(setData)
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoading(false));
   }, []);
 
   return (
-    <Modal title="Explicación deportiva de tu rutina (TranIA Coach)" onClose={onClose}>
+    <Modal title="Por qué esta rutina (explicabilidad algorítmica)" onClose={onClose}>
       {loading ? (
-        <p className="muted">Consultando el motor deportivo y analizando la rutina…</p>
+        <p className="muted">Recuperando las decisiones del motor de rutinas…</p>
       ) : error ? (
         <Alert tone="danger">{error}</Alert>
       ) : data ? (
         <div className="stack" style={{ gap: "var(--space-3)" }}>
           <div className="row between" style={{ alignItems: "center" }}>
-            <Badge tone="success">Motor {data.model}</Badge>
-            <span className="muted" style={{ fontSize: "0.85rem" }}>Objetivo: {data.goal}</span>
+            <Badge tone="success">Motor {data.engine_version}</Badge>
+            <span className="muted" style={{ fontSize: "0.85rem" }}>Objetivo: {GOALS[data.goal] ?? data.goal}</span>
           </div>
-          <p style={{ margin: 0, lineHeight: 1.6, fontSize: "0.95rem", whiteSpace: "pre-wrap" }}>
-            {data.explanation}
-          </p>
-          {data.key_points && data.key_points.length > 0 && (
-            <div>
-              <strong>Puntos clave de tu programación:</strong>
-              <ul style={{ margin: "var(--space-2) 0 0", paddingLeft: "1.2rem" }}>
-                {data.key_points.map((kp, idx) => (
-                  <li key={idx} style={{ marginBottom: 4 }}>{kp}</li>
-                ))}
-              </ul>
-            </div>
+          {data.key_points.length > 0 && (
+            <ul style={{ margin: 0, paddingLeft: "1.2rem" }}>
+              {data.key_points.map((kp, idx) => <li key={idx} style={{ marginBottom: 4 }}>{kp}</li>)}
+            </ul>
           )}
-          <div className="row between" style={{ marginTop: "var(--space-3)" }}>
-            <Button
-              variant="primary"
-              icon="sparkles"
-              onClick={() => {
-                onClose();
-                navigate("/coach");
-              }}
-            >
-              Preguntar en TranIA Coach
-            </Button>
+          <div>
+            <strong>Decisiones razonadas del motor:</strong>
+            <ol style={{ margin: "var(--space-2) 0 0", paddingLeft: "1.2rem", fontSize: "0.9rem" }}>
+              {data.decisions.map((d, i) => <li key={i} style={{ marginBottom: 4 }}>{d.message}</li>)}
+            </ol>
+          </div>
+          <div className="row" style={{ justifyContent: "flex-end" }}>
             <Button variant="secondary" onClick={onClose}>Cerrar</Button>
           </div>
         </div>
@@ -273,7 +260,7 @@ export function PlanView({ plan, onStart }: { plan: WorkoutPlan; onStart?: (s: P
             Ver mesociclo (5 semanas)
           </Button>
           <Button variant="secondary" icon="sparkles" onClick={() => setShowExplain(true)}>
-            Explicar mi rutina
+            Por qué esta rutina
           </Button>
           <Badge tone={plan.status === "active" ? "success" : "neutral"}>{plan.status === "active" ? "Activa" : "Archivada"}</Badge>
         </div>

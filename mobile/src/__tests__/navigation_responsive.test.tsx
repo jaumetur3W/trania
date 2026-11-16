@@ -77,7 +77,7 @@ describe("Reorganización de la Navegación y Responsive Móvil", () => {
     const { getByText, findByText } = renderWithProviders(<HomeScreen />);
     expect(await findByText(/Hola, Carlos/i)).toBeTruthy();
     expect(getByText("Entrenar")).toBeTruthy();
-    expect(getByText("Coach IA")).toBeTruthy();
+    expect(getByText("Recuperación")).toBeTruthy();
     expect(getByText("Progreso")).toBeTruthy();
     expect(getByText("Mi perfil")).toBeTruthy();
   });

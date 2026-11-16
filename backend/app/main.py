@@ -7,12 +7,12 @@ from app.core.config import get_settings
 from app.core.rate_limit import login_limiter
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.modules.access.router import router as access_router
-from app.modules.ai.router import router as ai_router
 from app.modules.auth.router import router as auth_router
 from app.modules.branding import branding_router
 from app.modules.checkout.router import router as checkout_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.employees.router import router as employees_router
+from app.modules.explain.router import router as explain_router
 from app.modules.facilities.router import router as facilities_router
 from app.modules.gyms.router import router as gyms_router
 from app.modules.health.router import router as health_router
@@ -60,7 +60,7 @@ def create_app() -> FastAPI:
     for r in (me_router, health_router, auth_router, gyms_router, users_router, members_router, employees_router,
               plans_router, memberships_router, payments_router, facilities_router,
               scheduling_router, access_router, dashboard_router, checkout_router, exercises_router, sport_router,
-              plans_wk_router, photo_router, tracking_router, onboarding_router, wellness_router, ai_router, branding_router):
+              plans_wk_router, photo_router, tracking_router, onboarding_router, wellness_router, explain_router, branding_router):
         app.include_router(r)
     return app
 

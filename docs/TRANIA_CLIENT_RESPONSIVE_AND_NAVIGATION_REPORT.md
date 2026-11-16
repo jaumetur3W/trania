@@ -1,5 +1,7 @@
 # INFORME EXHAUSTIVO DE AUDITORÍA, REDISEÑO RESPONSIVE Y REORGANIZACIÓN DE LA NAVEGACIÓN DEL ÁREA DE CLIENTE / SOCIO EN TRANIA
 
+> **⚠️ Documento histórico (anterior al 2026-11-16).** Describe el antiguo Coach IA basado en LLM (Qwen 2.5 7B / Ollama / GPU), eliminado en la revisión Alembic `0017`. TranIA es ahora 100 % algorítmica y determinista y no requiere GPU; el estado vigente está en `docs/TRANIA_PRODUCTION_READINESS_REPORT.md`, `docs/INTELLIGENCE.md` y `README.md`. Las referencias a IA/LLM de este informe ya no aplican.
+
 **Fecha de emisión:** 11 de noviembre de 2026  
 **Entorno auditado:** Staging & Development (`trania-web`, `trania-mobile`, `backend` FastAPI, PostgreSQL 16, Ollama Qwen 2.5 7B)  
 **Documento:** `docs/TRANIA_CLIENT_RESPONSIVE_AND_NAVIGATION_REPORT.md`  

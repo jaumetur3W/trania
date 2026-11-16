@@ -18,7 +18,7 @@ vi.mock("../auth", () => ({
       gym_id: "g1",
       gym_name: "Gimnasio Olimpo",
       gym_plan_tier: "pro",
-      gym_plan_features: ["wellness", "coach", "customization"],
+      gym_plan_features: ["wellness", "explainability", "customization"],
       has_photo: false,
     },
     logout: vi.fn(),
@@ -161,7 +161,7 @@ describe("Reorganización de la Navegación y Responsive Web del Socio", () => {
     const quickGrid = screen.getByLabelText("Accesos directos del socio");
     expect(within(quickGrid).getByRole("link", { name: /entrenar/i })).toBeInTheDocument();
     expect(within(quickGrid).getByRole("link", { name: /progreso/i })).toBeInTheDocument();
-    expect(within(quickGrid).getByRole("link", { name: /coach ia/i })).toBeInTheDocument();
+    expect(within(quickGrid).getByRole("link", { name: /mi análisis/i })).toBeInTheDocument();
     expect(within(quickGrid).getByRole("link", { name: /mi perfil/i })).toBeInTheDocument();
     // El código de acceso no se muestra si no se pulsa sobre el QR
     expect(screen.queryByText("TRN-9988")).not.toBeInTheDocument();

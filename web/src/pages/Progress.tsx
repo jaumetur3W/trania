@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import {
   api,
   http,
-  type AIPlateauAnalysisOut,
+  type ExerciseAnalysis,
   type ProgressPointData,
   type RecordRow,
   type Recommendation,
@@ -13,7 +13,6 @@ import { useApi } from "../hooks";
 import { Alert, Badge, Button, Card, LineChart, BarChart, Modal, SegmentedNav, Select, Table, type SegmentItem } from "../ui";
 import { Loading, PageHead, dateFmt, dateTimeFmt, useAction } from "./common";
 import { kg } from "../lib";
-import { ProposalCard } from "./Coach";
 import { BodyMeasurementsView, WellnessRecoveryView } from "./Body";
 
 const KIND: Record<string, { label: string; tone: "success" | "info" | "warning" | "primary" | "neutral" }> = {
@@ -44,66 +43,43 @@ export function RecommendationCard({ r, canResolve, onChange }: { r: Recommendat
 }
 
 function AnalyzePlateauModal({ exerciseId, onClose }: { exerciseId: string; onClose: () => void }) {
-  const [data, setData] = useState<AIPlateauAnalysisOut | null>(null);
+  const [data, setData] = useState<ExerciseAnalysis | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const navigate = useNavigate();
 
   useEffect(() => {
-    api.ai.analyzePlateau(exerciseId)
+    api.explain.exercise(exerciseId)
       .then(setData)
       .catch((e) => setError((e as Error).message))
       .finally(() => setLoading(false));
   }, [exerciseId]);
 
+  const list = (title: string, items: string[]) => items.length > 0 && (
+    <div style={{ marginTop: "var(--space-2)" }}>
+      <strong>{title}</strong>
+      <ul style={{ margin: "var(--space-1) 0 0", paddingLeft: "1.2rem", fontSize: "0.9rem" }}>
+        {items.map((x, i) => <li key={i}>{x}</li>)}
+      </ul>
+    </div>
+  );
+
   return (
-    <Modal title={`Análisis con TranIA Coach: ${data?.exercise_name || "Ejercicio"}`} onClose={onClose}>
+    <Modal title={`Análisis de progreso: ${data?.exercise_name || "Ejercicio"}`} onClose={onClose}>
       {loading ? (
-        <p className="muted">Analizando historial de series y aplicando reglas de sobrecarga…</p>
+        <p className="muted">Analizando tu historial con el motor de progresión…</p>
       ) : error ? (
         <Alert tone="danger">{error}</Alert>
       ) : data ? (
         <div className="stack" style={{ gap: "var(--space-3)" }}>
           <div className="row between" style={{ alignItems: "center" }}>
-            <Badge tone="success">Motor {data.model}</Badge>
-            <span className="muted" style={{ fontSize: "0.85rem" }}>{data.exercise_name}</span>
+            <Badge tone={data.stalled ? "warning" : "success"}>{data.stalled ? "Posible estancamiento" : "Motor " + data.engine_version}</Badge>
+            <span className="muted" style={{ fontSize: "0.85rem" }}>{CONF[data.confidence]}</span>
           </div>
-
-          <p style={{ margin: 0, lineHeight: 1.6, fontSize: "0.95rem", whiteSpace: "pre-wrap" }}>
-            {data.analysis}
-          </p>
-
-          {data.facts && data.facts.length > 0 && (
-            <div style={{ marginTop: "var(--space-2)" }}>
-              <strong>Hechos registrados (datos reales):</strong>
-              <ul style={{ margin: "var(--space-1) 0 0", paddingLeft: "1.2rem", fontSize: "0.9rem" }}>
-                {data.facts.map((f, i) => <li key={i}>{f}</li>)}
-              </ul>
-            </div>
-          )}
-
-          {data.hypotheses && data.hypotheses.length > 0 && (
-            <div style={{ marginTop: "var(--space-2)" }}>
-              <strong>Hipótesis explicativas del motor:</strong>
-              <ul style={{ margin: "var(--space-1) 0 0", paddingLeft: "1.2rem", fontSize: "0.9rem" }}>
-                {data.hypotheses.map((h, i) => <li key={i}>{h}</li>)}
-              </ul>
-            </div>
-          )}
-
-          {data.proposal && <ProposalCard proposal={data.proposal} />}
-
-          <div className="row between" style={{ marginTop: "var(--space-3)" }}>
-            <Button
-              variant="primary"
-              icon="sparkles"
-              onClick={() => {
-                onClose();
-                navigate("/coach");
-              }}
-            >
-              Consultar en TranIA Coach
-            </Button>
+          <p style={{ margin: 0, lineHeight: 1.6, fontSize: "0.95rem" }}>{data.message}</p>
+          {list("Hechos registrados:", data.facts)}
+          {list("Estimaciones (1RM Epley):", data.estimates)}
+          {list("¿Por qué?", data.reasons)}
+          <div className="row" style={{ justifyContent: "flex-end" }}>
             <Button variant="secondary" onClick={onClose}>Cerrar</Button>
           </div>
         </div>
@@ -114,7 +90,6 @@ function AnalyzePlateauModal({ exerciseId, onClose }: { exerciseId: string; onCl
 
 /** Marcas, recomendaciones, historial y evolución por ejercicio. `base` = "/me" o "/members/{id}". */
 export function ProgressPanel({ base, canResolve }: { base: string; canResolve: boolean }) {
-  const navigate = useNavigate();
   const recs = useApi<Recommendation[]>(`${base}/recommendations${base === "/me" ? "?status=pending" : "?status=pending"}`);
   const records = useApi<RecordRow[]>(`${base}/records`);
   const history = useApi<WorkoutSummary[]>(`${base}/workouts`);
@@ -145,9 +120,11 @@ export function ProgressPanel({ base, canResolve }: { base: string; canResolve: 
           title={`Evolución: ${selectedExerciseName}`}
           action={
             <div className="row" style={{ gap: "var(--space-2)", flexWrap: "wrap", alignItems: "center" }}>
-              <Button size="sm" variant="secondary" icon="sparkles" onClick={() => setShowPlateauModal(true)}>
-                Analizar mi progreso
-              </Button>
+              {base === "/me" && (
+                <Button size="sm" variant="secondary" icon="sparkles" onClick={() => setShowPlateauModal(true)}>
+                  Analizar mi progreso
+                </Button>
+              )}
               <div className="row" style={{ gap: "var(--space-1)" }}>
                 <Button size="sm" variant={exMetric === "1rm" ? "primary" : "ghost"} onClick={() => setExMetric("1rm")}>1RM</Button>
                 <Button size="sm" variant={exMetric === "volume" ? "primary" : "ghost"} onClick={() => setExMetric("volume")}>Volumen</Button>
@@ -176,14 +153,7 @@ export function ProgressPanel({ base, canResolve }: { base: string; canResolve: 
       )}
 
       {completedWorkouts.length > 1 && (
-        <Card
-          title="Volumen total de entrenamiento por sesión"
-          action={
-            <Button size="sm" variant="secondary" icon="sparkles" onClick={() => navigate("/coach")}>
-              Analizar mi evolución
-            </Button>
-          }
-        >
+        <Card title="Volumen total de entrenamiento por sesión">
           <BarChart
             label="Volumen total por sesión"
             tone="info"

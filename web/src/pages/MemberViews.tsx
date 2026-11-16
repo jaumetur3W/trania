@@ -113,9 +113,9 @@ export function MemberHome() {
           <div className="quick-icon-wrap"><Icon name="activity" size={18} /></div>
           <span className="quick-title">Progreso</span>
         </Link>
-        <Link to="/coach" className="quick-card">
+        <Link to="/progress" className="quick-card">
           <div className="quick-icon-wrap"><Icon name="sparkles" size={18} /></div>
-          <span className="quick-title">Coach IA</span>
+          <span className="quick-title">Mi análisis</span>
         </Link>
         <Link to="/profile" className="quick-card">
           <div className="quick-icon-wrap"><Icon name="user" size={18} /></div>

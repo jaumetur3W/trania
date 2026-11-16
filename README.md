@@ -1,6 +1,6 @@
 # TranIA
 
-Plataforma integral multi-tenant para la gestión inteligente de centros deportivos y gimnasios con motor algorítmico de entrenamiento, progresión y adaptación física.
+Plataforma integral multi-tenant para la gestión inteligente de centros deportivos y gimnasios con motor algorítmico de entrenamiento, progresión y adaptación física. **100 % algorítmica y determinista: sin LLM, sin GPU y sin APIs de IA externas.**
 
 ---
 
@@ -10,6 +10,7 @@ Plataforma integral multi-tenant para la gestión inteligente de centros deporti
 - Diseña rutinas adaptadas a los objetivos, nivel, disponibilidad y limitaciones articulares/físicas del usuario.
 - Realiza seguimiento sesión a sesión con doble progresión (cargas y repeticiones explicadas).
 - Evalúa el estado de adaptación, recuperación diaria y antropometría del atleta.
+- **Explica cada decisión** (por qué ese volumen, por qué se sube o baja una carga, por qué se adapta la sesión de hoy según el readiness score, alertas de estancamiento con 1RM Epley) con las *decisiones razonadas* que calculan los motores de `engines/`. Es reproducible: mismos datos, misma explicación, sin consumo extra de RAM ni costes de inferencia.
 
 ---
 
@@ -32,8 +33,10 @@ engines/ (Puro Python, sin web ni BD) ─────────────┘
   - Catálogo de ejercicios y generador de rutinas (`routine.py`).
   - Motor de progresión y fatiga (`progression.py`).
   - Analítica corporal, readiness y adaptación (`analytics.py`).
+  - Autorregulación diaria de la sesión (`autoregulation.py`) y periodización (`periodization.py`).
 - **`web/`**: Panel de administración y vista de socio responsive en React 18 + Vite + TypeScript.
 - **`mobile/`**: Aplicación móvil para socios en Expo / React Native.
+- **Explicabilidad (`backend/app/modules/explain`)**: `GET /me/explain/routine` (decisiones razonadas de la rutina activa) y `GET /me/explain/exercises/{id}` (progreso/estancamiento con 1RM Epley). Las recomendaciones (`/me/recommendations`), la adaptación (`/me/adaptation`) y la autorregulación (`/me/autoregulation`) devuelven también sus `reasons`. Incluidas en los planes Pro y Elite (flag `explainability`).
 - **`design/`**: Tokens de diseño multiplataforma compartidos entre web y móvil.
 - **`docs/`**: Documentación técnica detallada de arquitectura, base de datos, pagos, inteligencia, seguridad y roadmap.
 
@@ -131,3 +134,17 @@ npm start
 ## 📄 Licencia
 
 Propiedad de TranIA. Todos los derechos reservados.
+
+---
+
+## 🖥️ Requisitos de servidor (producción)
+
+Al no existir inferencia de modelos, **un servidor de 4 GB de RAM** (2 vCPU) basta para API + PostgreSQL + proxy. No se necesita GPU.
+
+| Componente | Configuración | RAM aprox. |
+|---|---|---|
+| API FastAPI | `infra/scripts/run-prod.sh` (Uvicorn, **máx. 2 workers**) | ~0,3 GB medido (≈120 MB por worker bajo carga) |
+| PostgreSQL | `infra/postgres/trania-4gb.conf` (`shared_buffers=512MB`, `max_connections=50`) | ~1,2 GB presupuestado |
+| SO + proxy + caché de disco | Nginx/Caddy con TLS | resto |
+
+Pool de conexiones por worker configurable (`TRANIA_DB_POOL_SIZE=5`, `TRANIA_DB_MAX_OVERFLOW=5`). Detalle de mediciones y capacidad estimada en [`docs/TRANIA_PRODUCTION_READINESS_REPORT.md`](docs/TRANIA_PRODUCTION_READINESS_REPORT.md).

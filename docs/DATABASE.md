@@ -27,3 +27,4 @@ Pendiente (fases posteriores): ejercicios, entrenamientos, antropometría, recup
 - **0007** seguimiento: `workout_logs` (índice único parcial: una sesión abierta por socio), `exercise_logs` (instantánea de lo previsto), `sets` (CHECK de rangos), `personal_records`, `recommendations` (estado pending/applied/dismissed/superseded).
 - **0008** antropometría y recuperación: `body_measurements` (peso, grasa, perímetros corporales) y `recovery_checkins` (sueño, agujetas, estrés, energía, pulso).
 - **0009** producto comercial y cuotas SaaS: `gyms.plan_tier` ('free', 'pro', 'elite') y `gyms.plan_expires_at` para control de planes comerciales multi-tenant.
+- **0017** elimina `ai_conversations`, `ai_messages` y `ai_usage_logs` (historial de chat y cuotas del antiguo Coach IA/LLM). El `downgrade` recrea las tablas **vacías**; los datos no se recuperan.

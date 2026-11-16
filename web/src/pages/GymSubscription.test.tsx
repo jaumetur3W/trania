@@ -94,7 +94,7 @@ const mockSubDetail = {
       billing_period: "month",
       max_members: 250,
       max_trainers: 10,
-      features: ["members", "classes", "access", "wellness", "coach"],
+      features: ["members", "classes", "access", "wellness", "explainability"],
       description: "Inteligencia artificial y salud.",
     },
     elite: {
@@ -105,7 +105,7 @@ const mockSubDetail = {
       billing_period: "month",
       max_members: null,
       max_trainers: null,
-      features: ["members", "classes", "access", "wellness", "coach", "white_label"],
+      features: ["members", "classes", "access", "wellness", "explainability", "white_label"],
       description: "White label completo e ilimitado.",
     },
   },

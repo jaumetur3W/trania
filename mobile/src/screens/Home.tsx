@@ -90,7 +90,7 @@ export function HomeScreen() {
 
   const quickActions: QuickAction[] = [
     { label: "Entrenar", icon: "activity", target: "Entrenar" },
-    { label: "Coach IA", icon: "cpu", target: "Coach" },
+    { label: "Recuperación", icon: "heart", target: "Progreso" },
     { label: "Progreso", icon: "trending-up", target: "Progreso" },
     { label: "Mi perfil", icon: "user", target: "Perfil" },
   ];

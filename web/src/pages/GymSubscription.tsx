@@ -249,7 +249,7 @@ export default function GymSubscription() {
                     <li>Hasta 2 entrenadores</li>
                     <li>Gestión de acceso y clases</li>
                     <li style={{ textDecoration: "line-through", color: "var(--color-text-muted)" }}>
-                      TranIA Coach IA (No incluido)
+                      Inteligencia deportiva, autorregulación y explicabilidad (No incluido)
                     </li>
                     <li style={{ textDecoration: "line-through", color: "var(--color-text-muted)" }}>
                       Módulo Wellness y recuperación
@@ -297,18 +297,18 @@ export default function GymSubscription() {
                     49 € / mes
                   </div>
                   <p className="muted" style={{ fontSize: ".85rem", minHeight: 40 }}>
-                    {plans.pro?.description ?? "Inteligencia artificial, salud y gestión integral para centros en crecimiento."}
+                    {plans.pro?.description ?? "Inteligencia deportiva determinista, salud y gestión integral para centros en crecimiento."}
                   </p>
                   <ul style={{ fontSize: ".85rem", paddingLeft: 18, marginTop: 12, lineHeight: 1.6 }}>
                     <li>Hasta 250 socios activos</li>
                     <li>Hasta 10 entrenadores</li>
                     <li>
-                      <strong>TranIA Coach IA</strong> (Qwen 2.5 7B en infraestructura propia)
+                      <strong>Explicabilidad y autorregulación algorítmica</strong> (readiness score diario y motivo de cada decisión)
                     </li>
                     <li>
                       <strong>Módulo Wellness</strong> (recuperación, fatiga y adaptación)
                     </li>
-                    <li>Motores deportivos deterministas</li>
+                    <li>Motores deportivos deterministas (1RM Epley, periodización)</li>
                     <li style={{ textDecoration: "line-through", color: "var(--color-text-muted)" }}>
                       Marca blanca / White Label
                     </li>
@@ -370,7 +370,7 @@ export default function GymSubscription() {
                     <li>
                       <strong>Entrenadores ilimitados</strong>
                     </li>
-                    <li>TranIA Coach IA &amp; Wellness avanzado</li>
+                    <li>Todo Pro: inteligencia determinista, autorregulación y explicabilidad técnica</li>
                     <li>
                       <strong>Brand System / White Label</strong> (Personalización de colores y logotipo)
                     </li>

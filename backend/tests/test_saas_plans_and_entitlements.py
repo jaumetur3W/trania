@@ -192,7 +192,8 @@ def test_6_subscription_changes_reflected_in_me_and_detail(client, setup_saas_wo
     me_after = client.get("/auth/me", headers=w.h_member_free).json()
     assert me_after["gym_plan_tier"] == "pro"
     assert "wellness" in me_after["gym_plan_features"]
-    assert "coach" in me_after["gym_plan_features"]
+    assert "explainability" in me_after["gym_plan_features"]
+    assert "coach" not in me_after["gym_plan_features"]
 
     sub_detail = client.get(f"/gyms/{w.gym_free.id}/subscription", headers=w.h_admin_free).json()
     assert sub_detail["plan_tier"] == "pro"

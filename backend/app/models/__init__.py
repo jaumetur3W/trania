@@ -1,4 +1,3 @@
-from app.models.ai import AIConversation, AIMessage, AIUsageLog
 from app.models.audit import AuditLog
 from app.models.billing import CheckoutSession, Invoice, Membership, MembershipPlan, Payment
 from app.models.branding import GymBranding
@@ -23,7 +22,6 @@ from app.models.wellness import BodyMeasurement, RecoveryCheckin
 RecoveryCheckIn = RecoveryCheckin
 
 __all__ = [
-    "AIConversation", "AIMessage", "AIUsageLog",
     "BodyMeasurement", "RecoveryCheckin", "RecoveryCheckIn", "AccessLog", "Attendance", "AuditLog", "Booking", "CheckoutSession", "Employee", "Equipment", "EquipmentEvent",
     "Gym", "GymBranding", "GymPlanHistory", "GymSaaSInvoice", "GymClass", "Invoice", "Member", "Membership", "MembershipPlan", "Payment",
     "Permission", "Role", "RolePermission", "Room", "Schedule", "User", "UserSession", "Exercise", "MuscleGroup", "SportProfile",

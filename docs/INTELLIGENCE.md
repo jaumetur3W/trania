@@ -23,3 +23,18 @@ No es consejo médico: las limitaciones solo excluyen ejercicios; toda rutina in
 - Sin sustitución de ejercicios dentro de una rutina ni registro de series (Fase 4).
 - Reglas no validadas por un especialista en ciencias del deporte: los rangos de volumen y descanso son criterios generales de la literatura y deben revisarse antes de uso comercial.
 - Sin periodización a varias semanas (la rutina es un bloque semanal repetible).
+
+## Explicabilidad determinista (sin LLM)
+Desde la revisión `0017` el Coach IA basado en LLM fue eliminado. La explicación al socio la generan los propios motores, que ya devuelven el *porqué* de cada decisión:
+
+| Qué se explica | Motor | Endpoint |
+|---|---|---|
+| Por qué esta rutina (estructura, volumen por músculo, prescripción) | `routine.generate_plan` → `rationale` | `GET /me/explain/routine` (también `rationale` en `GET /workout-plans/{id}`) |
+| Por qué subir/mantener/bajar carga, descarga, adherencia | `progression.evaluate_exercise` → `reasons` + `confidence` | `GET /me/recommendations`, respuesta de `POST /me/workouts/{id}/finish` |
+| Progreso/estancamiento de un ejercicio (1RM Epley, ≥ 3 sesiones sin subir) | `progression` | `GET /me/explain/exercises/{exercise_id}` |
+| Estado de adaptación (fatiga acumulada, descarga, meseta) | `analytics.adaptation` → `reasons` | `GET /me/adaptation` |
+| Readiness diario y ajuste de la sesión de hoy | `analytics.readiness`, `autoregulation` | `PUT /me/recovery` (`factors`), `GET /me/autoregulation` |
+
+- **Planes**: `explainability` (y `intelligence`) están en Pro y Elite; en Free los endpoints `/me/explain/*` devuelven 403. Se eliminó la flag `coach`.
+- **Garantías**: misma entrada → misma explicación; sin datos personales enviados a terceros; sin coste por consulta.
+- **Límite**: el motor no responde preguntas en lenguaje libre. Solo explica las decisiones que calcula.

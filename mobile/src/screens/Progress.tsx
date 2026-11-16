@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
 import {
   Alert,
   Badge,
@@ -23,8 +22,8 @@ import { dateFmt } from "../lib/format";
 import { useBrand } from "../brand";
 import { color, radius, space } from "../theme/tokens";
 import { fontFamily } from "../theme/typography";
-import { RecoveryCard, RecoveryModal } from "./RecoveryModal";
-import type { Measurement, RecordRow } from "../api";
+import { AutoregulationCard, RecoveryCard, RecoveryModal } from "./RecoveryModal";
+import type { ExerciseAnalysis, Measurement, RecordRow } from "../api";
 
 const REC_KIND: Record<string, string> = {
   max_weight: "Peso máximo",
@@ -43,7 +42,6 @@ const TABS: SegmentItem<ProgressTab>[] = [
 export function ProgressScreen() {
   const { api } = useSession();
   const { colors } = useBrand();
-  const nav = useNavigation<any>();
   const [tab, setTab] = useState<ProgressTab>("records");
 
   // Datos
@@ -53,6 +51,12 @@ export function ProgressScreen() {
   const bodySum = useLoad(() => api.bodySummary(), [api]);
   const measurements = useLoad(() => api.measurements(10), [api]);
   const dailyRecovery = useLoad(() => api.dailyCheckin(), [api]);
+  const autoreg = useLoad(() => api.autoregulation().catch(() => null), [api, dailyRecovery.data?.id]);
+  const analysisAct = useAction();
+  const [analysis, setAnalysis] = useState<ExerciseAnalysis | null>(null);
+  const analyze = (exerciseId: string) => {
+    void analysisAct.run(async () => { setAnalysis(await api.explainExercise(exerciseId)); });
+  };
 
   // Modales y formularios
   const [showMeasureForm, setShowMeasureForm] = useState(false);
@@ -144,6 +148,14 @@ export function ProgressScreen() {
                     ) : null}
                   </View>
                   <Text style={[s.recMessage, { color: colors.text }]}>{r.message}</Text>
+                  {r.reasons && r.reasons.length > 0 ? (
+                    <View style={{ gap: 2, marginTop: space[1] }}>
+                      <Muted>¿Por qué? (confianza {r.confidence})</Muted>
+                      {r.reasons.map((reason, i) => (
+                        <Muted key={i}>• {reason}</Muted>
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
               ))}
             </Card>
@@ -180,13 +192,33 @@ export function ProgressScreen() {
             )}
           </Card>
 
-          <Button
-            variant="secondary"
-            icon="cpu"
-            onPress={() => nav.navigate("Coach")}
-          >
-            Analizar estancamientos con Coach
-          </Button>
+          <Card title="Análisis de estancamiento (motor de progresión)">
+            {records.data && records.data.length > 0 ? (
+              <View style={{ gap: space[2] }}>
+                <Muted>Elige un ejercicio para ver su tendencia de 1RM (Epley) y los motivos del motor.</Muted>
+                {Array.from(new Map(records.data.map((r) => [r.exercise_id, r.exercise_name])).entries()).slice(0, 8).map(([id, name]) => (
+                  <Button key={id} size="sm" variant="secondary" icon="trending-up" busy={analysisAct.busy} onPress={() => analyze(id)}>
+                    {`Analizar ${name}`}
+                  </Button>
+                ))}
+                {analysisAct.error ? <Alert tone="danger">{analysisAct.error}</Alert> : null}
+                {analysis ? (
+                  <View style={{ gap: space[1], marginTop: space[2] }}>
+                    <Badge tone={analysis.stalled ? "warning" : "success"}>
+                      {analysis.stalled ? "Posible estancamiento" : `Motor ${analysis.engine_version}`}
+                    </Badge>
+                    <Text style={{ color: colors.text, fontFamily: fontFamily.bodyBold }}>{analysis.exercise_name}</Text>
+                    <Text style={{ color: colors.text, fontFamily: fontFamily.body, lineHeight: 21 }}>{analysis.message}</Text>
+                    {[...analysis.facts, ...analysis.estimates, ...analysis.reasons].map((line, i) => (
+                      <Muted key={i}>• {line}</Muted>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            ) : (
+              <Muted>Registra sesiones para poder analizar tu progreso.</Muted>
+            )}
+          </Card>
         </View>
       )}
 
@@ -320,6 +352,8 @@ export function ProgressScreen() {
             checkin={dailyRecovery.data}
             onOpenModal={() => setShowRecoveryModal(true)}
           />
+
+          <AutoregulationCard adjustment={autoreg.data} />
 
           <RecoveryModal
             visible={showRecoveryModal}
