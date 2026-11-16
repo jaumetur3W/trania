@@ -33,6 +33,7 @@ def shop(client, world):
         r = client.post("/plans", json=body, headers=h)
         assert r.status_code == 201, r.text
         plans[key] = r.json()
+    assert client.patch(f"/gyms/{world.a.id}/online-payments", json={"enabled": True}, headers=h).status_code == 200
     return type("Shop", (), {"member": m, "plans": plans, "hm": world.h["member"], "ha": h})
 
 

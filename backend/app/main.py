@@ -23,6 +23,7 @@ from app.modules.memberships.router import router as memberships_router
 from app.modules.onboarding.router import router as onboarding_router
 from app.modules.payments.router import router as payments_router
 from app.modules.personal.router import router as personal_router
+from app.modules.reconciliation.router import router as reconciliation_router
 from app.modules.plans.router import router as plans_router
 from app.modules.portability.router import router as portability_router
 from app.modules.scheduling.router import router as scheduling_router
@@ -61,7 +62,7 @@ def create_app() -> FastAPI:
         cors_kwargs["allow_origin_regex"] = r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$"
     app.add_middleware(CORSMiddleware, **cors_kwargs)
     app.add_middleware(SecurityHeadersMiddleware)
-    for r in (me_router, health_router, auth_router, gyms_router, users_router, members_router, employees_router,
+    for r in (reconciliation_router, me_router, health_router, auth_router, gyms_router, users_router, members_router, employees_router,
               plans_router, memberships_router, payments_router, facilities_router,
               scheduling_router, access_router, dashboard_router, checkout_router, exercises_router, sport_router,
               plans_wk_router, photo_router, tracking_router, onboarding_router, wellness_router, explain_router, swap_router, volume_router, portability_router, personal_router, branding_router):

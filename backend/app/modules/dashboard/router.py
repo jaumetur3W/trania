@@ -1,8 +1,10 @@
+import uuid
 from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.orm import Session
 
 from app.core.deps import DbSession, require
 from app.core.permissions import Permission
@@ -32,7 +34,29 @@ class Summary(BaseModel):
     upcoming_sessions_7d: int
     bookings_upcoming: int
     equipment_out_of_order: int
+    churn_base_30d: int
+    churned_members_30d: int
+    churn_rate_30d: float
     recent_activity: list[Activity]
+
+
+def _churn_30d(db: Session, gym_id: uuid.UUID, today: date) -> tuple[int, int, float]:
+    """Abandono a 30 días: socios con cuota de acceso vigente hace 30 días que hoy no tienen ninguna.
+    Base = socios con membresía de acceso que cubría la fecha de hace 30 días (y no canceladas antes)."""
+    d30 = today - timedelta(days=30)
+    cancelled_after = datetime(d30.year, d30.month, d30.day, tzinfo=UTC)
+    base_ids = set(db.scalars(select(Membership.member_id).where(
+        Membership.gym_id == gym_id, Membership.category == "access",
+        Membership.start_date <= d30, Membership.end_date >= d30,
+        or_(Membership.status == "active",
+            and_(Membership.status == "cancelled", Membership.cancelled_at >= cancelled_after)),
+    ).distinct()).all())
+    retained_ids = set(db.scalars(select(Membership.member_id).where(
+        Membership.gym_id == gym_id, Membership.category == "access", Membership.status == "active",
+        Membership.start_date <= today, Membership.end_date >= today).distinct()).all())
+    churned = len(base_ids - retained_ids)
+    rate = round(churned / len(base_ids) * 100, 1) if base_ids else 0.0
+    return len(base_ids), churned, rate
 
 
 @router.get("/summary", response_model=Summary)
@@ -49,6 +73,7 @@ def summary(db: DbSession, gym_id: GymId,
     valid_ms = (Membership.gym_id == gym_id, Membership.status == "active",
                 Membership.start_date <= today, Membership.end_date >= today)
     month_start = datetime(today.year, today.month, 1, tzinfo=UTC)
+    churn_base, churned, churn_rate = _churn_30d(db, gym_id, today)
     activity = db.execute(select(AuditLog.action, AuditLog.entity_type, AuditLog.created_at)
                           .where(AuditLog.gym_id == gym_id).order_by(AuditLog.created_at.desc()).limit(10)).all()
     return Summary(
@@ -71,6 +96,9 @@ def summary(db: DbSession, gym_id: GymId,
             Booking.gym_id == gym_id, Booking.status == "booked", Schedule.starts_at >= now)),
         equipment_out_of_order=one(select(func.count(Equipment.id)).where(
             Equipment.gym_id == gym_id, Equipment.is_active.is_(True), Equipment.status != "available")),
+        churn_base_30d=churn_base,
+        churned_members_30d=churned,
+        churn_rate_30d=churn_rate,
         recent_activity=[Activity(action=a, entity_type=e, created_at=c) for a, e, c in activity],
     )
 

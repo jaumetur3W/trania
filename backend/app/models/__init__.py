@@ -1,5 +1,5 @@
 from app.models.audit import AuditLog
-from app.models.billing import CheckoutSession, Invoice, Membership, MembershipPlan, Payment
+from app.models.billing import BankTransaction, CheckoutSession, Invoice, Membership, MembershipPlan, Payment
 from app.models.branding import GymBranding
 from app.models.facilities import Equipment, EquipmentEvent, Room
 from app.models.gym import Gym, GymPlanHistory, GymSaaSInvoice
@@ -23,7 +23,7 @@ RecoveryCheckIn = RecoveryCheckin
 
 __all__ = [
     "BodyMeasurement", "RecoveryCheckin", "RecoveryCheckIn", "AccessLog", "Attendance", "AuditLog", "Booking", "CheckoutSession", "Employee", "Equipment", "EquipmentEvent",
-    "Gym", "GymBranding", "GymPlanHistory", "GymSaaSInvoice", "GymClass", "Invoice", "Member", "Membership", "MembershipPlan", "Payment",
+    "BankTransaction", "Gym", "GymBranding", "GymPlanHistory", "GymSaaSInvoice", "GymClass", "Invoice", "Member", "Membership", "MembershipPlan", "Payment",
     "Permission", "Role", "RolePermission", "Room", "Schedule", "User", "UserSession", "Exercise", "MuscleGroup", "SportProfile",
     "WorkoutExercise", "WorkoutPlan", "WorkoutSession", "ExerciseLog", "PersonalRecord", "Recommendation", "SetLog", "WorkoutLog",
 ]

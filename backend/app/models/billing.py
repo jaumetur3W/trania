@@ -135,3 +135,23 @@ class CheckoutSession(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     checkout_url: Mapped[str | None] = mapped_column(String(2000))
     status: Mapped[str] = mapped_column(String(10), nullable=False, server_default="open")
     membership_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("memberships.id", ondelete="SET NULL"))
+
+
+class BankTransaction(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Abono importado de un extracto bancario (CSV). `dedupe_key` evita importar dos veces el mismo movimiento.
+    Solo se guardan abonos (importe > 0) y `matched_payment_id` enlaza con el pago que cubre."""
+
+    __tablename__ = "bank_transactions"
+    __table_args__ = (
+        CheckConstraint("amount_cents > 0", name="amount_pos"),
+        UniqueConstraint("gym_id", "dedupe_key", name="uq_bank_txn_dedupe"),
+    )
+    gym_id: Mapped[uuid.UUID] = gym_fk()
+    txn_date: Mapped[date] = mapped_column(Date, nullable=False)
+    amount_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    concept: Mapped[str | None] = mapped_column(String(200))
+    reference: Mapped[str | None] = mapped_column(String(100))
+    dedupe_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    matched_payment_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("payments.id", ondelete="SET NULL"), unique=True
+    )

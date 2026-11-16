@@ -103,6 +103,14 @@ describe("GymOnboardingWizard", () => {
     expect(await screen.findByRole("heading", { name: /4\. Salas y espacios de entrenamiento/i })).toBeInTheDocument();
     expect(screen.getByText("Sala principal")).toBeInTheDocument();
 
+    // Avanza a socios, clases y QR
+    await userEvent.click(screen.getByRole("button", { name: /siguiente: socios/i }));
+    expect(await screen.findByRole("heading", { name: /5\. Tus primeros socios/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /siguiente: clases/i }));
+    expect(await screen.findByRole("heading", { name: /6\. Primera clase/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /siguiente: qr de acceso/i }));
+    expect(await screen.findByRole("heading", { name: /7\. QR de acceso/i })).toBeInTheDocument();
+
     // Avanza al resumen
     await userEvent.click(screen.getByRole("button", { name: /ver resumen y finalizar/i }));
     expect(await screen.findByRole("heading", { name: /¡gimnasio configurado con éxito!/i })).toBeInTheDocument();

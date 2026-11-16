@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { http, openInvoicePrint, type Invoice, type InvoiceDetail, type Member, type Payment } from "../api";
+import { http, openInvoicePrint, type Gym, type Invoice, type InvoiceDetail, type Member, type Payment } from "../api";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
 import { Alert, Badge, Button, Card, Field, Input, Modal, Select, StatCard, Table, money } from "../ui";
@@ -147,6 +147,9 @@ export default function Payments() {
   const invoices = useApi<Invoice[]>(needsGym ? null : "/invoices?limit=100");
   const rev = useApi<Revenue>(needsGym || !can("reports:read") ? null : "/reports/revenue");
   const members = useApi<Member[]>(needsGym ? null : "/members?limit=200");
+  const gym = useApi<Gym>(needsGym || !gymId ? null : `/gyms/${gymId}`);
+  const [onlineBusy, setOnlineBusy] = useState(false);
+  const [onlineError, setOnlineError] = useState<string | null>(null);
   const [tab, setTab] = useState<"payments" | "invoices">("payments");
   const [adding, setAdding] = useState(false);
   const [invoicingPay, setInvoicingPay] = useState<Payment | null>(null);
@@ -172,6 +175,35 @@ export default function Payments() {
           </div>
         }
       />
+      {gym.data && can("gyms:update_own") && (
+        <div style={{ marginBottom: "var(--space-4)" }}><Card>
+          <div className="row between" style={{ alignItems: "center", flexWrap: "wrap", gap: "var(--space-2)" }}>
+            <div>
+              <strong>Pago online con Stripe</strong>
+              <p className="muted" style={{ margin: "2px 0 0 0", fontSize: "0.85rem" }}>
+                {gym.data.online_payments_enabled
+                  ? "Activo: los socios pueden pagar sus cuotas online desde la app."
+                  : "Desactivado: los socios no ven el pago online. Cobras en persona o por transferencia."}
+              </p>
+            </div>
+            <Button
+              variant={gym.data.online_payments_enabled ? "secondary" : "primary"}
+              disabled={onlineBusy}
+              onClick={async () => {
+                setOnlineBusy(true); setOnlineError(null);
+                try {
+                  await http.patch(`/gyms/${gymId}/online-payments`, { enabled: !gym.data?.online_payments_enabled });
+                  gym.reload();
+                } catch (e) { setOnlineError((e as Error).message); }
+                finally { setOnlineBusy(false); }
+              }}
+            >
+              {gym.data.online_payments_enabled ? "Desactivar pago online" : "Activar pago online"}
+            </Button>
+          </div>
+          {onlineError && <Alert tone="danger">{onlineError}</Alert>}
+        </Card></div>
+      )}
       {rev.data && <div className="grid kpis">
         <StatCard tone="accent" label="Cobrado" value={money(rev.data.paid_cents)} hint={`${rev.data.payments_count} pagos`} />
         <StatCard label="Devuelto" value={money(rev.data.refunded_cents)} />

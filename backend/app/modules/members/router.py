@@ -3,17 +3,21 @@ import uuid
 from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core import audit
 from app.core.deps import CurrentUser, DbSession, can_access_gym, has_permission, require, role_of
 from app.core.permissions import Permission, Role
+from app.core.plans_config import get_plan_definition
 from app.core.plans_guard import ensure_can_add_member
 from app.core.security import hash_password
 from app.core.tenancy import GymId, employee_of, get_in_gym, get_scoped
-from app.models import Employee, Invoice, Member, Membership, MembershipPlan, Payment, Role as RoleModel, User
+from app.models import Employee, Gym, Invoice, Member, Membership, MembershipPlan, Payment, Role as RoleModel, User
+from app.modules.members.importer import parse_members_csv
 from app.modules.members.rgpd import anonymize_member, export_member_data
+from app.modules.portability.parser import CsvFormatError
 from app.modules.members.schemas import MemberCreate, MemberOut, MemberUpdate, QrOut
 from app.modules.memberships.logic import end_date_for
 from app.modules.payments.invoice_render import build_invoice_detail
@@ -391,3 +395,64 @@ def my_invoices(db: DbSession, user: CurrentUser) -> list[InvoiceDetailOut]:
         )
     )
     return [build_invoice_detail(db, inv) for inv in invoices]
+
+
+class MembersImportIn(BaseModel):
+    csv: str = Field(..., min_length=1, max_length=2_000_000)
+
+
+class MembersImportOut(BaseModel):
+    created: int
+    skipped_duplicates: int
+    payments_registered: int
+    errors: list[str]
+
+
+@router.post("/import", response_model=MembersImportOut, status_code=201, tags=["members"])
+def import_members(
+    body: MembersImportIn, db: DbSession, gym_id: GymId,
+    actor: User = Depends(require(Permission.MEMBERS_CREATE)),
+) -> MembersImportOut:
+    """Importa socios desde CSV de Glofox, Mindbody o Excel. Sin cuenta de acceso (la pueden crear después).
+    Omite los socios cuyo email ya existe en el gimnasio. Si hay importe, registra un pago histórico pagado."""
+    try:
+        parsed = parse_members_csv(body.csv.encode("utf-8"))
+    except CsvFormatError as exc:
+        raise HTTPException(422, str(exc)) from None
+    gym = db.get(Gym, gym_id)
+    plan_def = get_plan_definition(gym.plan_tier if gym else None)
+    existing_emails = set(db.scalars(select(func.lower(Member.email)).where(
+        Member.gym_id == gym_id, Member.deleted_at.is_(None), Member.email.is_not(None))))
+    active_now = db.scalar(select(func.count(Member.id)).where(
+        Member.gym_id == gym_id, Member.deleted_at.is_(None), Member.status == "active")) or 0
+
+    to_create, skipped = [], 0
+    for item in parsed.members:
+        if item.email and item.email in existing_emails:
+            skipped += 1
+            continue
+        if item.email:
+            existing_emails.add(item.email)
+        to_create.append(item)
+    if plan_def.max_members is not None and active_now + len(to_create) > plan_def.max_members:
+        raise HTTPException(403, f"El plan {plan_def.name.upper()} admite {plan_def.max_members} socios activos y la importación "
+                                 f"añadiría {len(to_create)} a los {active_now} actuales. Divide el archivo o mejora el plan.")
+
+    payments = 0
+    errors = [f"Línea {line}: {reason}" for line, reason in parsed.errors]
+    for item in to_create:
+        member = Member(gym_id=gym_id, first_name=item.first_name, last_name=item.last_name, email=item.email,
+                        phone=item.phone, notes=item.notes, status="active", access_code=new_access_code(),
+                        joined_at=item.joined_at or date.today())
+        db.add(member)
+        db.flush()
+        if item.amount_cents is not None:
+            paid_day = item.paid_at or item.joined_at or date.today()
+            db.add(Payment(gym_id=gym_id, member_id=member.id, amount_cents=item.amount_cents, currency="EUR",
+                           method="other", status="paid", concept="Importado (histórico)",
+                           paid_at=datetime.combine(paid_day, datetime.min.time(), tzinfo=UTC)))
+            payments += 1
+    audit.record(db, action="members.import", entity_type="gym", entity_id=gym_id, actor_user_id=actor.id, gym_id=gym_id,
+                 details={"created": len(to_create), "skipped": skipped, "payments": payments, "errors": len(errors)})
+    db.commit()
+    return MembersImportOut(created=len(to_create), skipped_duplicates=skipped, payments_registered=payments, errors=errors[:100])

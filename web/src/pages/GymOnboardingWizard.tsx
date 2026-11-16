@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { http, type Equipment, type Employee, type Gym, type Plan, type Room } from "../api";
-import { Alert, Badge, Button, Field, Icon, Input, Modal, Select } from "../ui";
+import { http, type Equipment, type Employee, type Gym, type Member, type Plan, type Room } from "../api";
+import { Alert, Badge, Button, Field, Icon, Input, Modal, QrCode, Select, Textarea } from "../ui";
 import { FormBody, useAction } from "./common";
 
 const EQUIPMENT_CATS: Record<string, string> = {
@@ -50,7 +50,14 @@ export interface GymOnboardingWizardProps {
   onComplete?: () => void;
 }
 
-type WizardStep = "equipment" | "trainers" | "plans" | "rooms" | "summary";
+type WizardStep = "equipment" | "trainers" | "plans" | "rooms" | "members" | "classes" | "qr" | "summary";
+
+interface MembersImportResult {
+  created: number;
+  skipped_duplicates: number;
+  payments_registered: number;
+  errors: string[];
+}
 
 export default function GymOnboardingWizard({ gym, onClose, onComplete }: GymOnboardingWizardProps) {
   const [step, setStep] = useState<WizardStep>("equipment");
@@ -79,6 +86,14 @@ export default function GymOnboardingWizard({ gym, onClose, onComplete }: GymOnb
     description: "Acceso completo a las instalaciones",
   });
   const [roomForm, setRoomForm] = useState({ name: "", capacity: "20" });
+  const [members, setMembers] = useState<Member[]>([]);
+  const [memberForm, setMemberForm] = useState({ first_name: "", last_name: "", email: "", phone: "" });
+  const [csvText, setCsvText] = useState("");
+  const [importResult, setImportResult] = useState<MembersImportResult | null>(null);
+  const [classForm, setClassForm] = useState({ name: "", duration_minutes: "60", default_trainer_id: "" });
+  const [classesCreated, setClassesCreated] = useState<string[]>([]);
+  const [qrMemberId, setQrMemberId] = useState("");
+  const [qrCode, setQrCode] = useState<string | null>(null);
 
   const act = useAction();
 
@@ -95,6 +110,7 @@ export default function GymOnboardingWizard({ gym, onClose, onComplete }: GymOnb
       setEquipmentList(eq);
       setTrainers(emp.filter((e) => e.is_trainer));
       setPlans(pl);
+      setMembers(await http.get<Member[]>(`/members?gym_id=${gym.id}`));
       if (r.length > 0 && !eqForm.room_id) {
         setEqForm((prev) => ({ ...prev, room_id: r[0].id }));
       }
@@ -176,6 +192,62 @@ export default function GymOnboardingWizard({ gym, onClose, onComplete }: GymOnb
     });
   };
 
+  // Step 5: Members (manual or CSV import from Glofox / Mindbody / Excel)
+  const loadMembers = async () => {
+    setMembers(await http.get<Member[]>(`/members?gym_id=${gym.id}`));
+  };
+
+  const handleAddMember = async () => {
+    if (!memberForm.first_name || !memberForm.last_name) return;
+    await act.run(async () => {
+      await http.post(`/members?gym_id=${gym.id}`, {
+        first_name: memberForm.first_name.trim(),
+        last_name: memberForm.last_name.trim(),
+        email: memberForm.email.trim() || null,
+        phone: memberForm.phone.trim() || null,
+      });
+      await loadMembers();
+      setMemberForm({ first_name: "", last_name: "", email: "", phone: "" });
+    });
+  };
+
+  const handleCsvFile = async (file: File | undefined) => {
+    if (file) setCsvText(await file.text());
+  };
+
+  const handleImportCsv = async () => {
+    if (!csvText.trim()) return;
+    await act.run(async () => {
+      const res = await http.post<MembersImportResult>("/members/import", { csv: csvText });
+      setImportResult(res);
+      setCsvText("");
+      await loadMembers();
+    });
+  };
+
+  // Step 6: Class
+  const handleAddClass = async () => {
+    if (!classForm.name.trim()) return;
+    await act.run(async () => {
+      await http.post(`/classes?gym_id=${gym.id}`, {
+        name: classForm.name.trim(),
+        duration_minutes: Number(classForm.duration_minutes) || 60,
+        default_trainer_id: classForm.default_trainer_id || null,
+      });
+      setClassesCreated((prev) => [...prev, classForm.name.trim()]);
+      setClassForm({ name: "", duration_minutes: "60", default_trainer_id: "" });
+    });
+  };
+
+  // Step 7: QR de acceso
+  const handleShowQr = async () => {
+    if (!qrMemberId) return;
+    await act.run(async () => {
+      const res = await http.get<{ access_code: string }>(`/members/${qrMemberId}/qr?gym_id=${gym.id}`);
+      setQrCode(res.access_code);
+    });
+  };
+
   // Step 4: Add room
   const handleAddRoom = async () => {
     if (!roomForm.name) return;
@@ -190,7 +262,7 @@ export default function GymOnboardingWizard({ gym, onClose, onComplete }: GymOnb
     });
   };
 
-  const stepsOrder: WizardStep[] = ["equipment", "trainers", "plans", "rooms", "summary"];
+  const stepsOrder: WizardStep[] = ["equipment", "trainers", "plans", "rooms", "members", "classes", "qr", "summary"];
   const currentStepIdx = stepsOrder.indexOf(step);
 
   return (
@@ -667,6 +739,159 @@ export default function GymOnboardingWizard({ gym, onClose, onComplete }: GymOnb
               <Button variant="ghost" onClick={() => setStep("plans")}>
                 ← Volver a tarifas
               </Button>
+              <Button onClick={() => setStep("members")}>
+                Siguiente: socios →
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 5: RESUMEN Y FINALIZACIÓN */}
+        {step === "members" && (
+          <div className="stack" style={{ gap: "var(--space-4)" }}>
+            <div>
+              <h3>5. Tus primeros socios</h3>
+              <p className="muted" style={{ margin: "4px 0 0" }}>
+                Añade socios a mano o importa tu lista desde Glofox, Mindbody o Excel (CSV). Si el CSV trae importe, se registra como pago histórico.
+              </p>
+            </div>
+
+            <strong>Socios actuales ({members.length}):</strong>
+
+            <FormBody busy={act.busy} error={act.error} submitLabel="Añadir socio" onSubmit={handleAddMember}>
+              <div className="grid two" style={{ gap: "var(--space-3)" }}>
+                <Field label="Nombre">
+                  <Input value={memberForm.first_name} onChange={(e) => setMemberForm({ ...memberForm, first_name: e.target.value })} />
+                </Field>
+                <Field label="Apellidos">
+                  <Input value={memberForm.last_name} onChange={(e) => setMemberForm({ ...memberForm, last_name: e.target.value })} />
+                </Field>
+                <Field label="Email (opcional)">
+                  <Input type="email" value={memberForm.email} onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })} />
+                </Field>
+                <Field label="Teléfono (opcional)">
+                  <Input value={memberForm.phone} onChange={(e) => setMemberForm({ ...memberForm, phone: e.target.value })} />
+                </Field>
+              </div>
+            </FormBody>
+
+            <div className="stack" style={{ gap: "var(--space-2)" }}>
+              <strong>Importar desde CSV</strong>
+              <Field label="Archivo CSV (UTF-8)">
+                <Input type="file" accept=".csv,text/csv" onChange={(e) => void handleCsvFile(e.target.files?.[0])} />
+              </Field>
+              <Textarea rows={4} placeholder="first name,last name,email,mobile phone,start date,amount" value={csvText} onChange={(e) => setCsvText(e.target.value)} />
+              <div>
+                <Button variant="ghost" disabled={!csvText.trim() || act.busy} onClick={() => void handleImportCsv()}>
+                  Importar socios
+                </Button>
+              </div>
+              {importResult && (
+                <Alert tone="success">
+                  Importados: {importResult.created} · Duplicados omitidos: {importResult.skipped_duplicates} · Pagos históricos: {importResult.payments_registered}
+                  {importResult.errors.length > 0 && (
+                    <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: ".85rem" }}>
+                      {importResult.errors.slice(0, 5).map((err) => <li key={err}>{err}</li>)}
+                    </ul>
+                  )}
+                </Alert>
+              )}
+            </div>
+
+            <div className="row between" style={{ marginTop: "var(--space-2)" }}>
+              <Button variant="ghost" onClick={() => setStep("rooms")}>
+                ← Volver a salas
+              </Button>
+              <Button onClick={() => setStep("classes")}>
+                Siguiente: clases →
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {step === "classes" && (
+          <div className="stack" style={{ gap: "var(--space-4)" }}>
+            <div>
+              <h3>6. Primera clase</h3>
+              <p className="muted" style={{ margin: "4px 0 0" }}>Crea una clase para empezar a programar sesiones y reservas.</p>
+            </div>
+
+            {classesCreated.length > 0 && (
+              <div style={{ display: "grid", gap: 6 }}>
+                {classesCreated.map((name, idx) => (
+                  <div key={`${name}-${idx}`} className="row between" style={{ padding: "8px 12px", background: "var(--color-surface-raised)", borderRadius: "var(--radius-sm)" }}>
+                    <strong>{name}</strong>
+                    <Badge tone="info">Creada</Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <FormBody busy={act.busy} error={act.error} submitLabel="Crear clase" onSubmit={handleAddClass}>
+              <div className="grid two" style={{ gap: "var(--space-3)" }}>
+                <Field label="Nombre de la clase">
+                  <Input placeholder="Ej. Spinning 18:00" value={classForm.name} onChange={(e) => setClassForm({ ...classForm, name: e.target.value })} />
+                </Field>
+                <Field label="Duración (minutos)">
+                  <Input type="number" min="1" value={classForm.duration_minutes} onChange={(e) => setClassForm({ ...classForm, duration_minutes: e.target.value })} />
+                </Field>
+                <Field label="Entrenador (opcional)">
+                  <Select value={classForm.default_trainer_id} onChange={(e) => setClassForm({ ...classForm, default_trainer_id: e.target.value })}>
+                    <option value="">Sin asignar</option>
+                    {trainers.map((t) => <option key={t.id} value={t.id}>{t.first_name} {t.last_name}</option>)}
+                  </Select>
+                </Field>
+              </div>
+            </FormBody>
+
+            <div className="row between" style={{ marginTop: "var(--space-2)" }}>
+              <Button variant="ghost" onClick={() => setStep("members")}>
+                ← Volver a socios
+              </Button>
+              <Button onClick={() => setStep("qr")}>
+                Siguiente: QR de acceso →
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {step === "qr" && (
+          <div className="stack" style={{ gap: "var(--space-4)" }}>
+            <div>
+              <h3>7. QR de acceso</h3>
+              <p className="muted" style={{ margin: "4px 0 0" }}>Genera el código QR de un socio para comprobar el acceso desde la app.</p>
+            </div>
+
+            {members.length === 0 ? (
+              <Alert tone="warning">Todavía no hay socios. Vuelve al paso anterior para añadir uno.</Alert>
+            ) : (
+              <div className="stack" style={{ gap: "var(--space-3)" }}>
+                <Field label="Socio">
+                  <Select
+                    value={qrMemberId}
+                    onChange={(e) => {
+                      setQrMemberId(e.target.value);
+                      setQrCode(null);
+                    }}
+                  >
+                    <option value="">Elige un socio…</option>
+                    {members.map((m) => <option key={m.id} value={m.id}>{m.first_name} {m.last_name}</option>)}
+                  </Select>
+                </Field>
+                <div>
+                  <Button disabled={!qrMemberId || act.busy} onClick={() => void handleShowQr()}>
+                    Generar QR de acceso
+                  </Button>
+                </div>
+                {act.error && <Alert tone="danger">{act.error}</Alert>}
+                {qrCode && <QrCode value={qrCode} size={200} label="Código QR de acceso" />}
+              </div>
+            )}
+
+            <div className="row between" style={{ marginTop: "var(--space-2)" }}>
+              <Button variant="ghost" onClick={() => setStep("classes")}>
+                ← Volver a clases
+              </Button>
               <Button onClick={() => setStep("summary")}>
                 Ver resumen y finalizar →
               </Button>
@@ -674,7 +899,6 @@ export default function GymOnboardingWizard({ gym, onClose, onComplete }: GymOnb
           </div>
         )}
 
-        {/* STEP 5: RESUMEN Y FINALIZACIÓN */}
         {step === "summary" && (
           <div className="stack" style={{ gap: "var(--space-4)" }}>
             <div style={{ textAlign: "center", padding: "var(--space-3) 0" }}>
@@ -695,7 +919,7 @@ export default function GymOnboardingWizard({ gym, onClose, onComplete }: GymOnb
               </div>
               <h2>¡Gimnasio configurado con éxito!</h2>
               <p className="muted" style={{ maxWidth: 460, margin: "8px auto 0" }}>
-                El perfil de <strong>{gym.name}</strong> está listo para recibir socios, asignar entrenadores y gestionar el equipamiento.
+                El perfil de <strong>{gym.name}</strong> está listo: {members.length} socios, {classesCreated.length} clases creadas en esta sesión y QR de acceso disponible.
               </p>
             </div>
 
@@ -753,7 +977,7 @@ export default function GymOnboardingWizard({ gym, onClose, onComplete }: GymOnb
             </div>
 
             <div className="row between" style={{ marginTop: "var(--space-3)" }}>
-              <Button variant="ghost" onClick={() => setStep("rooms")}>
+              <Button variant="ghost" onClick={() => setStep("qr")}>
                 ← Revisar pasos
               </Button>
               <Button

@@ -24,6 +24,18 @@ COMMERCIAL_PLANS: dict[str, PlanDefinition] = {
         features=["members", "scheduling", "classes", "billing", "qr", "exercises", "basic_training"],
         description="Gestión básica de gimnasio, socios y clases. Hasta 50 socios y 2 entrenadores. Sin Wellness ni inteligencia deportiva.",
     ),
+    # Plan para entrenadores personales: motores de entrenamiento y gestión de sus propios clientes,
+    # sin módulos de gestión de gimnasio (clases, reservas, facturación, QR de acceso, tornos).
+    "solo": PlanDefinition(
+        name="Solo",
+        price_cents=3500,
+        currency="EUR",
+        billing_period="month",
+        max_members=30,
+        max_trainers=1,
+        features=["members", "exercises", "basic_training", "intelligence", "tracking"],
+        description="Para entrenadores personales: motores de entrenamiento (progresión 1RM Epley, periodización, autorregulación) y hasta 30 clientes. Sin módulos de gestión de gimnasio.",
+    ),
     "pro": PlanDefinition(
         name="Pro",
         price_cents=4900,
@@ -92,7 +104,7 @@ COMMERCIAL_PLANS: dict[str, PlanDefinition] = {
 }
 
 # Planes que un gimnasio puede contratar (el plan 'personal' es interno de los espacios personales).
-GYM_PLAN_TIERS = ("free", "pro", "elite")
+GYM_PLAN_TIERS = ("free", "solo", "pro", "elite")
 
 
 def get_plan_definition(tier: str | None) -> PlanDefinition:

@@ -83,12 +83,17 @@ class GymOut(GymBase):
     plan_cancel_at_period_end: bool = False
     plan_pending_downgrade: str | None = None
     is_active: bool
+    online_payments_enabled: bool = False
     created_at: datetime
     updated_at: datetime
 
 
+class OnlinePaymentsUpdate(BaseModel):
+    enabled: bool
+
+
 class PlanTierUpdate(BaseModel):
-    plan_tier: str = Field(pattern=r"^(free|pro|elite)$")
+    plan_tier: str = Field(pattern=r"^(free|solo|pro|elite)$")
     plan_expires_at: datetime | None = None
     plan_status: str | None = Field(None, pattern=r"^(active|trial|past_due|cancelled)$")
     notes: str | None = Field(None, max_length=500)

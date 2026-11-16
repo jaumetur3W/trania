@@ -7,7 +7,7 @@ export type Role = "SUPERADMIN" | "ADMIN" | "TRAINER" | "MEMBER";
 export interface Me {
   id: string; gym_id: string | null; email: string; first_name: string; last_name: string;
   role: Role; permissions: string[]; has_photo?: boolean; gym_name?: string | null;
-  gym_plan_tier?: "free" | "pro" | "elite" | "personal" | null;
+  gym_plan_tier?: "free" | "solo" | "pro" | "elite" | "personal" | null;
   gym_plan_features?: string[];
   /** personal = entrena por su cuenta sin gimnasio · gym = socio/empleado de un gimnasio · null = aún sin espacio */
   account_type?: "personal" | "gym" | null;
@@ -291,13 +291,14 @@ export interface Branding {
 
 /* ---------- Tipos de dominio usados por la UI ---------- */
 export interface Gym {
+  online_payments_enabled?: boolean;
   id: string;
   name: string;
   slug: string;
   admin_email?: string;
   is_active: boolean;
   city: string | null;
-  plan_tier?: "free" | "pro" | "elite" | string;
+  plan_tier?: "free" | "solo" | "pro" | "elite" | string;
   plan_status?: "active" | "trial" | "past_due" | "cancelled" | string;
   plan_started_at?: string | null;
   plan_expires_at?: string | null;
@@ -331,7 +332,7 @@ export interface GymPlanHistory {
   created_at: string;
 }
 export interface CommercialPlanInfo {
-  tier: "free" | "pro" | "elite";
+  tier: "free" | "solo" | "pro" | "elite";
   name: string;
   price_cents: number;
   currency: string;
@@ -344,7 +345,7 @@ export interface CommercialPlanInfo {
 export interface GymSubscriptionDetail {
   gym_id: string;
   gym_name: string;
-  plan_tier: "free" | "pro" | "elite";
+  plan_tier: "free" | "solo" | "pro" | "elite";
   plan_name: string;
   plan_status: "active" | "trial" | "past_due" | "cancelled";
   price_cents: number;
@@ -378,7 +379,7 @@ export interface SaaSCheckoutResult {
 export interface PlanUsage {
   gym_id: string;
   gym_name: string;
-  plan_tier: "free" | "pro" | "elite";
+  plan_tier: "free" | "solo" | "pro" | "elite";
   plan_name: string;
   active_members: number;
   max_members: number | null;

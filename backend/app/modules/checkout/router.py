@@ -120,6 +120,8 @@ def start_checkout(body: CheckoutIn, db: DbSession, user: User = Depends(require
         raise HTTPException(404, "Tarifa no encontrada")
     if plan.price_cents <= 0:
         raise HTTPException(422, "Esta tarifa no requiere pago online")
+    if not db.get(Gym, member.gym_id).online_payments_enabled:
+        raise HTTPException(403, "El pago online no está activado en este gimnasio")
     return create_checkout(db, user, member, plan, provider)
 
 

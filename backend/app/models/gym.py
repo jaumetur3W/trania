@@ -17,7 +17,7 @@ class Gym(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint("slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'", name="slug_format"),
         CheckConstraint("char_length(currency) = 3", name="currency_iso"),
-        CheckConstraint("plan_tier IN ('free', 'pro', 'elite', 'personal')", name="ck_gyms_plan_tier"),
+        CheckConstraint("plan_tier IN ('free', 'solo', 'pro', 'elite', 'personal')", name="ck_gyms_plan_tier"),
         CheckConstraint("kind IN ('gym', 'personal')", name="ck_gyms_kind"),
     )
 
@@ -50,6 +50,8 @@ class Gym(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    # Decide el administrador del gimnasio: si los socios pueden pagar sus cuotas online (Stripe).
+    online_payments_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     deactivated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     @property

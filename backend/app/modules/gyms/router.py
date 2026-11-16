@@ -30,6 +30,7 @@ from app.modules.gyms.schemas import (
     GymSaaSInvoiceOut,
     GymSubscriptionDetailOut,
     GymUpdate,
+    OnlinePaymentsUpdate,
     PlanTierUpdate,
     PlanUsageOut,
     SaaSCheckoutIn,
@@ -174,6 +175,20 @@ def update_gym(gym_id: uuid.UUID, body: GymUpdate, db: DbSession, user: CurrentU
 def get_plan_usage(gym_id: uuid.UUID, db: DbSession, user: CurrentUser) -> dict:
     gym = _get_visible_gym(db, user, gym_id)
     return get_gym_plan_usage(db, gym)
+
+
+@router.patch("/{gym_id}/online-payments", response_model=GymOut)
+def set_online_payments(gym_id: uuid.UUID, body: OnlinePaymentsUpdate, db: DbSession, user: CurrentUser) -> Gym:
+    """El administrador del gimnasio decide si los socios pueden pagar online (Stripe)."""
+    if not is_superadmin(user) and not has_permission(user, Permission.GYMS_UPDATE_OWN):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Sin permiso para cambiar la configuración de pagos")
+    gym = _get_visible_gym(db, user, gym_id)
+    gym.online_payments_enabled = body.enabled
+    audit.record(db, action="gym.online_payments", entity_type="gym", entity_id=gym.id,
+                 actor_user_id=user.id, gym_id=gym.id, details={"enabled": body.enabled})
+    db.commit()
+    db.refresh(gym)
+    return gym
 
 
 @router.patch("/{gym_id}/plan-tier", response_model=GymOut)
@@ -441,7 +456,7 @@ def request_plan_downgrade(
     if not is_superadmin(user) and not has_permission(user, Permission.GYMS_UPDATE_OWN):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Permiso insuficiente")
 
-    tier_order = {"free": 0, "pro": 1, "elite": 2}
+    tier_order = {"free": 0, "solo": 1, "pro": 2, "elite": 3}
     if tier_order.get(body.target_tier, 0) >= tier_order.get(gym.plan_tier, 0):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY, "El plan de reducción debe ser inferior al plan actual"

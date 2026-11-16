@@ -146,6 +146,7 @@ function SuperadminSubscriptionModal({
           <Field label="Nivel de Plan (SaaS)">
             <Select value={tier} onChange={(e) => setTier(e.target.value)}>
               <option value="free">FREE (Básico, hasta 50 socios)</option>
+              <option value="solo">SOLO (Entrenador personal, hasta 30 clientes - 35 €/mes)</option>
               <option value="pro">PRO (IA + Wellness, hasta 250 socios - 49 €/mes)</option>
               <option value="elite">ELITE (Ilimitado + White Label - 99 €/mes)</option>
             </Select>
