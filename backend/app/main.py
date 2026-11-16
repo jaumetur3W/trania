@@ -23,12 +23,15 @@ from app.modules.memberships.router import router as memberships_router
 from app.modules.onboarding.router import router as onboarding_router
 from app.modules.payments.router import router as payments_router
 from app.modules.plans.router import router as plans_router
+from app.modules.portability.router import router as portability_router
 from app.modules.scheduling.router import router as scheduling_router
+from app.modules.swap.router import router as swap_router
 from app.modules.tracking.router import router as tracking_router
 from app.modules.training.exercises import router as exercises_router
 from app.modules.training.plans import router as plans_wk_router
 from app.modules.training.profile import router as sport_router
 from app.modules.users.router import router as users_router
+from app.modules.volume.router import router as volume_router
 from app.modules.wellness.router import router as wellness_router
 
 
@@ -60,7 +63,7 @@ def create_app() -> FastAPI:
     for r in (me_router, health_router, auth_router, gyms_router, users_router, members_router, employees_router,
               plans_router, memberships_router, payments_router, facilities_router,
               scheduling_router, access_router, dashboard_router, checkout_router, exercises_router, sport_router,
-              plans_wk_router, photo_router, tracking_router, onboarding_router, wellness_router, explain_router, branding_router):
+              plans_wk_router, photo_router, tracking_router, onboarding_router, wellness_router, explain_router, swap_router, volume_router, portability_router, branding_router):
         app.include_router(r)
     return app
 

@@ -119,3 +119,44 @@ def test_adaptation_never_claims_without_strength_data():
     assert (
         adaptation([wk(i) for i in range(4)], None, None).status == "insufficient_data"
     )
+
+
+# ---------------------------------------------------------------- volumen efectivo
+from trania_engines.analytics import (
+    PerformedSet,
+    effective_weekly_volume,
+    planned_for_week,
+    volume_vs_plan,
+)
+
+
+def _s(primary="chest", secondary=("triceps", "shoulders"), reps=8, rir=2, warm=False):
+    return PerformedSet(primary, secondary, reps, rir, warm)
+
+
+def test_effective_volume_counts_primary_and_half_secondary():
+    vol = effective_weekly_volume([_s(), _s(), _s()])
+    assert vol == {"chest": 3.0, "triceps": 1.5, "shoulders": 1.5}
+
+
+def test_effective_volume_ignores_warmups_and_far_from_failure_sets():
+    vol = effective_weekly_volume([_s(warm=True), _s(rir=6), _s(rir=4), _s(rir=None)])
+    assert vol["chest"] == 2.0  # RIR 4 y sin RIR cuentan; calentamiento y RIR 6 no
+
+
+def test_planned_for_week_scales_by_mesocycle_factor():
+    assert planned_for_week({"chest": 10, "lats": 12}, 0.55) == {"chest": 5.5, "lats": 6.6}
+
+
+def test_volume_vs_plan_bands():
+    rows = {r.muscle: r for r in volume_vs_plan(
+        {"chest": 10.0, "lats": 3.0, "quads": 5.0, "abs": 4.0, "biceps": 20.0},
+        {"chest": 10.0, "lats": 10.0, "quads": 8.0, "biceps": 10.0})}
+    assert rows["chest"].band == "on_target" and rows["chest"].ratio == 1.0
+    assert rows["lats"].band == "low" and rows["quads"].band == "below" and rows["biceps"].band == "above"
+    assert rows["abs"].band == "unplanned" and rows["abs"].ratio is None
+    assert rows["glutes"].band == "none" and len(rows) >= 12
+
+
+def test_volume_vs_plan_is_empty_safe():
+    assert all(r.band == "none" for r in volume_vs_plan({}, {}))

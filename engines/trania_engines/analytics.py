@@ -10,9 +10,12 @@ Principios:
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from statistics import mean
+
+from trania_engines.catalog import MUSCLES
 
 VERSION = "analytics-1.0"
 PAIN_NOTE = (
@@ -343,3 +346,74 @@ def adaptation(
         "Revisa con tu entrenador el rango de repeticiones, el descanso o la variedad de ejercicios."
     )
     return Adaptation("plateau", reasons, suggestions, conf)
+
+
+# ---------------------------------------------------------------- volumen efectivo semanal
+# Una serie es «efectiva» si no es de calentamiento y se hizo cerca del fallo (RIR <= 4); sin RIR anotado se
+# da por efectiva (no se penaliza a quien no lo registra). El músculo principal recibe 1 serie y cada
+# secundario 0,5, la misma convención que usa el generador de rutinas (`routine._credit`).
+EFFECTIVE_MAX_RIR = 4
+SECONDARY_CREDIT = 0.5
+
+
+@dataclass(frozen=True)
+class PerformedSet:
+    primary: str
+    secondary: tuple[str, ...]
+    reps: int
+    rir: int | None = None
+    is_warmup: bool = False
+
+
+@dataclass(frozen=True)
+class MuscleVolume:
+    muscle: str
+    effective_sets: float
+    planned_sets: float
+    ratio: float | None  # efectivo / planificado; None si no hay plan
+    band: str  # none | unplanned | low | below | on_target | above
+
+
+def is_effective_set(s: PerformedSet) -> bool:
+    return not s.is_warmup and s.reps >= 1 and (s.rir is None or s.rir <= EFFECTIVE_MAX_RIR)
+
+
+def effective_weekly_volume(sets: Iterable[PerformedSet]) -> dict[str, float]:
+    """Series efectivas por grupo muscular a partir de las series realmente ejecutadas."""
+    out: dict[str, float] = {}
+    for s in sets:
+        if not is_effective_set(s):
+            continue
+        out[s.primary] = out.get(s.primary, 0.0) + 1.0
+        for m in s.secondary:
+            out[m] = out.get(m, 0.0) + SECONDARY_CREDIT
+    return {m: round(v, 1) for m, v in out.items()}
+
+
+def planned_for_week(weekly_sets: dict[str, float], volume_factor: float = 1.0) -> dict[str, float]:
+    """Series planificadas por músculo en una semana del mesociclo (factor 1.0 = semana base)."""
+    return {m: round(float(v) * volume_factor, 1) for m, v in weekly_sets.items()}
+
+
+def _band(effective: float, planned: float) -> tuple[float | None, str]:
+    if planned <= 0:
+        return None, ("unplanned" if effective > 0 else "none")
+    ratio = round(effective / planned, 2)
+    if ratio < 0.5:
+        return ratio, "low"
+    if ratio < 0.85:
+        return ratio, "below"
+    if ratio <= 1.25:
+        return ratio, "on_target"
+    return ratio, "above"
+
+
+def volume_vs_plan(effective: dict[str, float], planned: dict[str, float]) -> list[MuscleVolume]:
+    """Mapa de calor: cada músculo con su volumen efectivo, el planificado y el nivel de cumplimiento."""
+    muscles = [m for m in MUSCLES] + sorted((set(effective) | set(planned)) - set(MUSCLES))
+    out = []
+    for m in muscles:
+        e, p = float(effective.get(m, 0.0)), float(planned.get(m, 0.0))
+        ratio, band = _band(e, p)
+        out.append(MuscleVolume(m, e, p, ratio, band))
+    return out

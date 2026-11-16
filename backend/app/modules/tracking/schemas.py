@@ -61,6 +61,8 @@ class ExerciseLogOut(BaseModel):
     best: dict[str, float]
     suggested_weight_kg: float | None
     suggestion_note: str | None
+    # Etiquetas de material de este ejercicio que el gimnasio tiene sin servicio (avería/mantenimiento): activa Smart Swap
+    equipment_issue: list[str] = []
 
 
 class RecommendationOut(BaseModel):
@@ -90,6 +92,10 @@ class WorkoutLogOut(BaseModel):
     exercises: list[ExerciseLogOut]
     recommendations: list[RecommendationOut] = []
     new_records: list[str] = []
+    source: str = "app"  # app | free | import
+    working_sets: int = 0
+    volume_kg: float = 0
+    duration_seconds: int | None = None
 
 
 class WorkoutLogSummary(BaseModel):
@@ -101,6 +107,15 @@ class WorkoutLogSummary(BaseModel):
     feeling: int | None
     working_sets: int
     volume_kg: float
+
+
+class StartFreeIn(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=80)
+    exercise_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
+
+
+class AddExerciseIn(BaseModel):
+    exercise_id: uuid.UUID
 
 
 class StartIn(BaseModel):

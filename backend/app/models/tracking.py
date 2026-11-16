@@ -34,6 +34,9 @@ class WorkoutLog(UUIDPrimaryKeyMixin, Base):
     __table_args__ = (
         CheckConstraint("status IN ('in_progress','completed','abandoned')", name="status_valid"),
         CheckConstraint("feeling IS NULL OR feeling BETWEEN 1 AND 5", name="feeling_valid"),
+        CheckConstraint("source IN ('app','free','import')", name="source_valid"),
+        Index("uq_workout_logs_external_key", "member_id", "external_key", unique=True,
+              postgresql_where=text("external_key IS NOT NULL")),
         Index("uq_workout_logs_one_open", "member_id", unique=True, postgresql_where=text("status = 'in_progress'")),
         Index("ix_workout_logs_member_finished", "member_id", "finished_at"),
     )
@@ -47,6 +50,9 @@ class WorkoutLog(UUIDPrimaryKeyMixin, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     feeling: Mapped[int | None] = mapped_column(SmallInteger)
     notes: Mapped[str | None] = mapped_column(String(1000))
+    # app = sesión de una rutina pautada · free = entrenamiento libre · import = histórico importado (CSV)
+    source: Mapped[str] = mapped_column(String(10), nullable=False, server_default="app")
+    external_key: Mapped[str | None] = mapped_column(String(64))  # idempotencia de la importación
 
 
 class ExerciseLog(UUIDPrimaryKeyMixin, Base):

@@ -64,6 +64,8 @@ export interface ExerciseLog {
   best: Record<string, number>;
   suggested_weight_kg: number | null;
   suggestion_note: string | null;
+  /** Etiquetas de material de este ejercicio sin servicio en el gimnasio (avería/mantenimiento). */
+  equipment_issue?: string[];
 }
 export interface Recommendation {
   id: string;
@@ -91,6 +93,10 @@ export interface WorkoutLog {
   exercises: ExerciseLog[];
   recommendations: Recommendation[];
   new_records: string[];
+  source?: "app" | "free" | "import" | string;
+  working_sets?: number;
+  volume_kg?: number;
+  duration_seconds?: number | null;
 }
 export interface WorkoutLogSummary {
   id: string;
@@ -236,6 +242,59 @@ export interface ExerciseCatalogItem {
   movement_pattern: string;
 }
 
+export interface SwapOption {
+  exercise_id: string;
+  name: string;
+  score: number;
+  same_pattern: boolean;
+  same_primary: boolean;
+  free_weight: boolean;
+  equipment: string[];
+  reasons: string[];
+}
+export interface SwapOptions {
+  exercise_log_id: string;
+  current_exercise_id: string;
+  current_exercise_name: string;
+  equipment_incident: boolean;
+  missing_equipment: string[];
+  out_of_service: string[];
+  options: SwapOption[];
+  engine_version: string;
+}
+
+export type VolumeBand = "none" | "unplanned" | "low" | "below" | "on_target" | "above";
+export interface MuscleVolume {
+  muscle: string;
+  label: string;
+  effective_sets: number;
+  planned_sets: number;
+  ratio: number | null;
+  band: VolumeBand;
+}
+export interface WeeklyVolume {
+  member_id: string;
+  week_start: string;
+  week_end: string;
+  plan_name: string | null;
+  mesocycle_week: number | null;
+  volume_factor: number;
+  muscles: MuscleVolume[];
+  total_effective_sets: number;
+  total_planned_sets: number;
+  engine_version: string;
+}
+
+export interface ImportResult {
+  workouts_imported: number;
+  workouts_already_imported: number;
+  sets_imported: number;
+  sets_rejected: number;
+  personal_records_created: number;
+  unmatched_exercises: { name: string; sets: number }[];
+  errors: { line: number; reason: string }[];
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); this.name = "ApiError"; }
 }
@@ -360,6 +419,17 @@ export function createClient(opts: ClientOptions = {}) {
     exerciseAlternatives: (exerciseId: string) => request<{ id: string; name: string }[]>(`/exercises/${exerciseId}/alternatives`),
     finishWorkout: (logId: string, body: { feeling?: number | null; notes?: string | null }) =>
       request<WorkoutLog>(`/me/workouts/${logId}/finish`, send("POST", body)),
+    /** Entrenamiento libre (sin rutina ni mesociclo): guarda series y marcas igual que una sesión pautada. */
+    startFreeWorkout: (name?: string, exerciseIds: string[] = []) =>
+      request<WorkoutLog>("/me/workouts/start-free", send("POST", { name: name ?? null, exercise_ids: exerciseIds })),
+    addExerciseToWorkout: (logId: string, exerciseId: string) =>
+      request<WorkoutLog>(`/me/workouts/${logId}/exercises`, send("POST", { exercise_id: exerciseId })),
+    removeExerciseFromWorkout: (logId: string, elId: string) =>
+      request<WorkoutLog>(`/me/workouts/${logId}/exercises/${elId}`, { method: "DELETE" }),
+    /** Smart Swap: alternativas con el material operativo del gimnasio. */
+    swapOptions: (exerciseLogId: string) =>
+      request<SwapOptions>("/me/workouts/current/swap-options", send("POST", { exercise_log_id: exerciseLogId })),
+    weeklyVolume: (week?: string) => request<WeeklyVolume>(`/me/volume/weekly${week ? `?week=${week}` : ""}`),
     abandonWorkout: (logId: string) => request<WorkoutLog>(`/me/workouts/${logId}/abandon`, send("POST", {})),
 
     // Wellness & Recuperación

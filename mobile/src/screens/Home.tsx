@@ -123,6 +123,10 @@ export function HomeScreen() {
         ))}
       </View>
 
+      <Button size="lg" icon="play-circle" onPress={() => nav.navigate("Entrenar", { startFree: true })} accessibilityLabel="Iniciar entrenamiento libre">
+        Iniciar Entrenamiento Libre
+      </Button>
+
       {/* 2. SESIÓN EN CURSO O PRÓXIMO ENTRENAMIENTO */}
       {currentWorkout.data ? (
         <Card title="Sesión en curso" style={{ borderColor: colors.primary, borderWidth: 1 }}>

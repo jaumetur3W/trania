@@ -23,6 +23,7 @@ from app.models import (
 from app.modules.members.router import _visible as visible_member
 from app.modules.tracking import service as svc
 from app.modules.tracking.schemas import (
+    AddExerciseIn,
     FinishIn,
     ProgressPoint,
     RecommendationOut,
@@ -30,6 +31,7 @@ from app.modules.tracking.schemas import (
     SetIn,
     SetOut,
     SetUpdate,
+    StartFreeIn,
     StartIn,
     SubstituteIn,
     WorkoutLogOut,
@@ -70,6 +72,38 @@ def _own_exercise_log(db, log: WorkoutLog, el_id: uuid.UUID) -> ExerciseLog:
 def start(body: StartIn, db: DbSession, user: User = SELF) -> WorkoutLogOut:
     log = svc.start_workout(db, _me(db, user), body.session_id)
     audit.record(db, action="workout_log.start", entity_type="workout_log", entity_id=log.id, actor_user_id=user.id, gym_id=log.gym_id)
+    db.commit()
+    return svc.workout_out(db, log)
+
+
+@router.post("/me/workouts/start-free", response_model=WorkoutLogOut, status_code=201, tags=["me"])
+def start_free(body: StartFreeIn, db: DbSession, user: User = SELF) -> WorkoutLogOut:
+    """Entrenamiento libre (ad-hoc): sin rutina ni mesociclo, guarda series y marcas personales igual que una sesión pautada."""
+    log = svc.start_free_workout(db, _me(db, user), body.name, body.exercise_ids)
+    audit.record(db, action="workout_log.start_free", entity_type="workout_log", entity_id=log.id, actor_user_id=user.id, gym_id=log.gym_id)
+    db.commit()
+    return svc.workout_out(db, log)
+
+
+@router.post("/me/workouts/{log_id}/exercises", response_model=WorkoutLogOut, status_code=201, tags=["me"])
+def add_exercise(log_id: uuid.UUID, body: AddExerciseIn, db: DbSession, user: User = SELF) -> WorkoutLogOut:
+    """Añade un ejercicio del catálogo a un entrenamiento libre en curso."""
+    log = _own_log(db, user, log_id, open_only=True)
+    svc.add_free_exercise(db, log, body.exercise_id)
+    db.commit()
+    return svc.workout_out(db, log)
+
+
+@router.delete("/me/workouts/{log_id}/exercises/{el_id}", response_model=WorkoutLogOut, tags=["me"])
+def remove_exercise(log_id: uuid.UUID, el_id: uuid.UUID, db: DbSession, user: User = SELF) -> WorkoutLogOut:
+    """Quita un ejercicio (sin series registradas) de un entrenamiento libre."""
+    log = _own_log(db, user, log_id, open_only=True)
+    if log.source != "free":
+        raise HTTPException(409, "Solo se pueden quitar ejercicios de un entrenamiento libre")
+    el = _own_exercise_log(db, log, el_id)
+    if db.scalar(select(func.count(SetLog.id)).where(SetLog.exercise_log_id == el.id)):
+        raise HTTPException(409, "Ya has registrado series de este ejercicio")
+    db.delete(el)
     db.commit()
     return svc.workout_out(db, log)
 

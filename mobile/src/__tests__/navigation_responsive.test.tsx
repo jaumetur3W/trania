@@ -80,6 +80,7 @@ describe("Reorganización de la Navegación y Responsive Móvil", () => {
     expect(getByText("Recuperación")).toBeTruthy();
     expect(getByText("Progreso")).toBeTruthy();
     expect(getByText("Mi perfil")).toBeTruthy();
+    expect(getByText("Iniciar Entrenamiento Libre")).toBeTruthy();
   });
 
   test("ProgressScreen incluye subapartados y renderiza registros de marcas", async () => {

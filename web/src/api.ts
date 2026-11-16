@@ -704,3 +704,28 @@ export interface ExerciseAnalysis {
   suggestion: { from_kg?: number | null; to_kg?: number | null; target_reps?: number[] | null; set_delta?: number };
   engine_version: string;
 }
+
+/* ---------- Volumen efectivo semanal (mapa de calor) ---------- */
+export type VolumeBand = "none" | "unplanned" | "low" | "below" | "on_target" | "above";
+
+export interface MuscleVolume {
+  muscle: string;
+  label: string;
+  effective_sets: number;
+  planned_sets: number;
+  ratio: number | null;
+  band: VolumeBand;
+}
+
+export interface WeeklyVolume {
+  member_id: string;
+  week_start: string;
+  week_end: string;
+  plan_name: string | null;
+  mesocycle_week: number | null;
+  volume_factor: number;
+  muscles: MuscleVolume[];
+  total_effective_sets: number;
+  total_planned_sets: number;
+  engine_version: string;
+}

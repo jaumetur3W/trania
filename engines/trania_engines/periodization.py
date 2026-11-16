@@ -44,6 +44,20 @@ class MesocyclePlan:
     principles: list[str] = field(default_factory=list)
 
 
+def volume_factor_for_week(week_number: int, total_weeks: int = 5) -> float:
+    """Factor de volumen de una semana del mesociclo (1 = semana base). Misma regla que `generate_mesocycle`."""
+    if total_weeks < 4 or total_weeks > 8:
+        total_weeks = 5
+    w = min(max(week_number, 1), total_weeks)
+    if w == 1:
+        return 0.85
+    if w == total_weeks:
+        return 0.55
+    if w == total_weeks - 1:
+        return 1.0
+    return round(1.0 + (w - 1) * 0.05, 2)
+
+
 def generate_mesocycle(
     base_plan: GeneratedPlan,
     total_weeks: int = 5,

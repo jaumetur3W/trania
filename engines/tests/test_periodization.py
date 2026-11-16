@@ -68,3 +68,14 @@ def test_mesocycle_duration_limits():
     assert m_six.total_weeks == 6
     assert m_six.weeks[0].phase_name == "intro"
     assert m_six.weeks[-1].phase_name == "deload"
+
+
+def test_volume_factor_for_week_matches_generated_mesocycle():
+    from trania_engines.catalog import GeneratedPlan
+    from trania_engines.periodization import generate_mesocycle, volume_factor_for_week
+
+    base = GeneratedPlan(version="t", sessions=[], rationale=[], warnings=[], weekly_sets={})
+    for total in range(4, 9):
+        meso = generate_mesocycle(base, total_weeks=total)
+        assert [volume_factor_for_week(w.week_number, total) for w in meso.weeks] == [w.volume_factor for w in meso.weeks]
+    assert volume_factor_for_week(99, 5) == 0.55 and volume_factor_for_week(0, 5) == 0.85

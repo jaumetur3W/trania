@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, Vibration, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   Alert,
   Badge,
@@ -16,11 +16,17 @@ import {
 } from "../ui";
 import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
-import { defaultWeight, kg, mmss } from "../lib/format";
+import { kg, mmss } from "../lib/format";
+import { nextSetDefaults } from "../lib/liveWorkout";
+import { restSecondsFor, useRestPrefs, useRestTimer, type RestPrefs } from "../lib/restTimer";
+import { AddExerciseModal } from "./AddExerciseModal";
+import { PlateCalculatorModal } from "./PlateCalculatorModal";
+import { SmartSwapModal } from "./SmartSwapModal";
+import { WorkoutSummaryView } from "./WorkoutSummary";
 import { MUSCLE, ROLE } from "../lib/labels";
 import { color, radius, space } from "../theme/tokens";
 import { fontFamily } from "../theme/typography";
-import type { ExerciseLog, LoggedSet, Recommendation, WorkoutLog } from "../api";
+import type { ExerciseLog, LoggedSet, WorkoutLog } from "../api";
 
 const FEELINGS: { score: number; label: string }[] = [
   { score: 1, label: "Fatal" },
@@ -93,77 +99,39 @@ const stepStyle = StyleSheet.create({
   unit: { fontSize: 12, textAlign: "center" },
 });
 
-function SubstituteModal({
-  visible,
-  exerciseLog,
-  workoutId,
-  onDone,
-  onClose,
-}: {
-  visible: boolean;
-  exerciseLog: ExerciseLog;
-  workoutId: string;
-  onDone: () => void;
-  onClose: () => void;
-}) {
-  const { api } = useSession();
-  const alts = useLoad(() => api.exerciseAlternatives(exerciseLog.exercise_id), [api, exerciseLog.exercise_id]);
-  const act = useAction();
-
-  const selectAlt = async (altId: string) => {
-    if (await act.run(() => api.substituteExercise(workoutId, exerciseLog.id, altId))) {
-      onDone();
-      onClose();
-    }
-  };
-
-  return (
-    <ModalDialog visible={visible} title={`Sustituir ${exerciseLog.exercise_name}`} onClose={onClose}>
-      <ScrollView contentContainerStyle={{ gap: space[3] }} showsVerticalScrollIndicator={false}>
-        <Muted>
-          Alternativas compatibles con tu material y limitaciones para la misma zona muscular.
-        </Muted>
-        {alts.loading && !alts.data ? <Loading /> : null}
-        {alts.error ? <Alert tone="danger">{alts.error}</Alert> : null}
-        {alts.data && alts.data.length === 0 ? (
-          <Muted>No hay alternativas compatibles disponibles.</Muted>
-        ) : null}
-        {alts.data?.map((a) => (
-          <Button
-            key={a.id}
-            variant="secondary"
-            size="md"
-            busy={act.busy}
-            onPress={() => void selectAlt(a.id)}
-          >
-            {a.name}
-          </Button>
-        ))}
-      </ScrollView>
-    </ModalDialog>
-  );
-}
-
 function ExerciseRunnerCard({
   el,
   workoutId,
   onChange,
   onLoggedSet,
+  canRemove,
 }: {
   el: ExerciseLog;
   workoutId: string;
   onChange: () => void;
-  onLoggedSet: (restSec: number) => void;
+  onLoggedSet: (el: ExerciseLog, warmup: boolean) => void;
+  canRemove: boolean;
 }) {
   const { api } = useSession();
   const act = useAction();
-  const lastTop = el.last_session ? Math.max(0, ...el.last_session.sets.map((s) => s.weight_kg)) : null;
-  const [weight, setWeight] = useState(String(defaultWeight(el.sets, el.suggested_weight_kg, lastTop)));
-  const [reps, setReps] = useState(String(el.sets.filter((s) => !s.is_warmup).slice(-1)[0]?.reps ?? el.reps_max));
-  const [rir, setRir] = useState<number | null>(el.rir_target);
+  // Autocompletado: peso y repeticiones de la sesión anterior (o de la serie anterior de hoy)
+  const initial = nextSetDefaults(el);
+  const [weight, setWeight] = useState(String(initial.weight));
+  const [reps, setReps] = useState(String(initial.reps));
+  const [rir, setRir] = useState<number | null>(initial.rir);
   const [isWarmup, setIsWarmup] = useState(false);
-  const [showSubModal, setShowSubModal] = useState(false);
+  const [showSwap, setShowSwap] = useState(false);
+  const [showPlates, setShowPlates] = useState(false);
   const [flash, setFlash] = useState<string[]>([]);
+  const workingCount = el.sets.filter((s) => !s.is_warmup).length;
+  useEffect(() => {
+    const d = nextSetDefaults(el);
+    setWeight(String(d.weight));
+    setReps(String(d.reps));
+    setRir(d.rir);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [el.id, el.exercise_id, workingCount]);
+  const equipmentIssue = (el.equipment_issue ?? []).length > 0;
 
   const workingSets = el.sets.filter((s) => !s.is_warmup).length;
   const isDone = workingSets >= el.target_sets;
@@ -187,9 +155,13 @@ function ExerciseRunnerCard({
       if ((created as LoggedSet).new_records?.length) {
         setFlash((created as LoggedSet).new_records);
       }
-      onLoggedSet(isWarmup ? Math.min(el.rest_seconds, 60) : el.rest_seconds);
+      onLoggedSet(el, isWarmup);
       onChange();
     }
+  };
+
+  const removeExercise = async () => {
+    if (await act.run(() => api.removeExerciseFromWorkout(workoutId, el.id))) onChange();
   };
 
   const deleteSet = async (setId: string) => {
@@ -212,6 +184,12 @@ function ExerciseRunnerCard({
           {`${workingSets}/${el.target_sets}`}
         </Badge>
       </View>
+
+      {equipmentIssue && el.sets.length === 0 ? (
+        <Alert tone="warning">
+          {`Incidencia: el equipo que necesita este ejercicio (${(el.equipment_issue ?? []).join(", ")}) está fuera de servicio en tu gimnasio.`}
+        </Alert>
+      ) : null}
 
       <ProgressBar
         label={`Progreso de series de ${el.exercise_name}`}
@@ -273,6 +251,9 @@ function ExerciseRunnerCard({
         <Stepper label="Peso" value={weight} onChange={setWeight} step={2.5} unit="kg" />
         <Stepper label="Reps" value={reps} onChange={setReps} step={1} min={1} max={100} />
       </View>
+      <Button variant="ghost" size="sm" icon="disc" onPress={() => setShowPlates(true)} accessibilityLabel="Calculadora de discos">
+        Calculadora de discos
+      </Button>
 
       {!isWarmup ? (
         <Field label="RIR (Repeticiones en reserva)">
@@ -311,18 +292,26 @@ function ExerciseRunnerCard({
       </Button>
 
       {el.sets.length === 0 ? (
-        <Button variant="ghost" size="sm" icon="refresh-cw" onPress={() => setShowSubModal(true)}>
-          Sustituir ejercicio
-        </Button>
+        <View style={{ gap: space[2] }}>
+          <Button
+            variant={equipmentIssue ? "primary" : "secondary"}
+            size="md"
+            icon="zap"
+            onPress={() => setShowSwap(true)}
+            accessibilityLabel="Smart Swap: cambiar ejercicio"
+          >
+            Smart Swap
+          </Button>
+          {canRemove ? (
+            <Button variant="ghost" size="sm" icon="trash-2" onPress={() => void removeExercise()}>
+              Quitar ejercicio
+            </Button>
+          ) : null}
+        </View>
       ) : null}
 
-      <SubstituteModal
-        visible={showSubModal}
-        exerciseLog={el}
-        workoutId={workoutId}
-        onDone={onChange}
-        onClose={() => setShowSubModal(false)}
-      />
+      <SmartSwapModal visible={showSwap} exerciseLog={el} workoutId={workoutId} onDone={onChange} onClose={() => setShowSwap(false)} />
+      <PlateCalculatorModal visible={showPlates} initialWeight={Number(weight) || 0} onClose={() => setShowPlates(false)} />
     </Card>
   );
 }
@@ -404,64 +393,6 @@ function FinishModal({
   );
 }
 
-function WorkoutSummaryView({
-  log,
-  onClose,
-}: {
-  log: WorkoutLog;
-  onClose: () => void;
-}) {
-  return (
-    <View style={{ gap: space[4] }}>
-      <Card title="¡Sesión completada!">
-        <Muted>{log.session_name}</Muted>
-      </Card>
-
-      {log.new_records && log.new_records.length > 0 ? (
-        <Card title="Nuevas marcas conseguidas">
-          <View style={{ gap: space[2] }}>
-            {log.new_records.map((r, i) => (
-              <Alert key={i} tone="success">
-                {r}
-              </Alert>
-            ))}
-          </View>
-        </Card>
-      ) : null}
-
-      {log.recommendations && log.recommendations.length > 0 ? (
-        <Card title="Recomendaciones para la próxima sesión">
-          <View style={{ gap: space[3] }}>
-            {log.recommendations.map((rec) => (
-              <View key={rec.id} style={{ gap: 4 }}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <Badge tone="info">{rec.kind}</Badge>
-                  {rec.exercise_name ? <Text style={{ color: color["text-primary"], fontFamily: fontFamily.bodyBold }}>{rec.exercise_name}</Text> : null}
-                </View>
-                <Text style={{ color: color["text-primary"], fontFamily: fontFamily.body, fontSize: 14 }}>
-                  {rec.message}
-                </Text>
-                {rec.reasons && rec.reasons.length > 0 ? (
-                  <View style={{ gap: 2 }}>
-                    <Muted>¿Por qué? (confianza {rec.confidence})</Muted>
-                    {rec.reasons.map((reason, i) => (
-                      <Muted key={i}>• {reason}</Muted>
-                    ))}
-                  </View>
-                ) : null}
-              </View>
-            ))}
-          </View>
-        </Card>
-      ) : null}
-
-      <Button size="lg" onPress={onClose}>
-        Volver a entrenar
-      </Button>
-    </View>
-  );
-}
-
 export function WorkoutRunner({
   workoutId,
   onFinished,
@@ -477,39 +408,13 @@ export function WorkoutRunner({
   const [showFinishModal, setShowFinishModal] = useState(false);
   const [summaryLog, setSummaryLog] = useState<WorkoutLog | null>(null);
 
-  // Temporizador de descanso
-  const [restSecondsLeft, setRestSecondsLeft] = useState(0);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const startRestTimer = (seconds: number) => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    setRestSecondsLeft(seconds);
-    timerRef.current = setInterval(() => {
-      setRestSecondsLeft((s) => {
-        if (s <= 1) {
-          if (timerRef.current) clearInterval(timerRef.current);
-          try { Vibration.vibrate(300); } catch { /* no vibrate */ }
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
+  // Descanso: basado en marca de tiempo + notificación local (sigue en segundo plano)
+  const { prefs, update: updatePrefs } = useRestPrefs();
+  const rest = useRestTimer();
+  const [showAdd, setShowAdd] = useState(false);
+  const onLoggedSet = (el: ExerciseLog, warmup: boolean) => {
+    if (prefs.auto) rest.start(restSecondsFor(el.rest_seconds, warmup, prefs));
   };
-
-  const stopRestTimer = () => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    setRestSecondsLeft(0);
-  };
-
-  const addRestTime = (sec: number) => {
-    setRestSecondsLeft((s) => s + sec);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, []);
 
   const abandon = async () => {
     if (await act.run(() => api.abandonWorkout(workoutId))) {
@@ -557,27 +462,28 @@ export function WorkoutRunner({
       <ProgressBar
         label="Progreso total del entrenamiento"
         value={totalCompletedSets}
-        max={totalTargetSets}
+        max={Math.max(1, totalTargetSets)}
       />
 
-      {restSecondsLeft > 0 ? (
+      {rest.secondsLeft > 0 ? (
         <Card style={runStyle.timerCard}>
           <View style={runStyle.timerRow}>
             <View>
               <Muted>Tiempo de descanso</Muted>
-              <Text style={runStyle.timerText}>{mmss(restSecondsLeft)}</Text>
+              <Text style={runStyle.timerText} accessibilityLiveRegion="polite">{mmss(rest.secondsLeft)}</Text>
             </View>
             <View style={runStyle.timerButtons}>
-              <Button size="sm" variant="secondary" onPress={() => addRestTime(30)}>
+              <Button size="sm" variant="secondary" onPress={() => rest.add(30)}>
                 +30s
               </Button>
-              <Button size="sm" variant="ghost" onPress={stopRestTimer}>
+              <Button size="sm" variant="ghost" onPress={rest.stop}>
                 Omitir
               </Button>
             </View>
           </View>
         </Card>
       ) : null}
+      <RestSettings prefs={prefs} onChange={updatePrefs} />
 
       {log.exercises.map((el) => (
         <ExerciseRunnerCard
@@ -585,9 +491,17 @@ export function WorkoutRunner({
           el={el}
           workoutId={workoutId}
           onChange={() => void workout.reload()}
-          onLoggedSet={startRestTimer}
+          onLoggedSet={onLoggedSet}
+          canRemove={log.source === "free"}
         />
       ))}
+
+      {log.source === "free" ? (
+        <Button variant="secondary" size="md" icon="plus" onPress={() => setShowAdd(true)}>
+          Añadir ejercicio
+        </Button>
+      ) : null}
+      <AddExerciseModal visible={showAdd} workoutId={workoutId} onDone={() => void workout.reload()} onClose={() => setShowAdd(false)} />
 
       <View style={runStyle.bottomActions}>
         <Button size="lg" icon="check" onPress={() => setShowFinishModal(true)}>
@@ -610,6 +524,26 @@ export function WorkoutRunner({
         }}
         onClose={() => setShowFinishModal(false)}
       />
+    </View>
+  );
+}
+
+function RestSettings({ prefs, onChange }: { prefs: RestPrefs; onChange: (p: RestPrefs) => void }) {
+  const [open, setOpen] = useState(false);
+  const label = prefs.auto ? (prefs.fixedSeconds ? `Descanso automático: ${mmss(prefs.fixedSeconds)}` : "Descanso automático: el de cada ejercicio") : "Descanso manual";
+  return (
+    <View style={{ gap: space[2] }}>
+      <Button variant="ghost" size="sm" icon="clock" onPress={() => setOpen(!open)} accessibilityLabel="Configurar descanso">
+        {label}
+      </Button>
+      {open ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
+          <Chip label="Automático" selected={prefs.auto} onPress={() => onChange({ ...prefs, auto: !prefs.auto })} />
+          {[null, 60, 90, 120, 180].map((sec) => (
+            <Chip key={String(sec)} label={sec ? mmss(sec) : "Del ejercicio"} radio selected={prefs.fixedSeconds === sec} onPress={() => onChange({ ...prefs, fixedSeconds: sec })} />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }

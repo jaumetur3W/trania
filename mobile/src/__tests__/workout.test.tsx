@@ -99,7 +99,7 @@ describe("WorkoutRunner en móvil", () => {
 
     await waitFor(() => {
       expect(mockAddSet).toHaveBeenCalledWith("w-1", "el-1", expect.objectContaining({
-        reps: 10,
+        reps: 8, // autocompletado: las repeticiones de la misma serie en la sesión anterior
         weight_kg: 82.5,
         rir: 2,
         is_warmup: false,

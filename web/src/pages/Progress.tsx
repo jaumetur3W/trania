@@ -6,6 +6,8 @@ import {
   type ExerciseAnalysis,
   type ProgressPointData,
   type RecordRow,
+  type VolumeBand,
+  type WeeklyVolume,
   type Recommendation,
   type WorkoutSummary,
 } from "../api";
@@ -22,6 +24,67 @@ const KIND: Record<string, { label: string; tone: "success" | "info" | "warning"
 };
 const CONF = { low: "confianza baja", medium: "confianza media", high: "confianza alta" } as const;
 const REC_KIND: Record<string, string> = { max_weight: "Peso máximo", est_1rm: "1RM estimado", max_reps: "Repeticiones máx." };
+
+const BAND: Record<VolumeBand, { label: string; color: string }> = {
+  none: { label: "Sin datos", color: "var(--color-border)" },
+  unplanned: { label: "No planificado", color: "var(--color-secondary)" },
+  low: { label: "Muy por debajo", color: "var(--color-danger)" },
+  below: { label: "Por debajo", color: "var(--color-warning)" },
+  on_target: { label: "En objetivo", color: "var(--color-success)" },
+  above: { label: "Por encima", color: "var(--color-primary)" },
+};
+
+function shiftWeek(isoDate: string, weeks: number): string {
+  const d = new Date(`${isoDate}T12:00:00`);
+  d.setDate(d.getDate() + weeks * 7);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Mapa de calor muscular: series efectivas de la semana frente a las planificadas por el mesociclo. */
+export function MuscleHeatmap({ base }: { base: string }) {
+  const [week, setWeek] = useState<string | null>(null);
+  const vol = useApi<WeeklyVolume>(`${base}/volume/weekly${week ? `?week=${week}` : ""}`);
+  const d = vol.data;
+  return (
+    <Card
+      title="Mapa de calor muscular (series efectivas)"
+      action={d && (
+        <div className="row" style={{ gap: "var(--space-1)", alignItems: "center" }}>
+          <Button size="sm" variant="ghost" aria-label="Semana anterior" onClick={() => setWeek(shiftWeek(d.week_start, -1))}>‹</Button>
+          <span className="muted num" style={{ fontSize: ".8rem" }}>{dateFmt(d.week_start)} – {dateFmt(d.week_end)}</span>
+          <Button size="sm" variant="ghost" aria-label="Semana siguiente" onClick={() => setWeek(shiftWeek(d.week_start, 1))}>›</Button>
+        </div>
+      )}
+    >
+      <Loading error={vol.error} loading={vol.loading} />
+      {d && (
+        <div className="stack" style={{ gap: "var(--space-3)" }}>
+          <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>
+            {d.plan_name && d.mesocycle_week
+              ? `Rutina «${d.plan_name}» · semana ${d.mesocycle_week} del mesociclo (volumen planificado ×${d.volume_factor}).`
+              : "Sin rutina activa en esta semana: se muestra solo el volumen realizado."}
+            {" "}Real {d.total_effective_sets} / planificado {d.total_planned_sets} series. Una serie es efectiva si no es de calentamiento y se hace con RIR ≤ 4.
+          </p>
+          <div role="list" aria-label="Volumen por grupo muscular" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "var(--space-2)" }}>
+            {d.muscles.map((m) => {
+              const b = BAND[m.band];
+              return (
+                <div key={m.muscle} role="listitem" title={`${m.label}: ${b.label}`}
+                  aria-label={`${m.label}: ${m.effective_sets} de ${m.planned_sets} series, ${b.label}`}
+                  style={{ padding: "var(--space-2)", borderRadius: "var(--radius-md, 8px)", border: "1px solid var(--color-border)",
+                           background: `color-mix(in srgb, ${b.color} ${m.band === "none" ? 8 : 30}%, var(--color-surface))` }}>
+                  <div style={{ fontSize: ".85rem", fontWeight: 600 }}>{m.label}</div>
+                  <div className="num" style={{ fontSize: "1.1rem" }}>{m.effective_sets}<span className="muted" style={{ fontSize: ".8rem" }}> / {m.planned_sets}</span></div>
+                  <div className="muted" style={{ fontSize: ".75rem" }}>{b.label}</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
 
 export function RecommendationCard({ r, canResolve, onChange }: { r: Recommendation; canResolve: boolean; onChange: () => void }) {
   const act = useAction();
@@ -113,6 +176,8 @@ export function ProgressPanel({ base, canResolve }: { base: string; canResolve: 
       <Loading error={recs.error} loading={recs.loading} />
       {recs.data?.length === 0 && <p className="muted">No hay recomendaciones pendientes. Termina una sesión para recibirlas.</p>}
       <div className="grid two">{recs.data?.map((r) => <RecommendationCard key={r.id} r={r} canResolve={canResolve} onChange={recs.reload} />)}</div>
+
+      <MuscleHeatmap base={base} />
 
       <h2>Evolución</h2>
       {exercises.length === 0 ? <p className="muted">Aún no hay marcas registradas.</p> : (

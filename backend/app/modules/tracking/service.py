@@ -19,6 +19,7 @@ from app.models import (
     WorkoutPlan,
     WorkoutSession,
 )
+from app.modules.facilities.availability import OperationalEquipment, operational_equipment
 from app.modules.tracking.schemas import (
     ExerciseLogOut,
     LastSession,
@@ -27,6 +28,7 @@ from app.modules.tracking.schemas import (
     SetOut,
     WorkoutLogOut,
 )
+from app.modules.training.service import visible_exercises
 
 LOWER_BODY = {"quads", "hamstrings", "glutes", "calves"}
 HISTORY_WINDOW = 8
@@ -54,6 +56,47 @@ def start_workout(db: Session, member: Member, session_id: uuid.UUID) -> Workout
         db.add(ExerciseLog(gym_id=member.gym_id, workout_log_id=log.id, workout_exercise_id=we.id, exercise_id=we.exercise_id,
                            position=we.position, target_sets=we.sets, reps_min=we.reps_min, reps_max=we.reps_max,
                            rest_seconds=we.rest_seconds, rir_target=we.rir_target))
+    return log
+
+
+FREE_WORKOUT_NAME = "Entrenamiento libre"
+
+
+def _add_exercise(db: Session, log: WorkoutLog, ex: Exercise, position: int) -> ExerciseLog:
+    """Ejercicio de un entrenamiento libre: la instantánea de lo previsto sale de los valores orientativos del catálogo."""
+    el = ExerciseLog(gym_id=log.gym_id, workout_log_id=log.id, exercise_id=ex.id, position=position,
+                     target_sets=max(1, (ex.sets_min + ex.sets_max) // 2), reps_min=ex.reps_min, reps_max=ex.reps_max,
+                     rest_seconds=ex.rest_seconds, rir_target=ex.rir_recommended)
+    db.add(el)
+    return el
+
+
+def add_free_exercise(db: Session, log: WorkoutLog, exercise_id: uuid.UUID) -> ExerciseLog:
+    if log.source != "free":
+        raise HTTPException(409, "Solo se pueden añadir ejercicios a un entrenamiento libre")
+    # Aislamiento multi-tenant: catálogo global o propio del gimnasio de la sesión
+    ex = db.scalar(visible_exercises(log.gym_id).where(Exercise.id == exercise_id))
+    if ex is None:
+        raise HTTPException(404, "Ejercicio no encontrado")
+    pos = (db.scalar(select(func.max(ExerciseLog.position)).where(ExerciseLog.workout_log_id == log.id)) or 0) + 1
+    el = _add_exercise(db, log, ex, pos)
+    db.flush()
+    return el
+
+
+def start_free_workout(db: Session, member: Member, name: str | None, exercise_ids: list[uuid.UUID]) -> WorkoutLog:
+    """Entrenamiento libre: sin rutina ni mesociclo, pero con historial de series y marcas personales."""
+    open_log = db.scalar(select(WorkoutLog).where(WorkoutLog.member_id == member.id, WorkoutLog.status == "in_progress"))
+    if open_log is not None:
+        if open_log.source == "free":
+            return open_log  # idempotente: continuar el entrenamiento libre abierto
+        raise HTTPException(409, f"Ya tienes una sesión en curso («{open_log.session_name}»). Termínala o abandónala antes.")
+    log = WorkoutLog(gym_id=member.gym_id, member_id=member.id, plan_id=None, session_id=None,
+                     session_name=(name or FREE_WORKOUT_NAME).strip(), source="free")
+    db.add(log)
+    db.flush()
+    for ex_id in dict.fromkeys(exercise_ids):  # sin duplicados, conservando el orden
+        add_free_exercise(db, log, ex_id)
     return log
 
 
@@ -110,7 +153,7 @@ def _suggestion(db: Session, member_id, exercise_id, last_top: float | None, las
     return last_top, None
 
 
-def exercise_log_out(db: Session, log: WorkoutLog, el: ExerciseLog) -> ExerciseLogOut:
+def exercise_log_out(db: Session, log: WorkoutLog, el: ExerciseLog, ops: OperationalEquipment | None = None) -> ExerciseLogOut:
     ex = db.get(Exercise, el.exercise_id)
     sets = list(db.scalars(select(SetLog).where(SetLog.exercise_log_id == el.id).order_by(SetLog.set_number)))
     hist = history_for(db, log.member_id, el.exercise_id, before_log=log.id, limit=1)
@@ -126,7 +169,8 @@ def exercise_log_out(db: Session, log: WorkoutLog, el: ExerciseLog) -> ExerciseL
         substituted_for_exercise_id=el.substituted_for_exercise_id, position=el.position, target_sets=el.target_sets,
         reps_min=el.reps_min, reps_max=el.reps_max, rest_seconds=el.rest_seconds, rir_target=el.rir_target,
         sets=[set_out(s) for s in sets], last_session=last, best=_best(db, log.member_id, el.exercise_id),
-        suggested_weight_kg=sug, suggestion_note=note)
+        suggested_weight_kg=sug, suggestion_note=note,
+        equipment_issue=[t for t in ex.equipment if ops and t in ops.blocked])
 
 
 def rec_out(db: Session, r: Recommendation) -> RecommendationOut:
@@ -138,11 +182,17 @@ def rec_out(db: Session, r: Recommendation) -> RecommendationOut:
 
 def workout_out(db: Session, log: WorkoutLog, recs: list[Recommendation] | None = None, new_records: list[str] | None = None) -> WorkoutLogOut:
     els = list(db.scalars(select(ExerciseLog).where(ExerciseLog.workout_log_id == log.id).order_by(ExerciseLog.position)))
+    ops = operational_equipment(db, log.gym_id) if log.status == "in_progress" else None
+    work = list(db.scalars(select(SetLog).join(ExerciseLog, ExerciseLog.id == SetLog.exercise_log_id)
+                           .where(ExerciseLog.workout_log_id == log.id, SetLog.is_warmup.is_(False))))
+    duration = int((log.finished_at - log.started_at).total_seconds()) if log.finished_at else None
     return WorkoutLogOut(
         id=log.id, member_id=log.member_id, session_id=log.session_id, session_name=log.session_name, status=log.status,
         started_at=log.started_at, finished_at=log.finished_at, feeling=log.feeling, notes=log.notes,
-        exercises=[exercise_log_out(db, log, el) for el in els],
-        recommendations=[rec_out(db, r) for r in recs or []], new_records=new_records or [])
+        exercises=[exercise_log_out(db, log, el, ops) for el in els],
+        recommendations=[rec_out(db, r) for r in recs or []], new_records=new_records or [],
+        source=log.source, working_sets=len(work), volume_kg=round(sum(float(s.weight_kg) * s.reps for s in work), 1),
+        duration_seconds=duration)
 
 
 # ------------------------------------------------------------------ fin de sesión -> progresión

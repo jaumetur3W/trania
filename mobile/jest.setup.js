@@ -28,3 +28,24 @@ jest.mock("react-native-safe-area-context", () => {
     useSafeAreaInsets: () => inset,
   };
 });
+
+// Notificaciones locales, captura de vista y compartir: módulos nativos sin runtime en jest.
+jest.mock("expo-notifications", () => ({
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(async () => undefined),
+  getPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
+  requestPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  scheduleNotificationAsync: jest.fn(async () => "notif-1"),
+  cancelScheduledNotificationAsync: jest.fn(async () => undefined),
+  AndroidImportance: { HIGH: 4 },
+  SchedulableTriggerInputTypes: { TIME_INTERVAL: "timeInterval" },
+}));
+jest.mock("expo-sharing", () => ({
+  isAvailableAsync: jest.fn(async () => true),
+  shareAsync: jest.fn(async () => undefined),
+}));
+jest.mock("react-native-view-shot", () => ({
+  __esModule: true,
+  default: ({ children }) => children,
+  captureRef: jest.fn(async () => "file:///tmp/card.png"),
+}));

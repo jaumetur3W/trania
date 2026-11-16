@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   Alert,
@@ -309,6 +310,13 @@ export function TrainScreen() {
   const [editing, setEditing] = useState(false);
   const [activeWorkoutId, setActiveWorkoutId] = useState<string | null>(null);
   const act = useAction();
+  const nav = useNavigation<any>();
+  let startFreeParam = false;
+  try {
+    startFreeParam = Boolean(useRoute<any>().params?.startFree);
+  } catch {
+    /* fuera de un navegador (tests): sin parámetros */
+  }
 
   const generate = async () => {
     if (await act.run(() => api.generatePlan())) {
@@ -338,6 +346,25 @@ export function TrainScreen() {
     }
   };
 
+  /** Entrenamiento libre (ad-hoc): sin rutina ni mesociclo; las series y los PRs se guardan igual. */
+  const startFree = async () => {
+    let created: WorkoutLog | null = null;
+    const ok = await act.run(async () => {
+      created = await api.startFreeWorkout();
+    });
+    if (ok && created) {
+      await currentWorkout.reload();
+      setActiveWorkoutId((created as WorkoutLog).id);
+    }
+  };
+
+  useEffect(() => {
+    if (!startFreeParam) return;
+    try { nav.setParams({ startFree: false }); } catch { /* sin navegador */ }
+    void startFree();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startFreeParam]);
+
   return (
     <Screen
       title={activeWorkoutId ? "Entrenando" : "Entrenar"}
@@ -364,6 +391,9 @@ export function TrainScreen() {
 
           {subTab === "routine" && (
             <>
+              <Button size="lg" icon="play-circle" variant="secondary" busy={act.busy} onPress={() => void startFree()} accessibilityLabel="Iniciar entrenamiento libre">
+                Iniciar Entrenamiento Libre
+              </Button>
               {profile.loading && !profile.data && !profile.error ? (
                 <Loading />
               ) : profile.error ? (

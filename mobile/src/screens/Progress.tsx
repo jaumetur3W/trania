@@ -23,6 +23,7 @@ import { useBrand } from "../brand";
 import { color, radius, space } from "../theme/tokens";
 import { fontFamily } from "../theme/typography";
 import { AutoregulationCard, RecoveryCard, RecoveryModal } from "./RecoveryModal";
+import { MuscleHeatmap } from "./MuscleHeatmap";
 import type { ExerciseAnalysis, Measurement, RecordRow } from "../api";
 
 const REC_KIND: Record<string, string> = {
@@ -136,6 +137,8 @@ export function ProgressScreen() {
               hint={`${history.data?.length ?? 0} iniciadas`}
             />
           </View>
+
+          <MuscleHeatmap />
 
           {recs.data && recs.data.length > 0 && (
             <Card title="Recomendaciones del motor">
