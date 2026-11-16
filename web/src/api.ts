@@ -7,8 +7,10 @@ export type Role = "SUPERADMIN" | "ADMIN" | "TRAINER" | "MEMBER";
 export interface Me {
   id: string; gym_id: string | null; email: string; first_name: string; last_name: string;
   role: Role; permissions: string[]; has_photo?: boolean; gym_name?: string | null;
-  gym_plan_tier?: "free" | "pro" | "elite" | null;
+  gym_plan_tier?: "free" | "pro" | "elite" | "personal" | null;
   gym_plan_features?: string[];
+  /** personal = entrena por su cuenta sin gimnasio · gym = socio/empleado de un gimnasio · null = aún sin espacio */
+  account_type?: "personal" | "gym" | null;
 }
 
 export class ApiError extends Error {

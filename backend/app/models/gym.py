@@ -17,9 +17,12 @@ class Gym(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint("slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'", name="slug_format"),
         CheckConstraint("char_length(currency) = 3", name="currency_iso"),
-        CheckConstraint("plan_tier IN ('free', 'pro', 'elite')", name="ck_gyms_plan_tier"),
+        CheckConstraint("plan_tier IN ('free', 'pro', 'elite', 'personal')", name="ck_gyms_plan_tier"),
+        CheckConstraint("kind IN ('gym', 'personal')", name="ck_gyms_kind"),
     )
 
+    # gym = centro real · personal = espacio de una persona que entrena sin gimnasio (un único socio, sin staff)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, server_default="gym")
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     slug: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
     legal_name: Mapped[str | None] = mapped_column(String(200))

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../auth";
 import { http, type Checkout, type Plan } from "../api";
 import { useApi } from "../hooks";
 import { Alert, Button, Card, money } from "../ui";
@@ -15,6 +16,10 @@ export default function JoinGym() {
   const plans = useApi<PlanCard[]>(gym ? `/onboarding/gyms/${gym.id}/plans` : null);
   const act = useAction();
   const nav = useNavigate();
+  const { refreshMe } = useAuth();
+  const startAlone = async () => {
+    if (await act.run(async () => { await http.post("/me/personal/activate"); await refreshMe(); })) nav("/");
+  };
   const join = async (plan: PlanCard) => {
     let url: string | null = null;
     const ok = await act.run(async () => { const c = await http.post<Checkout>("/onboarding/join", { gym_id: gym!.id, plan_id: plan.id }); url = c.checkout_url; });
@@ -26,6 +31,14 @@ export default function JoinGym() {
   return (
     <>
       <PageHead title="Únete a un gimnasio" subtitle="Elige tu gimnasio y tu tarifa. Serás socio en cuanto se confirme el pago." />
+      <Card title="¿No tienes gimnasio?">
+        <div className="row between" style={{ alignItems: "center", flexWrap: "wrap", gap: "var(--space-3)" }}>
+          <p className="muted" style={{ margin: 0 }}>
+            Entrena por tu cuenta: rutinas inteligentes, registro de series, progreso y recuperación, sin gimnasio vinculado.
+          </p>
+          <Button onClick={() => void startAlone()} disabled={act.busy}>Entrenar sin gimnasio</Button>
+        </div>
+      </Card>
       <Card title="Asistente de configuración inicial">
         <div className="row between" style={{ alignItems: "center" }}>
           <p className="muted" style={{ margin: 0 }}>

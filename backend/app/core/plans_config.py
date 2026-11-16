@@ -71,7 +71,28 @@ COMMERCIAL_PLANS: dict[str, PlanDefinition] = {
         ],
         description="Todo lo de Pro (inteligencia determinista, autorregulación, readiness score y explicabilidad técnica) más Brand System / White Label personalizado, socios y entrenadores ilimitados y soporte prioritario.",
     ),
+    # Plan interno de los espacios personales (personas que entrenan sin gimnasio). No se vende a gimnasios.
+    "personal": PlanDefinition(
+        name="Personal",
+        price_cents=0,
+        currency="EUR",
+        billing_period="month",
+        max_members=1,
+        max_trainers=0,
+        features=[
+            "exercises",
+            "basic_training",
+            "intelligence",
+            "tracking",
+            "explainability",
+            "wellness",
+        ],
+        description="Entrena por tu cuenta, sin gimnasio: rutinas, progresión, autorregulación, readiness y explicabilidad.",
+    ),
 }
+
+# Planes que un gimnasio puede contratar (el plan 'personal' es interno de los espacios personales).
+GYM_PLAN_TIERS = ("free", "pro", "elite")
 
 
 def get_plan_definition(tier: str | None) -> PlanDefinition:

@@ -103,7 +103,7 @@ export function ProfileScreen() {
       onRefresh={reloadAll}
       refreshing={member.loading && !!member.data}
     >
-      <SegmentedNav items={PROFILE_TABS} activeKey={subTab} onChange={setSubTab} ariaLabel="Subsecciones de perfil" />
+      <SegmentedNav items={user.account_type === "personal" ? PROFILE_TABS.filter((t) => t.key !== "subscription") : PROFILE_TABS} activeKey={subTab} onChange={setSubTab} ariaLabel="Subsecciones de perfil" />
 
       {/* 1. MI CUENTA Y DATOS PERSONALES */}
       {subTab === "account" && (
@@ -122,12 +122,12 @@ export function ProfileScreen() {
             {photo.error ? <Alert tone="warning">No se pudo cargar tu foto.</Alert> : null}
           </Card>
 
-          <Card title="Datos personales y membresía">
+          <Card title={user.account_type === "personal" ? "Datos personales" : "Datos personales y membresía"}>
             {member.error ? <Alert tone="danger">{member.error}</Alert> : null}
             <Row k="Estado" v={m ? (m.status === "active" ? "Activo" : m.status) : "—"} highlightColor={colors.text} />
             <Row k="Socio desde" v={m ? dateFmt(m.joined_at) : "—"} highlightColor={colors.text} />
             <Row k="Teléfono" v={m?.phone ?? "No indicado"} highlightColor={colors.text} />
-            <Row k="Rol en la plataforma" v="Socio" highlightColor={colors.text} />
+            <Row k="Rol en la plataforma" v={user.account_type === "personal" ? "Entrenamiento personal" : "Socio"} highlightColor={colors.text} />
           </Card>
 
           <Button variant="danger" size="lg" icon="log-out" onPress={() => void logout()}>

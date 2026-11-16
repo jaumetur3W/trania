@@ -57,11 +57,12 @@ export default function App() {
       const justRegistered = sessionStorage.getItem("trania_just_registered") === "true";
       const dismissed = localStorage.getItem(`trania_user_wizard_dismissed_${me.id}`);
       const completed = localStorage.getItem(`trania_user_wizard_completed_${me.id}`);
-      if (justRegistered || (!dismissed && !completed && me.gym_id === null)) {
+      // El asistente guía el alta en un gimnasio (tarifa, pago): no aplica a quien entrena por su cuenta
+      if (me.account_type !== "personal" && (justRegistered || (!dismissed && !completed && me.gym_id === null))) {
         setShowUserWizard(true);
       }
     }
-  }, [me?.id, me?.role, me?.gym_id]);
+  }, [me?.id, me?.role, me?.gym_id, me?.account_type]);
 
   useEffect(() => {
     const handleOpen = () => setShowUserWizard(true);

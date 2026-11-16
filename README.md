@@ -38,6 +38,7 @@ engines/ (Puro Python, sin web ni BD) ─────────────┘
 - **`mobile/`**: Aplicación móvil para socios en Expo / React Native.
 - **Explicabilidad (`backend/app/modules/explain`)**: `GET /me/explain/routine` (decisiones razonadas de la rutina activa) y `GET /me/explain/exercises/{id}` (progreso/estancamiento con 1RM Epley). Las recomendaciones (`/me/recommendations`), la adaptación (`/me/adaptation`) y la autorregulación (`/me/autoregulation`) devuelven también sus `reasons`. Incluidas en los planes Pro y Elite (flag `explainability`).
 - **Smart Workout Pack**: Smart Swap por material operativo, modo entrenamiento en vivo, mapa de calor de volumen efectivo, entrenamiento libre, importación/exportación Hevy·Strong y resumen compartible. Ver [`docs/WORKOUT_PACK.md`](docs/WORKOUT_PACK.md).
+- **Entrenar sin gimnasio**: cualquier persona puede registrarse y usar TranIA por su cuenta, sin gimnasio ni membresía, en su propio espacio privado. Ver [`docs/PERSONAL_MODE.md`](docs/PERSONAL_MODE.md).
 - **`design/`**: Tokens de diseño multiplataforma compartidos entre web y móvil.
 - **`docs/`**: Documentación técnica detallada de arquitectura, base de datos, pagos, inteligencia, seguridad y roadmap.
 

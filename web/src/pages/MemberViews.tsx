@@ -62,10 +62,12 @@ export function MemberHome() {
   const measurements = useApi<Measurement[]>("/me/measurements?limit=10");
 
   // 3. Acceso y membresía (sección secundaria)
-  const ms = useApi<Membership[]>("/me/memberships");
-  const planTarifas = useApi<Plan[]>("/plans");
-  const qr = useApi<{ access_code: string }>("/me/qr");
-  const bookings = useApi<Booking[]>("/me/bookings");
+  // Quien entrena por su cuenta no tiene gimnasio: ni membresía, ni QR de acceso, ni clases.
+  const personal = me?.account_type === "personal";
+  const ms = useApi<Membership[]>(personal ? null : "/me/memberships");
+  const planTarifas = useApi<Plan[]>(personal ? null : "/plans");
+  const qr = useApi<{ access_code: string }>(personal ? null : "/me/qr");
+  const bookings = useApi<Booking[]>(personal ? null : "/me/bookings");
 
   const activeMembership = ms.data?.find((m) => m.status === "active" || m.status === "cancelling");
   const planTarifa = planTarifas.data?.find((p) => p.id === activeMembership?.plan_id);
@@ -125,7 +127,7 @@ export function MemberHome() {
 
       <Loading error={ms.error} loading={ms.loading} />
 
-      {ms.data && !activeMembership && (
+      {!personal && ms.data && !activeMembership && (
         <Card title="Asistente de configuración de perfil">
           <div className="row between" style={{ alignItems: "center" }}>
             <p className="muted" style={{ margin: 0 }}>
@@ -214,12 +216,14 @@ export function MemberHome() {
           value={records.data?.length ?? 0}
           hint="Récords registrados"
         />
-        <StatCard
-          icon="calendar"
-          label="Clases reservadas"
-          value={bookings.data?.length ?? 0}
-          hint={<Link to="/training?tab=classes">Ver calendario</Link>}
-        />
+        {!personal && (
+          <StatCard
+            icon="calendar"
+            label="Clases reservadas"
+            value={bookings.data?.length ?? 0}
+            hint={<Link to="/training?tab=classes">Ver calendario</Link>}
+          />
+        )}
       </div>
 
       {weightPoints.length > 1 ? (
@@ -247,7 +251,7 @@ export function MemberHome() {
       )}
 
       {/* --- SECCIÓN SECUNDARIA: ACCESO Y MEMBRESÍA (Tiene su propio apartado) --- */}
-      <div className="grid two">
+      {!personal && <div className="grid two">
         <Card title="Acceso al gimnasio">
           <div className="row" style={{ alignItems: "center", gap: "var(--space-4)", flexWrap: "wrap" }}>
             {qr.error ? (
@@ -302,7 +306,7 @@ export function MemberHome() {
             </Link>
           </div>
         </Card>
-      </div>
+      </div>}
     </>
   );
 }
@@ -365,6 +369,7 @@ export function MemberProfile() {
   const m = useApi<Member>("/me/member");
   const sp = useApi<SportProfile>("/me/sport-profile");
   const [editingSport, setEditingSport] = useState(false);
+  const tabs = me?.account_type === "personal" ? PROFILE_TABS.filter((t) => t.key !== "subscription") : PROFILE_TABS;
 
   return (
     <>
@@ -380,7 +385,7 @@ export function MemberProfile() {
       />
 
       <SegmentedNav
-        items={PROFILE_TABS}
+        items={tabs}
         activeKey={subTab}
         onChange={handleTabChange}
         ariaLabel="Subsecciones de perfil"

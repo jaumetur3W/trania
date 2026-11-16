@@ -29,3 +29,4 @@ Pendiente (fases posteriores): ejercicios, entrenamientos, antropometría, recup
 - **0009** producto comercial y cuotas SaaS: `gyms.plan_tier` ('free', 'pro', 'elite') y `gyms.plan_expires_at` para control de planes comerciales multi-tenant.
 - **0017** elimina `ai_conversations`, `ai_messages` y `ai_usage_logs` (historial de chat y cuotas del antiguo Coach IA/LLM). El `downgrade` recrea las tablas **vacías**; los datos no se recuperan.
 - **0018** `workout_logs.source` (`app`/`free`/`import`) y `external_key` (único por socio cuando no es nulo) para entrenamiento libre e importación idempotente de historial.
+- **0019** `gyms.kind` (`gym`/`personal`) y plan `personal`: espacios personales para entrenar sin gimnasio (ver `docs/PERSONAL_MODE.md`). El `downgrade` convierte esos espacios en gimnasios `free`, sin borrar datos.

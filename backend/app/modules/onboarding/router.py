@@ -50,7 +50,7 @@ class JoinIn(BaseModel):
 
 @router.get("/gyms", response_model=list[GymCard])
 def gyms(db: DbSession, _=Depends(unaffiliated)) -> list[Gym]:
-    return list(db.scalars(select(Gym).where(Gym.is_active.is_(True)).order_by(Gym.name).limit(200)))
+    return list(db.scalars(select(Gym).where(Gym.is_active.is_(True), Gym.kind == "gym").order_by(Gym.name).limit(200)))
 
 
 @router.get("/gyms/{gym_id}/plans", response_model=list[PlanCard])
@@ -70,7 +70,7 @@ def join(body: JoinIn, request: Request, db: DbSession, user=Depends(unaffiliate
     pasa a ser socio activo de ese gimnasio (ver checkout.fulfill)."""
     gym = db.get(Gym, body.gym_id)
     plan = db.get(MembershipPlan, body.plan_id)
-    if (gym is None or not gym.is_active or plan is None or plan.gym_id != gym.id or not plan.is_active
+    if (gym is None or not gym.is_active or gym.kind != "gym" or plan is None or plan.gym_id != gym.id or not plan.is_active
             or plan.category != "access" or plan.price_cents <= 0):
         raise HTTPException(404, "Gimnasio o tarifa no encontrados")
     member = db.scalar(select(Member).where(Member.user_id == user.id, Member.deleted_at.is_(None)))

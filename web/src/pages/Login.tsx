@@ -14,12 +14,14 @@ export default function Login({ onBack }: { onBack?: () => void } = {}) {
   const [busy, setBusy] = useState(false);
   const [registering, setRegistering] = useState(false);
   const [names, setNames] = useState({ first_name: "", last_name: "" });
+  // independent = entrena ya, sin gimnasio · gym = se unirá a un gimnasio después
+  const [accountType, setAccountType] = useState<"independent" | "gym">("independent");
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true); setError(null);
     try {
       if (registering) {
-        await http.post("/auth/register", { email, password, ...names });
+        await http.post("/auth/register", { email, password, ...names, account_type: accountType });
         sessionStorage.setItem("trania_just_registered", "true");
       }
       await login(email, password);
@@ -33,6 +35,19 @@ export default function Login({ onBack }: { onBack?: () => void } = {}) {
           <Field label="Nombre"><Input required value={names.first_name} onChange={(e) => setNames({ ...names, first_name: e.target.value })} /></Field>
           <Field label="Apellidos"><Input required value={names.last_name} onChange={(e) => setNames({ ...names, last_name: e.target.value })} /></Field>
         </div>}
+        {registering && (
+          <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: "var(--space-2)" }}>
+            <legend className="muted" style={{ fontSize: ".85rem", marginBottom: "var(--space-1)" }}>¿Cómo quieres usar TranIA?</legend>
+            <label className="row" style={{ gap: "var(--space-2)", alignItems: "flex-start" }}>
+              <input type="radio" name="account_type" checked={accountType === "independent"} onChange={() => setAccountType("independent")} />
+              <span><strong>Entrenar por mi cuenta</strong><br /><span className="muted">Rutinas, progreso y recuperación sin necesidad de gimnasio.</span></span>
+            </label>
+            <label className="row" style={{ gap: "var(--space-2)", alignItems: "flex-start" }}>
+              <input type="radio" name="account_type" checked={accountType === "gym"} onChange={() => setAccountType("gym")} />
+              <span><strong>Unirme a un gimnasio</strong><br /><span className="muted">Elegirás gimnasio y tarifa tras crear la cuenta.</span></span>
+            </label>
+          </fieldset>
+        )}
         <Field label="Email"><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" /></Field>
         <Field label="Contraseña"><Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={registering ? "new-password" : "current-password"} minLength={registering ? 12 : undefined} /></Field>
         {!registering && devSuperadminPassword && (

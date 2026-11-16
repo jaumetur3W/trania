@@ -50,6 +50,8 @@ class UserOut(BaseModel):
     is_employee: bool = False
     employee_job_title: str | None = None
     account_status: str = "active"
+    # personal = entrena por su cuenta sin gimnasio · gym = socio/empleado de un gimnasio · None = aún sin espacio
+    account_type: str | None = None
     invitation_pending: bool = False
     invitation_token: str | None = None
 
@@ -133,6 +135,7 @@ def user_out(
         is_employee=bool(is_employee or employee_id),
         employee_job_title=employee_job_title,
         account_status=status_str,
+        account_type=(user.gym.kind if user.gym else None),
         invitation_pending=is_pending,
         invitation_token=user.invitation_token if is_pending else None,
     )

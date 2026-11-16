@@ -10,6 +10,8 @@ interface Session {
   state: State;
   api: ApiClient;
   login: (email: string, password: string) => Promise<void>;
+  /** Crea una cuenta independiente (sin gimnasio) y entra. */
+  register: (b: { email: string; password: string; first_name: string; last_name: string }) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -121,7 +123,12 @@ export function SessionProvider({ children, client }: { children: ReactNode; cli
     setState({ status: "in", user });
   }, [api]);
 
-  const value = useMemo(() => ({ state, api, login, logout, refreshUser }), [state, api, login, logout, refreshUser]);
+  const register = useCallback(async (b: { email: string; password: string; first_name: string; last_name: string }) => {
+    await api.register({ ...b, email: b.email.trim(), first_name: b.first_name.trim(), last_name: b.last_name.trim() });
+    await login(b.email, b.password);
+  }, [api, login]);
+
+  const value = useMemo(() => ({ state, api, login, register, logout, refreshUser }), [state, api, login, register, logout, refreshUser]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

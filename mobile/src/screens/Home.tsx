@@ -40,12 +40,15 @@ export function HomeScreen() {
   const nav = useNavigation<any>();
   const { colors } = useBrand();
 
-  const ms = useLoad(() => api.memberships(), [api]);
-  const plans = useLoad(() => api.plans(), [api]);
-  const bookings = useLoad(() => api.bookings(), [api]);
-  const schedules = useLoad(() => api.schedules(), [api]);
-  const classes = useLoad(() => api.classes(), [api]);
-  const qr = useLoad(() => api.qr(), [api]);
+  // Quien entrena por su cuenta no tiene gimnasio: sin membresía, QR de acceso ni clases.
+  // Nada se pide hasta conocer al usuario (evita peticiones de gimnasio en el primer render).
+  const personal = user?.account_type === "personal";
+  const ms = useLoad(() => (!user || personal ? Promise.resolve([]) : api.memberships()), [api, personal, user?.id]);
+  const plans = useLoad(() => (!user || personal ? Promise.resolve([]) : api.plans()), [api, personal, user?.id]);
+  const bookings = useLoad(() => (!user || personal ? Promise.resolve([]) : api.bookings()), [api, personal, user?.id]);
+  const schedules = useLoad(() => (!user || personal ? Promise.resolve([]) : api.schedules()), [api, personal, user?.id]);
+  const classes = useLoad(() => (!user || personal ? Promise.resolve([]) : api.classes()), [api, personal, user?.id]);
+  const qr = useLoad(() => (!user || personal ? Promise.resolve(null) : api.qr()), [api, personal, user?.id]);
   const recovery = useLoad(() => api.dailyCheckin(), [api]);
   const currentWorkout = useLoad(() => api.currentWorkout(), [api]);
   const workoutPlans = useLoad(() => api.workoutPlans(), [api]);
@@ -160,7 +163,8 @@ export function HomeScreen() {
         </Card>
       ) : null}
 
-      {/* 3. ESTADO DE MEMBRESÍA */}
+      {/* 3. ESTADO DE MEMBRESÍA (solo con gimnasio) */}
+      {!personal && (<>
       {ms.loading && !ms.data ? (
         <Loading />
       ) : cur ? (
@@ -196,6 +200,8 @@ export function HomeScreen() {
         </Card>
       )}
 
+      </>)}
+
       {/* 4. RECUPERACIÓN & WELLNESS */}
       <RecoveryCard
         checkin={recovery.data}
@@ -209,6 +215,7 @@ export function HomeScreen() {
         onSaved={() => { void recovery.reload(); }}
       />
 
+      {!personal && (<>
       {/* 5. CÓDIGO QR DE ACCESO AL CENTRO */}
       <Card title="Tu código de acceso">
         {qr.loading && !qr.data ? (
@@ -261,6 +268,7 @@ export function HomeScreen() {
           </View>
         )}
       </Card>
+      </>)}
     </Screen>
   );
 }

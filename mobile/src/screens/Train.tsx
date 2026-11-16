@@ -298,7 +298,8 @@ function ExerciseCatalogView() {
 }
 
 export function TrainScreen() {
-  const { api } = useSession();
+  const { api, state } = useSession();
+  const personalAccount = state.status === "in" && state.user.account_type === "personal";
   const { colors } = useBrand();
   const [subTab, setSubTab] = useState<TrainSubTab>("routine");
 
@@ -387,7 +388,7 @@ export function TrainScreen() {
         />
       ) : (
         <>
-          <SegmentedNav items={TRAIN_TABS} activeKey={subTab} onChange={setSubTab} ariaLabel="Subsecciones de entrenamiento" />
+          <SegmentedNav items={personalAccount ? TRAIN_TABS.filter((t) => t.key !== "classes") : TRAIN_TABS} activeKey={subTab} onChange={setSubTab} ariaLabel="Subsecciones de entrenamiento" />
 
           {subTab === "routine" && (
             <>

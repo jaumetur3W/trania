@@ -9,8 +9,10 @@ export interface Me {
   role: Role;
   permissions: string[];
   has_photo?: boolean;
-  gym_plan_tier?: "free" | "pro" | "elite" | null;
+  gym_plan_tier?: "free" | "pro" | "elite" | "personal" | null;
   gym_plan_features?: string[];
+  /** personal = entrena por su cuenta sin gimnasio · gym = socio de un gimnasio. */
+  account_type?: "personal" | "gym" | null;
 }
 export interface MemberInfo { id: string; first_name: string; last_name: string; email: string | null; phone: string | null; status: string; joined_at: string }
 export type PlanCategory = "access" | "classes" | "addon";
@@ -367,6 +369,11 @@ export function createClient(opts: ClientOptions = {}) {
       }
       return r.access_token;
     },
+    /** Alta pública. En la app siempre es una cuenta independiente (entrena ya, sin gimnasio). */
+    register: (b: { email: string; password: string; first_name: string; last_name: string }) =>
+      request<Me>("/auth/register", send("POST", { ...b, account_type: "independent" }), false),
+    /** Para quien ya tiene cuenta sin gimnasio: crea su espacio personal. */
+    activatePersonalSpace: () => request<Me>("/me/personal/activate", send("POST", {})),
     async refreshSession(refreshToken: string): Promise<{ access_token: string; refresh_token: string } | null> {
       try {
         const r = await request<{ access_token: string; refresh_token: string }>("/auth/refresh", send("POST", { refresh_token: refreshToken }), false);

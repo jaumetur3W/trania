@@ -18,7 +18,7 @@ from app.core.deps import (
     require,
 )
 from app.core.permissions import Permission, Role
-from app.core.plans_config import COMMERCIAL_PLANS, get_plan_definition
+from app.core.plans_config import COMMERCIAL_PLANS, GYM_PLAN_TIERS, get_plan_definition
 from app.core.plans_guard import get_gym_plan_usage
 from app.core.security import hash_password
 from app.models import Equipment, Gym, GymPlanHistory, GymSaaSInvoice, Role as RoleModel, Room, User
@@ -132,7 +132,8 @@ def create_gym(
 @router.get("", response_model=list[GymOut])
 def list_gyms(db: DbSession, user: CurrentUser) -> list[Gym]:
     if is_superadmin(user):
-        return list(db.scalars(select(Gym).order_by(Gym.name)))
+        # Los espacios personales son privados de cada persona: no se listan como gimnasios
+        return list(db.scalars(select(Gym).where(Gym.kind == "gym").order_by(Gym.name)))
     return [user.gym] if user.gym else []
 
 
@@ -255,6 +256,7 @@ def get_gym_subscription(gym_id: uuid.UUID, db: DbSession, user: CurrentUser) ->
             "description": v.description,
         }
         for k, v in COMMERCIAL_PLANS.items()
+        if k in GYM_PLAN_TIERS
     }
 
     return GymSubscriptionDetailOut(

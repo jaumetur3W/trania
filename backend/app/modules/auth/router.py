@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -128,11 +128,14 @@ class RegisterIn(BaseModel):
     password: str = Field(min_length=PASSWORD_MIN, max_length=128)
     first_name: str = Field(min_length=1, max_length=100)
     last_name: str = Field(min_length=1, max_length=150)
+    # gym = se unirá a un gimnasio (pago online) · independent = entrena por su cuenta, sin gimnasio
+    account_type: Literal["gym", "independent"] = "gym"
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register(body: RegisterIn, db: DbSession) -> UserOut:
-    """Alta pública: crea un usuario MEMBER sin gimnasio. Para entrenar deberá unirse a uno (pago online)."""
+    """Alta pública: crea un usuario MEMBER. Con account_type=independent entrena ya, sin gimnasio (espacio personal);
+    con gym (por defecto) queda sin gimnasio hasta unirse a uno (pago online)."""
     settings = get_settings()
     if settings.auth_provider != "local" or not settings.allow_self_registration:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "El registro público no está disponible")
@@ -146,6 +149,10 @@ def register(body: RegisterIn, db: DbSession) -> UserOut:
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "Ya existe una cuenta con ese email") from None
     audit.record(db, action="auth.register", entity_type="user", entity_id=user.id, actor_user_id=user.id)
+    if body.account_type == "independent":
+        from app.modules.personal.service import provision_personal_space
+
+        provision_personal_space(db, user)
     db.commit()
     db.refresh(user)
     return user_out(user)
