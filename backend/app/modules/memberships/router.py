@@ -9,10 +9,27 @@ from app.core.deps import CurrentUser, DbSession, require
 from app.core.permissions import Permission
 from app.core.tenancy import GymId, get_in_gym, get_scoped, member_of
 from app.models import Member, Membership, MembershipPlan, User
+from app.modules.checkout.providers import CheckoutProvider, get_provider
+from app.modules.checkout.router import subscription_for_membership
 from app.modules.memberships.logic import effective_status, end_date_for, has_overlap
 from app.modules.memberships.schemas import MembershipCreate, MembershipOut
 
 router = APIRouter(tags=["memberships"])
+
+
+def _sync_subscription(db, m: Membership, provider: CheckoutProvider, action: str) -> None:
+    """Refleja la baja/reanudación en la suscripción recurrente de Stripe (si la hay) ANTES de confirmar en BD:
+    si Stripe falla, no cambiamos nada y el socio no se queda cobrando sin saberlo."""
+    sub = subscription_for_membership(db, m)
+    if sub is None:
+        return
+    try:
+        if action == "cancel_now":
+            provider.cancel_subscription(sub.provider_subscription_id)
+        else:
+            provider.set_cancel_at_period_end(sub.provider_subscription_id, action == "cancel_at_end")
+    except RuntimeError:
+        raise HTTPException(502, "No se pudo actualizar la suscripción en el proveedor de pago; inténtalo de nuevo") from None
 
 
 def to_out(m: Membership) -> MembershipOut:
@@ -90,10 +107,12 @@ def renew_membership(membership_id: uuid.UUID, db: DbSession, plan_id: uuid.UUID
 
 @router.post("/memberships/{membership_id}/cancel", response_model=MembershipOut)
 def cancel_membership(membership_id: uuid.UUID, db: DbSession,
-                      actor: User = Depends(require(Permission.MEMBERSHIPS_MANAGE))) -> MembershipOut:
+                      actor: User = Depends(require(Permission.MEMBERSHIPS_MANAGE)),
+                      provider: CheckoutProvider = Depends(get_provider)) -> MembershipOut:
     m = get_scoped(db, Membership, membership_id, actor, "Membresía")
     if m.status == "cancelled":
         raise HTTPException(409, "La membresía ya está cancelada")
+    _sync_subscription(db, m, provider, "cancel_now")
     m.status, m.cancelled_at, m.cancel_at_period_end = "cancelled", datetime.now(UTC), False
     audit.record(db, action="membership.cancel", entity_type="membership", entity_id=m.id,
                  actor_user_id=actor.id, gym_id=m.gym_id)
@@ -102,7 +121,8 @@ def cancel_membership(membership_id: uuid.UUID, db: DbSession,
 
 
 @router.post("/me/memberships/{membership_id}/cancel", response_model=MembershipOut, tags=["me"])
-def cancel_my_membership(membership_id: uuid.UUID, db: DbSession, user: CurrentUser) -> MembershipOut:
+def cancel_my_membership(membership_id: uuid.UUID, db: DbSession, user: CurrentUser,
+                         provider: CheckoutProvider = Depends(get_provider)) -> MembershipOut:
     member = member_of(db, user)
     m = db.get(Membership, membership_id)
     if member is None or m is None or m.member_id != member.id:
@@ -111,6 +131,7 @@ def cancel_my_membership(membership_id: uuid.UUID, db: DbSession, user: CurrentU
         raise HTTPException(409, "La membresía ya no está vigente")
     if m.cancel_at_period_end:
         raise HTTPException(409, "La baja ya está programada")
+    _sync_subscription(db, m, provider, "cancel_at_end")
     m.cancel_at_period_end = True
     m.cancelled_at = datetime.now(UTC)
     audit.record(db, action="membership.self_cancel_scheduled", entity_type="membership", entity_id=m.id,
@@ -120,13 +141,15 @@ def cancel_my_membership(membership_id: uuid.UUID, db: DbSession, user: CurrentU
 
 
 @router.post("/me/memberships/{membership_id}/resume", response_model=MembershipOut, tags=["me"])
-def resume_my_membership(membership_id: uuid.UUID, db: DbSession, user: CurrentUser) -> MembershipOut:
+def resume_my_membership(membership_id: uuid.UUID, db: DbSession, user: CurrentUser,
+                         provider: CheckoutProvider = Depends(get_provider)) -> MembershipOut:
     member = member_of(db, user)
     m = db.get(Membership, membership_id)
     if member is None or m is None or m.member_id != member.id:
         raise HTTPException(404, "Membresía no encontrada")
     if not m.cancel_at_period_end or m.status == "cancelled" or effective_status(m, date.today()) == "expired":
         raise HTTPException(409, "La membresía no tiene una baja pendiente que se pueda deshacer")
+    _sync_subscription(db, m, provider, "resume")
     m.cancel_at_period_end = False
     m.cancelled_at = None
     audit.record(db, action="membership.self_cancel_reverted", entity_type="membership", entity_id=m.id,

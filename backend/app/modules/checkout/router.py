@@ -19,6 +19,7 @@ router = APIRouter(tags=["checkout"])
 
 class CheckoutIn(BaseModel):
     plan_id: uuid.UUID
+    recurring: bool = False  # renovar automáticamente cada periodo (solo con Stripe)
 
 
 class CheckoutOut(BaseModel):
@@ -30,14 +31,17 @@ class CheckoutOut(BaseModel):
     amount_cents: int
     currency: str
     simulated: bool
+    recurring: bool = False
 
 
 def _out(c: CheckoutSession, p: Payment) -> CheckoutOut:
     return CheckoutOut(id=c.id, status=c.status, provider=c.provider, checkout_url=c.checkout_url, plan_id=c.plan_id,
-                       amount_cents=p.amount_cents, currency=p.currency, simulated=c.provider == "dev")
+                       amount_cents=p.amount_cents, currency=p.currency, simulated=c.provider == "dev",
+                       recurring=c.recurring)
 
 
-def fulfill(db, c: CheckoutSession, *, reference: str | None, amount_cents: int | None = None) -> bool:
+def fulfill(db, c: CheckoutSession, *, reference: str | None, amount_cents: int | None = None,
+            subscription_id: str | None = None) -> bool:
     """Marca el pago como cobrado y crea la membresía. Idempotente: un webhook repetido no duplica nada.
     Devuelve True si esta llamada hizo la activación."""
     c = db.scalar(select(CheckoutSession).where(CheckoutSession.id == c.id).with_for_update())
@@ -81,26 +85,66 @@ def fulfill(db, c: CheckoutSession, *, reference: str | None, amount_cents: int 
     pay.status, pay.paid_at, pay.membership_id = "paid", datetime.now(UTC), ms.id
     pay.reference = reference or pay.reference
     c.status, c.membership_id = "completed", ms.id
+    if c.recurring and subscription_id:
+        c.provider_subscription_id = subscription_id
     audit.record(db, action="checkout.completed", entity_type="checkout", entity_id=c.id, gym_id=c.gym_id,
                  details={"membership_id": str(ms.id), "provider": c.provider})
     return True
 
 
-def create_checkout(db, user: User, member, plan: MembershipPlan, provider: CheckoutProvider) -> CheckoutOut:
+def renew_subscription(db, c: CheckoutSession, *, reference: str, amount_cents: int) -> bool:
+    """Un ciclo posterior de una suscripción recurrente ha sido cobrado: registra el pago y encadena la membresía.
+    Idempotente por `reference` (id de la factura de Stripe). Devuelve True si renovó."""
+    if c.status != "completed" or not c.recurring:
+        return False
+    if db.scalar(select(Payment.id).where(Payment.gym_id == c.gym_id, Payment.reference == reference)):
+        return False  # reintento del webhook
+    plan = db.get(MembershipPlan, c.plan_id)
+    if amount_cents != plan.price_cents:  # el precio de la tarifa cambió o importe inesperado: no activar sin revisar
+        audit.record(db, action="checkout.renewal_amount_mismatch", entity_type="checkout", entity_id=c.id,
+                     gym_id=c.gym_id, details={"expected": plan.price_cents, "received": amount_cents})
+        return False
+    prev_end = latest_end(db, c.member_id, plan.category)
+    start = max(date.today(), prev_end + timedelta(days=1)) if prev_end else date.today()
+    ms = Membership(gym_id=c.gym_id, member_id=c.member_id, plan_id=plan.id, category=plan.category, start_date=start,
+                    end_date=end_date_for(start, plan.duration_days), price_cents=amount_cents, currency=plan.currency)
+    db.add(ms)
+    db.flush()
+    db.add(Payment(gym_id=c.gym_id, member_id=c.member_id, membership_id=ms.id, amount_cents=amount_cents,
+                   currency=plan.currency, method="card", status="paid", paid_at=datetime.now(UTC),
+                   reference=reference, concept=f"Renovación automática: {plan.name}"))
+    audit.record(db, action="checkout.renewed", entity_type="checkout", entity_id=c.id, gym_id=c.gym_id,
+                 details={"membership_id": str(ms.id), "invoice": reference})
+    return True
+
+
+def subscription_for_membership(db, m: Membership) -> CheckoutSession | None:
+    """Suscripción recurrente de Stripe activa que alimenta las renovaciones de esta categoría del socio."""
+    return db.scalar(select(CheckoutSession).where(
+        CheckoutSession.member_id == m.member_id, CheckoutSession.recurring.is_(True),
+        CheckoutSession.provider_subscription_id.is_not(None), CheckoutSession.status == "completed",
+    ).join(MembershipPlan, MembershipPlan.id == CheckoutSession.plan_id).where(MembershipPlan.category == m.category)
+        .order_by(CheckoutSession.created_at.desc()).limit(1))
+
+
+def create_checkout(db, user: User, member, plan: MembershipPlan, provider: CheckoutProvider,
+                    recurring: bool = False) -> CheckoutOut:
     """Crea el cobro pendiente y la sesión del proveedor para `member` y `plan` (ya validados por el llamador)."""
+    recurring = recurring and provider.name == "stripe"  # el simulador no tiene ciclos
     gym = db.get(Gym, plan.gym_id)
     base = get_settings().app_base_url.rstrip("/")
     cid = uuid.uuid4()
     session = provider.create_session(
         amount_cents=plan.price_cents, currency=plan.currency, description=f"{plan.name} · {gym.name}",
         success_url=f"{base}/checkout/result?checkout={cid}", cancel_url=f"{base}/checkout/result?checkout={cid}&cancelled=1",
-        reference=str(cid), customer_email=user.email)
+        reference=str(cid), customer_email=user.email, recurring_days=plan.duration_days if recurring else None)
     pay = Payment(gym_id=plan.gym_id, member_id=member.id, amount_cents=plan.price_cents, currency=plan.currency,
                   method="card", status="pending", concept=f"Compra online: {plan.name}", reference=session.id)
     db.add(pay)
     db.flush()
     c = CheckoutSession(id=cid, gym_id=plan.gym_id, member_id=member.id, plan_id=plan.id, payment_id=pay.id,
-                        provider=provider.name, provider_session_id=session.id, checkout_url=session.url)
+                        provider=provider.name, provider_session_id=session.id, checkout_url=session.url,
+                        recurring=recurring)
     db.add(c)
     audit.record(db, action="checkout.start", entity_type="checkout", entity_id=cid, actor_user_id=user.id,
                  gym_id=plan.gym_id, details={"plan_id": str(plan.id), "provider": provider.name})
@@ -122,7 +166,7 @@ def start_checkout(body: CheckoutIn, db: DbSession, user: User = Depends(require
         raise HTTPException(422, "Esta tarifa no requiere pago online")
     if not db.get(Gym, member.gym_id).online_payments_enabled:
         raise HTTPException(403, "El pago online no está activado en este gimnasio")
-    return create_checkout(db, user, member, plan, provider)
+    return create_checkout(db, user, member, plan, provider, recurring=body.recurring)
 
 
 def _mine(db, user: User, checkout_id: uuid.UUID) -> CheckoutSession:
@@ -174,11 +218,30 @@ async def stripe_webhook(request: Request, db: DbSession,
                                                 CheckoutSession.provider_session_id == obj.get("id")))
     if c is not None:
         if event.get("type") == "checkout.session.completed" and obj.get("payment_status") == "paid":
-            fulfill(db, c, reference=obj.get("payment_intent"), amount_cents=obj.get("amount_total"))
+            fulfill(db, c, reference=obj.get("payment_intent") or obj.get("invoice"),
+                    amount_cents=obj.get("amount_total"), subscription_id=obj.get("subscription"))
         elif event.get("type") == "checkout.session.expired" and c.status == "open":
             c.status = "expired"
             db.get(Payment, c.payment_id).status = "failed"
         db.commit()
+        return {"received": True}
+
+    # 1b. Eventos de suscripciones recurrentes (se identifican por el id de suscripción, no de sesión)
+    if event.get("type", "").startswith(("invoice.", "customer.subscription.")):
+        sub_id = obj.get("subscription") if event["type"].startswith("invoice.") else obj.get("id")
+        sub = db.scalar(select(CheckoutSession).where(CheckoutSession.provider == "stripe",
+                                                      CheckoutSession.provider_subscription_id == sub_id)) if sub_id else None
+        if sub is not None:
+            if event["type"] == "invoice.paid" and obj.get("billing_reason") == "subscription_cycle":
+                renew_subscription(db, sub, reference=obj.get("id"), amount_cents=obj.get("amount_paid") or 0)
+            elif event["type"] == "invoice.payment_failed":
+                audit.record(db, action="checkout.renewal_failed", entity_type="checkout", entity_id=sub.id,
+                             gym_id=sub.gym_id, details={"invoice": obj.get("id")})
+            elif event["type"] == "customer.subscription.deleted":
+                sub.recurring = False
+                audit.record(db, action="checkout.subscription_ended", entity_type="checkout", entity_id=sub.id,
+                             gym_id=sub.gym_id)
+            db.commit()
         return {"received": True}
 
     # 2. Comprobar si es un intento de pago de suscripción SaaS del gimnasio

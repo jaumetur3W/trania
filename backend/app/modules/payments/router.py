@@ -7,10 +7,12 @@ from sqlalchemy import extract, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core import audit
+from app.core.config import get_settings
 from app.core.deps import CurrentUser, DbSession, require
 from app.core.permissions import Permission, Role
 from app.core.tenancy import GymId, get_in_gym, get_scoped, member_of
 from app.models import Gym, Invoice, Member, Membership, Payment, User
+from app.modules.checkout.providers import CheckoutProvider, get_provider
 from app.modules.payments.invoice_render import build_invoice_detail, render_invoice_html
 from app.modules.payments.schemas import (
     InvoiceDetailOut,
@@ -86,7 +88,8 @@ def pay(payment_id: uuid.UUID, db: DbSession,
 
 @router.post("/payments/{payment_id}/refund", response_model=PaymentOut)
 def refund(payment_id: uuid.UUID, db: DbSession, body: RefundIn | None = None,
-           actor: User = Depends(require(Permission.PAYMENTS_MANAGE))) -> Payment:
+           actor: User = Depends(require(Permission.PAYMENTS_MANAGE)),
+           provider: CheckoutProvider = Depends(get_provider)) -> Payment:
     p = get_scoped(db, Payment, payment_id, actor, "Pago")
     if p.status != "paid":
         raise HTTPException(409, "Solo se pueden devolver pagos cobrados")
@@ -94,6 +97,14 @@ def refund(payment_id: uuid.UUID, db: DbSession, body: RefundIn | None = None,
     amount = (body.amount_cents if body else None) or remaining
     if amount > remaining:
         raise HTTPException(422, f"Importe superior al restante devolvible ({remaining})")
+    # Cobros hechos con Stripe: el reembolso se ordena a Stripe primero; si falla no se registra nada.
+    if p.method == "card" and p.reference and p.reference.startswith(("pi_", "in_")) \
+            and get_settings().payment_provider == "stripe":
+        try:
+            provider.refund(reference=p.reference, amount_cents=amount,
+                            idempotency_key=f"trania-refund-{p.id}-{p.refunded_cents + amount}")
+        except RuntimeError:
+            raise HTTPException(502, "Stripe no pudo procesar el reembolso; no se ha registrado la devolución") from None
     p.refunded_cents += amount
     audit.record(db, action="payment.refund", entity_type="payment", entity_id=p.id,
                  actor_user_id=actor.id, gym_id=p.gym_id, details={"amount_cents": amount})

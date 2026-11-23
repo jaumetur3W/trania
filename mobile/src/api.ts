@@ -469,7 +469,7 @@ export function createClient(opts: ClientOptions = {}) {
       return request<ExerciseCatalogItem[]>(`/exercises${qs ? `?${qs}` : ""}`);
     },
 
-    checkout: (planId: string) => request<Checkout>("/me/checkout", send("POST", { plan_id: planId })),
+    checkout: (planId: string, recurring = false) => request<Checkout>("/me/checkout", send("POST", { plan_id: planId, recurring })),
     getCheckout: (id: string) => request<Checkout>(`/me/checkout/${id}`),
     simulateCheckout: (id: string, approve: boolean) => request<Checkout>(`/me/checkout/${id}/simulate?approve=${approve}`, send("POST")),
 

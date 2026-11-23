@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
-  type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+  type CSSProperties, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { Icon, type IconName } from "./Icon";
 
 export { Icon } from "./Icon";
@@ -13,20 +13,20 @@ const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(" ")
 
 /* ---------- Button ---------- */
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm" | "md" | "lg"; icon?: IconName;
+  variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm" | "md" | "lg"; icon?: IconName; busy?: boolean;
 };
-export function Button({ variant = "primary", size = "md", icon, className, children, type = "button", ...p }: BtnProps) {
+export function Button({ variant = "primary", size = "md", icon, className, children, type = "button", busy, disabled, ...p }: BtnProps) {
   return (
-    <button type={type} className={cx("btn", variant, size !== "md" && size, !children && "icon", className)} {...p}>
+    <button type={type} className={cx("btn", variant, size !== "md" && size, !children && "icon", className)} disabled={disabled || busy} aria-busy={busy || undefined} {...p}>
       {icon && <Icon name={icon} size={size === "sm" ? 16 : 18} />}{children}
     </button>
   );
 }
 
 /* ---------- Card / StatCard ---------- */
-export function Card({ title, action, children, flush, className }: { title?: ReactNode; action?: ReactNode; children: ReactNode; flush?: boolean; className?: string }) {
+export function Card({ title, action, children, flush, className, style }: { title?: ReactNode; action?: ReactNode; children: ReactNode; flush?: boolean; className?: string; style?: CSSProperties }) {
   return (
-    <section className={cx("card", flush && "flush", className)}>
+    <section className={cx("card", flush && "flush", className)} style={style}>
       {(title || action) && <div className="card-head" style={flush ? { padding: "var(--space-5) var(--space-5) 0" } : undefined}><h2>{title}</h2>{action}</div>}
       {children}
     </section>
@@ -56,7 +56,7 @@ export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectEleme
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cx("textarea", className)} {...p} />;
 
 /* ---------- Badge / Progress / Alert ---------- */
-export type Tone = "success" | "warning" | "info" | "danger" | "primary" | "neutral";
+export type Tone = "success" | "warning" | "info" | "danger" | "primary" | "accent" | "neutral";
 export const Badge = ({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) => <span className={cx("badge", tone !== "neutral" && tone)}>{children}</span>;
 export function ProgressBar({ value, max = 100, tone, label }: { value: number; max?: number; tone?: "info"; label: string }) {
   const pct = Math.max(0, Math.min(100, max ? (value / max) * 100 : 0));

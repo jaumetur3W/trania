@@ -50,3 +50,7 @@ Desktop.ini
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+
+# Playwright
+web/test-results/
+web/playwright-report/

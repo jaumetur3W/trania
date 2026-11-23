@@ -74,7 +74,7 @@ export default function GymSubscription() {
   const plans = data?.available_plans ?? {};
 
   const handleStartUpgrade = async (targetTier: "pro" | "elite") => {
-    let res: SaaSCheckoutResult | null = null;
+    let res = null as SaaSCheckoutResult | null;
     const ok = await act.run(async () => {
       res = await http.post<SaaSCheckoutResult>(
         `/gyms/${gymId}/subscription/checkout`,

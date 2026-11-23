@@ -448,7 +448,7 @@ export interface Employee {
   temporary_password?: string | null;
   invitation_url?: string | null;
 }
-export interface Checkout { id: string; status: string; provider: string; checkout_url: string | null; plan_id: string; amount_cents: number; currency: string; simulated: boolean }
+export interface Checkout { id: string; status: string; provider: string; checkout_url: string | null; plan_id: string; amount_cents: number; currency: string; simulated: boolean; recurring?: boolean }
 export interface Room { id: string; name: string; capacity: number }
 export interface Schedule { id: string; class_id: string; room_id: string | null; trainer_id: string | null; starts_at: string; ends_at: string; capacity: number; status: string; booked_count: number; waitlist_count: number }
 export interface Booking { id: string; schedule_id: string; member_id: string; status: string; created_at: string }

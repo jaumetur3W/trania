@@ -71,7 +71,7 @@ function UserForm({
       }
     }
 
-    let createdUser: UserAccount | null = null;
+    let createdUser = null as UserAccount | null;
     const ok = await run(async () => {
       if (user) {
         await http.patch(`/users/${user.id}`, payload);

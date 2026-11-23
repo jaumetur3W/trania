@@ -135,6 +135,9 @@ class CheckoutSession(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     checkout_url: Mapped[str | None] = mapped_column(String(2000))
     status: Mapped[str] = mapped_column(String(10), nullable=False, server_default="open")
     membership_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("memberships.id", ondelete="SET NULL"))
+    # Compra recurrente (Stripe Subscriptions): cada ciclo cobrado crea un pago y renueva la membresía.
+    recurring: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    provider_subscription_id: Mapped[str | None] = mapped_column(String(255), index=True)
 
 
 class BankTransaction(UUIDPrimaryKeyMixin, TimestampMixin, Base):

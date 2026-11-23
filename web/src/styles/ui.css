@@ -54,6 +54,7 @@
 .badge.warning { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 14%, transparent); }
 .badge.info { color: var(--color-secondary); background: color-mix(in srgb, var(--color-secondary) 14%, transparent); }
 .badge.danger { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 14%, transparent); }
+.badge.accent { color: var(--color-accent, var(--color-primary)); background: color-mix(in srgb, var(--color-accent, var(--color-primary)) 14%, transparent); }
 .badge.primary { color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 14%, transparent); }
 
 /* ---------- Progress ---------- */

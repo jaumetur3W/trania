@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Modal, Text, View } from "react-native";
+import { Modal, Switch, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { Alert, Badge, Button, Card, Empty, Heading, Loading, Muted, StatCard } from "../ui";
 import { Screen } from "../ui/Screen";
@@ -23,6 +23,7 @@ export function SubscriptionsView() {
   const plans = useLoad(() => api.plans(), [api]);
   const act = useAction();
   const [flow, setFlow] = useState<Flow>(null);
+  const [auto, setAuto] = useState<Record<string, boolean>>({});
 
   const current = (ms.data ?? []).filter((m) => {
     const s = membershipState(m);
@@ -32,7 +33,7 @@ export function SubscriptionsView() {
 
   const buy = async (plan: Plan) => {
     let c: Checkout | null = null;
-    if (!(await act.run(async () => { c = await api.checkout(plan.id); }))) return;
+    if (!(await act.run(async () => { c = await api.checkout(plan.id, !!auto[plan.id]); }))) return;
     if (!c) return;
     const created: Checkout = c;
     const kind = checkoutKind(created);
@@ -84,6 +85,14 @@ export function SubscriptionsView() {
                   {money(p.price_cents, p.currency)}
                 </Text>
                 <Muted>/ {p.duration_days} días</Muted>
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
+                <Switch
+                  value={!!auto[p.id]}
+                  onValueChange={(v) => setAuto({ ...auto, [p.id]: v })}
+                  accessibilityLabel={`Renovar ${p.name} automáticamente`}
+                />
+                <Muted style={{ flex: 1, fontSize: 13 }}>Renovar automáticamente cada {p.duration_days} días (puedes darte de baja cuando quieras)</Muted>
               </View>
               {has ? <Muted style={{ fontSize: 13 }}>Se añadirá a continuación de tu periodo actual.</Muted> : null}
               <Button

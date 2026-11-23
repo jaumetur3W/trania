@@ -206,6 +206,8 @@ def stripe_mode(monkeypatch):
                  jwt_secret="test-secret-test-secret-test-secret-123456")
     monkeypatch.setattr(checkout_router, "get_settings", lambda: s)
     monkeypatch.setattr(providers, "get_settings", lambda: s)
+    from app.modules.payments import router as payments_router
+    monkeypatch.setattr(payments_router, "get_settings", lambda: s)
     return s
 
 
@@ -285,3 +287,137 @@ def test_config_guards():
     with pytest.raises(ValueError):
         Settings(payment_provider="stripe")
     Settings(env="production", jwt_secret="x" * 40, payment_provider="stripe", stripe_secret_key="a", stripe_webhook_secret="b")
+
+
+# ------------------------------------------------------------------ recurrente + reembolsos (Stripe modo test)
+class FakeStripe:
+    """Proveedor Stripe simulado que registra las llamadas (sin red)."""
+    name = "stripe"
+
+    def __init__(self, fail=False):
+        self.calls, self.fail = [], fail
+
+    def create_session(self, **kw):
+        self.calls.append(("create", kw))
+        return providers.ProviderSession("cs_sub_1", "https://checkout.stripe.com/cs_sub_1")
+
+    def _do(self, *call):
+        if self.fail:
+            raise RuntimeError("Stripe devolvió 500")
+        self.calls.append(call)
+
+    def refund(self, *, reference, amount_cents, idempotency_key):
+        self._do("refund", reference, amount_cents)
+
+    def set_cancel_at_period_end(self, sub, cancel):
+        self._do("cancel_at_end", sub, cancel)
+
+    def cancel_subscription(self, sub):
+        self._do("cancel_now", sub)
+
+
+@pytest.fixture
+def fake_stripe(stripe_mode):
+    from app.main import app
+    fake = FakeStripe()
+    app.dependency_overrides[providers.get_provider] = lambda: fake
+    yield fake
+    app.dependency_overrides.clear()
+
+
+def subscribe(client, shop, fake):
+    c = client.post("/me/checkout", json={"plan_id": shop.plans["access"]["id"], "recurring": True}, headers=shop.hm).json()
+    assert c["recurring"] is True and fake.calls[-1][1]["recurring_days"] == 30
+    ev = {"type": "checkout.session.completed", "data": {"object": {
+        "id": "cs_sub_1", "payment_status": "paid", "amount_total": 3000, "subscription": "sub_1", "invoice": "in_1"}}}
+    assert post_event(client, ev).status_code == 200
+    return c
+
+
+def cycle_event(invoice="in_2", amount=3000, reason="subscription_cycle", kind="invoice.paid"):
+    return {"type": kind, "data": {"object": {"id": invoice, "subscription": "sub_1", "billing_reason": reason,
+                                              "amount_paid": amount}}}
+
+
+def test_recurring_checkout_renews_each_cycle_once(client, shop, fake_stripe):
+    subscribe(client, shop, fake_stripe)
+    assert len(my_memberships(client, shop)) == 1
+    assert post_event(client, cycle_event()).status_code == 200
+    assert post_event(client, cycle_event()).status_code == 200            # reintento: no duplica
+    ms = sorted(my_memberships(client, shop), key=lambda m: m["start_date"])
+    assert len(ms) == 2 and ms[1]["start_date"] == str(date.fromisoformat(ms[0]["end_date"]) + timedelta(days=1))
+    pays = client.get("/payments", headers=shop.ha).json()
+    assert sorted(p["status"] for p in pays) == ["paid", "paid"]
+    # la primera factura de la suscripción NO es una renovación
+    post_event(client, cycle_event(invoice="in_x", reason="subscription_create"))
+    assert len(my_memberships(client, shop)) == 2
+
+
+def test_renewal_with_unexpected_amount_is_not_activated(client, shop, fake_stripe):
+    subscribe(client, shop, fake_stripe)
+    post_event(client, cycle_event(amount=1))
+    assert len(my_memberships(client, shop)) == 1
+
+
+def test_subscription_deleted_stops_renewals(client, shop, fake_stripe):
+    subscribe(client, shop, fake_stripe)
+    post_event(client, {"type": "customer.subscription.deleted", "data": {"object": {"id": "sub_1"}}})
+    post_event(client, cycle_event())
+    assert len(my_memberships(client, shop)) == 1
+
+
+def test_self_cancel_and_resume_sync_with_stripe(client, shop, fake_stripe):
+    subscribe(client, shop, fake_stripe)
+    mid = my_memberships(client, shop)[0]["id"]
+    assert client.post(f"/me/memberships/{mid}/cancel", headers=shop.hm).status_code == 200
+    assert ("cancel_at_end", "sub_1", True) in fake_stripe.calls
+    assert client.post(f"/me/memberships/{mid}/resume", headers=shop.hm).status_code == 200
+    assert ("cancel_at_end", "sub_1", False) in fake_stripe.calls
+
+
+def test_staff_cancel_ends_stripe_subscription_and_stripe_failure_changes_nothing(client, shop, fake_stripe):
+    subscribe(client, shop, fake_stripe)
+    mid = my_memberships(client, shop)[0]["id"]
+    fake_stripe.fail = True
+    assert client.post(f"/memberships/{mid}/cancel", headers=shop.ha).status_code == 502
+    assert my_memberships(client, shop)[0]["status"] == "active"           # sin cambios si Stripe falla
+    fake_stripe.fail = False
+    assert client.post(f"/memberships/{mid}/cancel", headers=shop.ha).status_code == 200
+    assert ("cancel_now", "sub_1") in fake_stripe.calls
+
+
+def test_refund_is_sent_to_stripe_first(client, shop, fake_stripe):
+    stripe_buy_and_pay = client.post("/me/checkout", json={"plan_id": shop.plans["access"]["id"]}, headers=shop.hm).json()
+    assert stripe_buy_and_pay["recurring"] is False
+    post_event(client, completed("cs_sub_1"))
+    pid = client.get("/payments", headers=shop.ha).json()[0]["id"]
+    assert client.post(f"/payments/{pid}/refund", json={"amount_cents": 1000}, headers=shop.ha).status_code == 200
+    assert ("refund", "pi_123", 1000) in fake_stripe.calls
+    fake_stripe.fail = True
+    r = client.post(f"/payments/{pid}/refund", json={"amount_cents": 500}, headers=shop.ha)
+    assert r.status_code == 502
+    assert client.get(f"/payments/{pid}", headers=shop.ha).json()["refunded_cents"] == 1000   # no se registró
+
+
+def test_stripe_provider_recurring_refund_and_cancel_requests():
+    seen = []
+
+    def handler(request: httpx.Request):
+        seen.append((request.method, request.url.path, request.content.decode(), request.headers["stripe-version"]))
+        if request.url.path.startswith("/v1/invoices/"):
+            return httpx.Response(200, json={"payment_intent": "pi_from_invoice"})
+        return httpx.Response(200, json={"id": "cs_1", "url": "https://checkout.stripe.com/cs_1"})
+
+    s = Settings(payment_provider="stripe", stripe_secret_key="sk_test_x", stripe_webhook_secret="whsec_x")
+    prov = StripeProvider(s, httpx.Client(transport=httpx.MockTransport(handler)))
+    prov.create_session(amount_cents=3000, currency="EUR", description="M", success_url="u", cancel_url="c",
+                        reference="r", customer_email=None, recurring_days=30)
+    assert "mode=subscription" in seen[0][2] and "interval%5D=day" in seen[0][2] and "interval_count%5D=30" in seen[0][2]
+    prov.refund(reference="in_9", amount_cents=700, idempotency_key="k")
+    assert seen[-1][1] == "/v1/refunds" and "payment_intent=pi_from_invoice" in seen[-1][2] and "amount=700" in seen[-1][2]
+    prov.set_cancel_at_period_end("sub_1", True)
+    assert seen[-1][:3] == ("POST", "/v1/subscriptions/sub_1", "cancel_at_period_end=true")
+    prov.cancel_subscription("sub_1")
+    assert seen[-1][:2] == ("DELETE", "/v1/subscriptions/sub_1") and all(c[3] == providers.STRIPE_VERSION for c in seen)
+    with pytest.raises(RuntimeError):
+        prov.refund(reference="ch_old", amount_cents=1, idempotency_key="k")

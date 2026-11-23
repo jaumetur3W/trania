@@ -48,11 +48,11 @@ export const PageHead = ({ title, subtitle, action }: { title: string; subtitle?
   <div className="page-head"><div><h1>{title}</h1>{subtitle && <p className="muted">{subtitle}</p>}</div>{action}</div>
 );
 
-export function Loading({ error, loading }: { error: string | null; loading: boolean }) {
+export function Loading({ error = null, loading }: { error?: string | null; loading: boolean }) {
   if (error) return <Alert tone="danger">{error}</Alert>;
   return loading ? <p className="muted" role="status">Cargando…</p> : null;
 }
 
-export const dateFmt = (iso: string) => new Date(iso).toLocaleDateString("es-ES");
+export const dateFmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-ES") : "—");
 export const dateTimeFmt = (iso: string) => new Date(iso).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" });
 export const monthLabel = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString("es-ES", { month: "short" });

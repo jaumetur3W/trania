@@ -20,9 +20,10 @@ export function MemberSubscriptions({ embedded = false }: { embedded?: boolean }
   const resume = async (membership: Membership) => {
     if (await act.run(() => http.post(`/me/memberships/${membership.id}/resume`))) ms.reload();
   };
+  const [auto, setAuto] = useState<Record<string, boolean>>({});
   const buy = async (plan: Plan) => {
     let url: string | null = null;
-    const ok = await act.run(async () => { const c = await http.post<Checkout>("/me/checkout", { plan_id: plan.id }); url = c.checkout_url; });
+    const ok = await act.run(async () => { const c = await http.post<Checkout>("/me/checkout", { plan_id: plan.id, recurring: !!auto[plan.id] }); url = c.checkout_url; });
     if (!ok || !url) return;
     const target = new URL(url, window.location.origin);
     // Pasarela externa (https en otro dominio) -> redirección completa; pantalla propia (simulador) -> navegación interna
@@ -61,7 +62,11 @@ export function MemberSubscriptions({ embedded = false }: { embedded?: boolean }
                 <div><span className="num" style={{ fontSize: "1.6rem", color: "var(--color-primary)" }}>{money(p.price_cents, p.currency)}</span> <span className="muted">/ {p.duration_days} días</span></div>
                 <Button disabled={act.busy} onClick={() => buy(p)}>{has ? "Pagar siguiente periodo" : "Contratar online"}</Button>
               </div>
-              {has && <p className="muted" style={{ fontSize: ".8rem", marginTop: 8 }}>Se añadirá al terminar tu periodo actual. No hay renovación ni cobro automático.</p>}
+              <label className="row" style={{ gap: 8, marginTop: 8 }}>
+                <input type="checkbox" checked={!!auto[p.id]} onChange={(e) => setAuto({ ...auto, [p.id]: e.target.checked })} />
+                <span>Renovar automáticamente cada {p.duration_days} días (puedes darte de baja cuando quieras)</span>
+              </label>
+              {has && <p className="muted" style={{ fontSize: ".8rem", marginTop: 8 }}>Se añadirá al terminar tu periodo actual.</p>}
             </Card>
           );
         })}
