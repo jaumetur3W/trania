@@ -57,6 +57,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:8081",
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        # Contenedores nativos: app de escritorio (Electron, esquema trania://) y apps de tienda (Capacitor)
+        "trania://admin",
+        "capacitor://localhost",
+        "https://localhost",
     ]
 
     @model_validator(mode="after")

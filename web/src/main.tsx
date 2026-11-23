@@ -18,3 +18,10 @@ createRoot(document.getElementById("root")!).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+// PWA: el service worker solo se registra en producción (y solo si el navegador lo soporta)
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => { /* sin SW la app funciona igual, solo sin modo offline */ });
+  });
+}

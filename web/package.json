@@ -7,6 +7,11 @@
     "dev": "node node_modules/vite/bin/vite.js",
     "build": "node node_modules/typescript/bin/tsc -b && node node_modules/vite/bin/vite.js build",
     "test": "node node_modules/vitest/vitest.mjs run",
+    "build:app": "node node_modules/typescript/bin/tsc -b && node node_modules/vite/bin/vite.js build --mode app",
+    "build:admin": "node node_modules/typescript/bin/tsc -b && node node_modules/vite/bin/vite.js build --mode admin",
+    "build:all": "npm run build:app && npm run build:admin",
+    "dev:app": "node node_modules/vite/bin/vite.js --mode app --port 5173",
+    "dev:admin": "node node_modules/vite/bin/vite.js --mode admin --port 5174",
     "typecheck": "node node_modules/typescript/bin/tsc -b",
     "e2e": "node node_modules/@playwright/test/cli.js test"
   },

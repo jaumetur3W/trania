@@ -54,3 +54,6 @@ Desktop.ini
 # Playwright
 web/test-results/
 web/playwright-report/
+
+# Escritorio (Electron)
+desktop/release/

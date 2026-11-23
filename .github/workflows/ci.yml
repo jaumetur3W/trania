@@ -51,7 +51,25 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run typecheck
-      - run: node node_modules/vite/bin/vite.js build
+      - name: Build app de clientes/trabajadores y panel admin (PWA)
+        run: npm run build:all
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-surfaces
+          path: |
+            web/dist/app
+            web/dist/admin
+
+  desktop:
+    name: Escritorio (tests de protocolo)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+      - run: node --check main.js && node --check preload.js
 
   mobile:
     name: Móvil (jest + tsc)
