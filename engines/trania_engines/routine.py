@@ -10,7 +10,7 @@ Principios:
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .catalog import (
     SMALL_MUSCLES,
@@ -21,8 +21,9 @@ from .catalog import (
     PlannedExercise,
     PlannedSession,
 )
+from .notes import interpret_note
 
-VERSION = "rules-1.0"
+VERSION = "rules-1.1"  # 1.1: aprovecha el tiempo disponible (antes solo recortaba)
 MAX_SETS_PER_EXERCISE, MIN_SETS_PER_EXERCISE = 5, 2
 MAX_EXERCISES_PER_SESSION, MIN_EXERCISES_PER_SESSION = 8, 3
 WORK_SECONDS_PER_SET = 45
@@ -298,6 +299,9 @@ def generate_plan(
 ) -> GeneratedPlan:
     rationale: list[Decision] = []
     warnings: list[str] = []
+    reading = interpret_note(profile.limitations_note)
+    if reading.limitations - profile.limitations:
+        profile = replace(profile, limitations=profile.limitations | reading.limitations)
     key, days, notes = choose_split(profile.days_per_week, profile.level)
     warnings.extend(notes)
     templates = (
@@ -310,6 +314,28 @@ def generate_plan(
             f"día(s) disponibles y nivel {profile.level}.",
         )
     )
+
+    names = {"knee": "rodilla", "shoulder": "hombro", "lower_back": "zona lumbar/espalda", "elbow": "codo",
+             "wrist": "muñeca", "hip": "cadera", "neck": "cuello"}
+    if reading.joints:
+        rationale.append(
+            Decision(
+                "limitations_note",
+                "Tus notas mencionan "
+                + "; ".join(f"{names[j]} («{'», «'.join(w)}»)" for j, w in reading.joints.items())
+                + ": se protegen esas zonas igual que si las hubieras marcado.",
+            )
+        )
+    if reading.red_flags:
+        warnings.append(
+            "Tus notas mencionan " + ", ".join(reading.red_flags)
+            + ". TranIA no puede valorarlo: consulta con tu médico antes de seguir esta rutina y avisa a tu entrenador."
+        )
+    if reading.unrecognized:
+        warnings.append(
+            "No se pudo interpretar automáticamente tu nota sobre limitaciones; tu entrenador debe revisarla: "
+            f"«{(profile.limitations_note or '').strip()[:200]}». Marca la articulación afectada en las limitaciones para que se tenga en cuenta."
+        )
 
     pool = sorted((e for e in catalog), key=lambda e: e.id)
     eligible = [e for e in pool if _eligible(e, profile)]
@@ -372,6 +398,7 @@ def generate_plan(
     _fit_time(
         sessions, profile, rationale, warnings, quiet=True
     )  # el ajuste de volumen no debe romper el tiempo
+    _fill_time(sessions, by_id, eligible, used, profile, rationale, warnings)
 
     weekly: dict[str, float] = defaultdict(float)
     for s in sessions:
@@ -517,6 +544,104 @@ def _fit_time(
                 f"«{s.name}» dura ~{round(_est_minutes(s.exercises))} min, más de los {p.session_minutes} min disponibles (mínimo seguro alcanzado)."
             )
             break
+
+
+FILL_SETS_SOFT_CAP = 4  # antes de pasar a 5 series se prefiere añadir otro ejercicio (más variedad)
+FILL_MIN_SPARE_MINUTES = 8  # por debajo de esto no merece la pena añadir nada
+
+
+def _fill_time(
+    sessions: list[PlannedSession],
+    by_id: dict[str, ExerciseSpec],
+    eligible: list[ExerciseSpec],
+    used: set[str],
+    p: AthleteProfile,
+    rationale: list[Decision],
+    warnings: list[str],
+) -> None:
+    """Si el usuario dispone de más tiempo del que ocupa la plantilla, lo aprovecha sin pasarse del volumen útil.
+
+    Añade series o un ejercicio accesorio al músculo más corto de volumen semanal (respecto a su máximo recomendado).
+    Nunca supera ese máximo: el tiempo que sobre es mejor dedicarlo a calentar, movilidad o cardio que a series basura.
+    """
+
+    def weekly() -> dict[str, float]:
+        w: dict[str, float] = defaultdict(float)
+        for s in sessions:
+            for pe in s.exercises:
+                for m, v in _credit(by_id[pe.exercise_id], pe.sets).items():
+                    w[m] += v
+        return w
+
+    added_sets = added_ex = 0
+    for _ in range(80):  # cota de seguridad; cada vuelta añade algo o termina
+        w = weekly()
+        progressed = False
+        # la sesión con más tiempo libre primero: reparte el trabajo en vez de cargar la primera
+        for s in sorted(sessions, key=lambda x: (_est_minutes(x.exercises), x.name)):
+            if not s.exercises or p.session_minutes - _est_minutes(s.exercises) < FILL_MIN_SPARE_MINUTES:
+                continue
+            muscles = sorted(
+                {by_id[pe.exercise_id].primary for pe in s.exercises},
+                key=lambda m: (w[m] / _target(p, m)[1], m),
+            )
+            for m in muscles:
+                if w[m] >= _target(p, m)[1]:
+                    break  # el más corto ya llega al máximo: los demás también
+                mine = [pe for pe in s.exercises if by_id[pe.exercise_id].primary == m]
+                grow = [pe for pe in mine if pe.sets < FILL_SETS_SOFT_CAP]
+                if grow:
+                    pe = min(grow, key=lambda e: (e.sets, _ROLE_ORDER[e.role]))
+                    pe.sets += 1
+                    if _est_minutes(s.exercises) <= p.session_minutes:
+                        added_sets += 1
+                        progressed = True
+                        break
+                    pe.sets -= 1
+                if len(s.exercises) < MAX_EXERCISES_PER_SESSION:
+                    slot = Slot(m, "accessory")
+                    ex = _pick(slot, eligible, used, p, [(by_id[pe.exercise_id], slot) for pe in s.exercises])
+                    if ex is not None:
+                        lo, hi, rest, rir = _prescribe(ex, slot, p, rationale)
+                        new = PlannedExercise(ex.id, _BASE_SETS["accessory"], lo, hi, rest, rir, "accessory",
+                                              _why(ex, slot, p) + " Añadido para aprovechar el tiempo disponible.")
+                        s.exercises.append(new)
+                        if _est_minutes(s.exercises) <= p.session_minutes:
+                            used.add(ex.id)
+                            added_ex += 1
+                            progressed = True
+                            break
+                        s.exercises.remove(new)
+                grow = [pe for pe in mine if pe.sets < MAX_SETS_PER_EXERCISE]
+                if grow:
+                    pe = min(grow, key=lambda e: (e.sets, _ROLE_ORDER[e.role]))
+                    pe.sets += 1
+                    if _est_minutes(s.exercises) <= p.session_minutes:
+                        added_sets += 1
+                        progressed = True
+                        break
+                    pe.sets -= 1
+            if progressed:
+                break
+        if not progressed:
+            break
+    for s in sessions:
+        s.exercises.sort(key=lambda e: _ROLE_ORDER[e.role])  # sort estable: principales primero
+    if added_sets or added_ex:
+        rationale.append(
+            Decision(
+                "time_fill",
+                f"Con {p.session_minutes} min por sesión se aprovecha el tiempo: +{added_sets} serie(s) y "
+                f"+{added_ex} ejercicio(s) accesorio(s), sin superar el volumen semanal máximo recomendado.",
+            )
+        )
+    spare = [s for s in sessions if s.exercises and p.session_minutes - _est_minutes(s.exercises) >= 15]
+    if spare:
+        warnings.append(
+            f"Con {p.session_minutes} min disponibles, «{spare[0].name}» dura ~{round(_est_minutes(spare[0].exercises))} min: "
+            "ya cubre el volumen semanal máximo recomendado. Más series no darían mejor resultado; "
+            "usa el tiempo sobrante para calentar mejor, movilidad o cardio suave."
+        )
 
 
 def _tune_volume(

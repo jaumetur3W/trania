@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import func, select
 from trania_engines import progression as pg
+from trania_engines.notes import effective_limitations
 
 from app.core import audit
 from app.core.deps import CurrentUser, DbSession, can_access_gym, has_permission, require
@@ -121,8 +122,8 @@ def _history(db, member_id, limit) -> list[WorkoutLogSummary]:
         sets = list(db.scalars(select(SetLog).join(ExerciseLog, ExerciseLog.id == SetLog.exercise_log_id)
                                .where(ExerciseLog.workout_log_id == log.id, SetLog.is_warmup.is_(False))))
         out.append(WorkoutLogSummary(
-            id=log.id, session_name=log.session_name, status=log.status, started_at=log.started_at, finished_at=log.finished_at,
-            feeling=log.feeling, working_sets=len(sets), volume_kg=round(sum(float(s.weight_kg) * s.reps for s in sets), 1)))
+            id=log.id, session_id=log.session_id, session_name=log.session_name, status=log.status, started_at=log.started_at,
+            finished_at=log.finished_at, feeling=log.feeling, working_sets=len(sets), volume_kg=round(sum(float(s.weight_kg) * s.reps for s in sets), 1)))
     return out
 
 
@@ -198,7 +199,7 @@ def substitute(log_id: uuid.UUID, el_id: uuid.UUID, body: SubstituteIn, db: DbSe
     if prof:
         if not set(new.equipment) <= (set(prof.equipment) | {"bodyweight"}):
             raise HTTPException(422, "Ese ejercicio necesita material que no tienes disponible")
-        if set(new.joint_stress) & set(prof.limitations):
+        if set(new.joint_stress) & effective_limitations(prof.limitations, prof.limitations_note):
             raise HTTPException(422, "Ese ejercicio carga una zona que has indicado como limitada")
     el.substituted_for_exercise_id = el.substituted_for_exercise_id or old.id
     el.exercise_id = new.id

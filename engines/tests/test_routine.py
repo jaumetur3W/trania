@@ -198,3 +198,61 @@ def test_beginner_has_higher_rir_than_intermediate_for_same_prescription():
         .exercises[0]
     )
     assert b.exercise_id != "" and b.rir >= i.rir
+
+
+# ---------------------------------------------------------------- tiempo y notas de limitaciones
+from trania_engines.notes import effective_limitations, interpret_note
+
+
+def _plan(minutes, note=None, limitations=frozenset(), days=3):
+    return generate_plan(
+        AthleteProfile("hypertrophy", "intermediate", days, minutes, limitations=limitations, limitations_note=note),
+        load_default_catalog(),
+    )
+
+
+def test_more_available_time_is_used_but_never_exceeded():
+    short, long_ = _plan(60), _plan(90)
+    assert sum(s.est_minutes for s in long_.sessions) > sum(s.est_minutes for s in short.sessions) + 30
+    for minutes, plan in ((60, short), (90, long_)):
+        assert all(s.est_minutes <= minutes for s in plan.sessions)
+    assert any(d.code == "time_fill" for d in long_.rationale)
+
+
+def test_time_fill_stops_at_max_useful_volume_and_says_so():
+    plan = _plan(240)
+    assert max(s.est_minutes for s in plan.sessions) < 120  # más tiempo no inventa series basura
+    assert any("volumen semanal máximo" in w for w in plan.warnings)
+
+
+def test_note_text_is_read_as_joint_limitations():
+    r = interpret_note("Me operaron de la RODILLA derecha y a veces me duele el hombro. Lumbalgia ocasional")
+    assert set(r.joints) == {"knee", "shoulder", "lower_back"} and "embarazo" not in r.red_flags
+    assert interpret_note("Tendinitis en el codo; muñeca sensible").limitations == {"elbow", "wrist"}
+    assert effective_limitations({"hip"}, "dolor de cuello") == {"hip", "neck"}
+
+
+def test_explicit_negation_is_ignored_but_ambiguity_protects():
+    assert interpret_note("Sin molestias en la rodilla").limitations == frozenset()
+    assert interpret_note("No tengo dolor de hombro, pero me duele la rodilla").limitations == {"knee"}
+    assert interpret_note("no puedo cargar el hombro").limitations == {"shoulder"}  # «no» sin «dolor/lesión»: protege
+    assert interpret_note(None) == interpret_note("   ")
+
+
+def test_plan_excludes_exercises_loading_a_joint_named_only_in_notes():
+    cat = load_default_catalog()
+    ids = {e.id for e in cat if "knee" in e.joint_stress}
+    assert ids  # el catálogo tiene ejercicios que cargan la rodilla
+    free = {pe.exercise_id for s in _plan(75).sessions for pe in s.exercises}
+    noted = _plan(75, note="Tengo molestias en la rodilla")
+    used = {pe.exercise_id for s in noted.sessions for pe in s.exercises}
+    assert free & ids and not (used & ids)
+    assert any(d.code == "limitations_note" and "rodilla" in d.message for d in noted.rationale)
+
+
+def test_red_flags_and_unreadable_notes_are_surfaced_not_silenced():
+    p = _plan(60, note="Estoy embarazada de 4 meses")
+    assert any("embarazo" in w and "médico" in w for w in p.warnings)
+    q = _plan(60, note="Prefiero entrenar por las mañanas")
+    assert any("No se pudo interpretar" in w and "mañanas" in w for w in q.warnings)
+    assert not any("No se pudo interpretar" in w for w in _plan(60, note="Sin molestias").warnings)
