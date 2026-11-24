@@ -9,9 +9,48 @@
     "plugins": [
       "expo-secure-store",
       "expo-font",
-      ["expo-image-picker", { "photosPermission": "TranIA necesita acceso a tus fotos para elegir tu foto de perfil." }]
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "TranIA necesita acceso a tus fotos para elegir tu foto de perfil."
+        }
+      ],
+      [
+        "react-native-health",
+        {
+          "healthSharePermission": "TranIA lee tu peso, sueño, actividad y dieta desde Apple Salud solo si lo activas, para personalizar tu entrenamiento.",
+          "healthUpdatePermission": "TranIA no escribe en Apple Salud."
+        }
+      ],
+      "expo-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 35,
+            "targetSdkVersion": 35,
+            "minSdkVersion": 26
+          }
+        }
+      ]
     ],
-    "android": { "package": "tech.trania.app" },
-    "ios": { "bundleIdentifier": "tech.trania.app" }
+    "android": {
+      "package": "tech.trania.app",
+      "permissions": [
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_BODY_FAT",
+        "android.permission.health.READ_LEAN_BODY_MASS",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.health.READ_RESTING_HEART_RATE",
+        "android.permission.health.READ_HEART_RATE_VARIABILITY",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.READ_NUTRITION",
+        "android.permission.health.READ_HYDRATION"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "tech.trania.app"
+    }
   }
 }

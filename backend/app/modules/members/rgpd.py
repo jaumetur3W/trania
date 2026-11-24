@@ -9,9 +9,12 @@ from app.core import audit, media
 from app.models import (
     BodyMeasurement,
     Booking,
+    HealthSample,
+    HealthSyncConsent,
     Invoice,
     Member,
     Membership,
+    NutritionTarget,
     Payment,
     PersonalRecord,
     RecoveryCheckIn,
@@ -85,6 +88,11 @@ def export_member_data(db: Session, member: Member) -> dict[str, Any]:
             "score": c.score,
         }
         for c in checkins
+    ]
+
+    health_data = [
+        {"kind": h.kind, "day": h.sampled_on.isoformat(), "value": float(h.value), "source": h.source, "device": h.device}
+        for h in db.scalars(select(HealthSample).where(HealthSample.member_id == member.id).order_by(HealthSample.sampled_on.desc()))
     ]
 
     # Marcas personales
@@ -198,6 +206,7 @@ def export_member_data(db: Session, member: Member) -> dict[str, Any]:
         "sport_profile": sport_data,
         "body_measurements": measurements_data,
         "recovery_checkins": recovery_data,
+        "health_samples": health_data,
         "personal_records": prs_data,
         "workout_history": workouts_data,
         "memberships": memberships_data,
@@ -237,6 +246,9 @@ def anonymize_member(db: Session, member: Member, actor_id: uuid.UUID) -> dict[s
     # Suprimir datos sensibles de salud/antropometría
     db.execute(delete(BodyMeasurement).where(BodyMeasurement.member_id == member.id))
     db.execute(delete(RecoveryCheckIn).where(RecoveryCheckIn.member_id == member.id))
+    db.execute(delete(HealthSample).where(HealthSample.member_id == member.id))
+    db.execute(delete(HealthSyncConsent).where(HealthSyncConsent.member_id == member.id))
+    db.execute(delete(NutritionTarget).where(NutritionTarget.member_id == member.id))
 
     # Revocar y anonimizar perfil deportivo
     sport_prof = db.scalar(select(SportProfile).where(SportProfile.member_id == member.id))

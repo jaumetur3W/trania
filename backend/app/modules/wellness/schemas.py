@@ -61,6 +61,7 @@ class CheckinIn(BaseModel):
     stress: int = Field(ge=1, le=5)
     energy: int = Field(ge=1, le=5)
     resting_hr: int | None = Field(None, ge=25, le=220)
+    hrv_ms: int | None = Field(None, ge=5, le=300)  # si falta, se toma de lo sincronizado ese día
 
 
 class CheckinOut(BaseModel):
@@ -72,6 +73,7 @@ class CheckinOut(BaseModel):
     stress: int
     energy: int
     resting_hr: int | None
+    hrv_ms: int | None = None
     score: int
     band: str
     factors: list[str]

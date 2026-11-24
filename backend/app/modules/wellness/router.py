@@ -21,6 +21,7 @@ from app.core.tenancy import member_of
 from app.models import (
     BodyMeasurement,
     ExerciseLog,
+    HealthSample,
     Member,
     RecoveryCheckin,
     SetLog,
@@ -83,11 +84,12 @@ def _m_out(m: BodyMeasurement) -> MeasurementOut:
                           arm_cm=_f(m.arm_cm), thigh_cm=_f(m.thigh_cm), notes=m.notes)
 
 
-def _c_out(c: RecoveryCheckin, base_hr: float | None = None) -> CheckinOut:
-    r = an.readiness(an.CheckIn(float(c.sleep_hours), c.sleep_quality, c.soreness, c.stress, c.energy, c.resting_hr), base_hr)
+def _c_out(c: RecoveryCheckin, base_hr: float | None = None, base_hrv: float | None = None) -> CheckinOut:
+    r = an.readiness(an.CheckIn(float(c.sleep_hours), c.sleep_quality, c.soreness, c.stress, c.energy, c.resting_hr,
+                                c.hrv_ms), base_hr, base_hrv)
     return CheckinOut(id=c.id, checkin_on=c.checkin_on, sleep_hours=float(c.sleep_hours), sleep_quality=c.sleep_quality,
                       soreness=c.soreness, stress=c.stress, energy=c.energy, resting_hr=c.resting_hr,
-                      score=c.score, band=_band(c.score), factors=r.factors, advice=r.advice)
+                      hrv_ms=c.hrv_ms, score=c.score, band=_band(c.score), factors=r.factors, advice=r.advice)
 
 
 def _band(score: int) -> str:
@@ -207,16 +209,42 @@ def _base_hr(db, member: Member, before: date) -> float | None:
     return an.baseline_resting_hr(list(vals))
 
 
+def _base_hrv(db, member: Member, before: date) -> float | None:
+    """Base personal de HRV: lo sincronizado por el reloj los 14 días previos; si no basta, los check-ins."""
+    since = before - timedelta(days=14)
+    synced = db.scalars(select(HealthSample.value).where(
+        HealthSample.member_id == member.id, HealthSample.kind == "hrv_ms",
+        HealthSample.sampled_on >= since, HealthSample.sampled_on < before)).all()
+    base = an.baseline_hrv([float(v) for v in synced])
+    if base is not None:
+        return base
+    logged = db.scalars(select(RecoveryCheckin.hrv_ms).where(
+        RecoveryCheckin.member_id == member.id, RecoveryCheckin.checkin_on < before,
+        RecoveryCheckin.hrv_ms.is_not(None)).order_by(RecoveryCheckin.checkin_on.desc()).limit(14)).all()
+    return an.baseline_hrv([float(v) for v in logged])
+
+
+def _synced(db, member: Member, kind: str, day: date) -> int | None:
+    """Valor del día importado del reloj (media si hay varios orígenes), para no pedir al socio lo que ya medimos."""
+    vals = db.scalars(select(HealthSample.value).where(
+        HealthSample.member_id == member.id, HealthSample.kind == kind, HealthSample.sampled_on == day)).all()
+    return round(sum(float(v) for v in vals) / len(vals)) if vals else None
+
+
 @router.put("/me/recovery", response_model=CheckinOut)
 def my_checkin(body: CheckinIn, db: DbSession, user: User = SELF) -> CheckinOut:
     member = _me(db, user)
     _require_consent(db, member)
     day = _day(body.checkin_on)
     base = _base_hr(db, member, day)
-    r = an.readiness(an.CheckIn(body.sleep_hours, body.sleep_quality, body.soreness, body.stress, body.energy,
-                                body.resting_hr), base)
-    row = db.scalar(select(RecoveryCheckin).where(RecoveryCheckin.member_id == member.id, RecoveryCheckin.checkin_on == day))
+    base_hrv = _base_hrv(db, member, day)
     data = body.model_dump(exclude={"checkin_on"})
+    for kind in ("resting_hr", "hrv_ms"):  # lo medido por el reloj completa lo que el socio no indicó
+        if data[kind] is None:
+            data[kind] = _synced(db, member, kind, day)
+    r = an.readiness(an.CheckIn(body.sleep_hours, body.sleep_quality, body.soreness, body.stress, body.energy,
+                                data["resting_hr"], data["hrv_ms"]), base, base_hrv)
+    row = db.scalar(select(RecoveryCheckin).where(RecoveryCheckin.member_id == member.id, RecoveryCheckin.checkin_on == day))
     if row is None:
         row = RecoveryCheckin(gym_id=member.gym_id, member_id=member.id, checkin_on=day, score=r.score, **data)
         db.add(row)
@@ -228,7 +256,7 @@ def my_checkin(body: CheckinIn, db: DbSession, user: User = SELF) -> CheckinOut:
     audit.record(db, action="recovery.checkin", entity_type="member", entity_id=member.id, actor_user_id=user.id,
                  gym_id=member.gym_id)
     db.commit()
-    return _c_out(row, base)
+    return _c_out(row, base, base_hrv)
 
 
 def _checkins(db, member: Member, days: int) -> list[CheckinOut]:

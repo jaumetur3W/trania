@@ -17,7 +17,7 @@ from statistics import mean
 
 from trania_engines.catalog import MUSCLES
 
-VERSION = "analytics-1.0"
+VERSION = "analytics-1.1"  # 1.1: la variabilidad de la frecuencia cardíaca (HRV) entra en la recuperación
 PAIN_NOTE = (
     "Si lo que sientes es dolor (no agujetas) o dura varios días, no fuerces la zona "
     "y consulta a un profesional sanitario."
@@ -165,6 +165,7 @@ class CheckIn:
     stress: int  # 1 (bajo) – 5 (alto)
     energy: int  # 1 (baja) – 5 (alta)
     resting_hr: int | None = None
+    hrv_ms: float | None = None  # HRV (SDNN/RMSSD) importada de un reloj o banda; opcional
 
 
 @dataclass(frozen=True)
@@ -189,7 +190,7 @@ def _scale(v: int, inverted: bool = False) -> float:
     return ((5 - v) if inverted else (v - 1)) / 4 * 100
 
 
-def readiness(c: CheckIn, baseline_hr: float | None = None) -> Readiness:
+def readiness(c: CheckIn, baseline_hr: float | None = None, baseline_hrv: float | None = None) -> Readiness:
     """Puntuación 0–100 de predisposición al entrenamiento a partir de un cuestionario diario."""
     parts = {
         "sleep": (0.30, _sleep_hours_score(c.sleep_hours)),
@@ -215,6 +216,15 @@ def readiness(c: CheckIn, baseline_hr: float | None = None) -> Readiness:
         factors.append(
             f"Pulso en reposo ({c.resting_hr} ppm) por encima de tu habitual (~{baseline_hr:.0f} ppm)"
         )
+    if c.hrv_ms and baseline_hrv:
+        # La HRV es muy personal (varía entre personas y entre dispositivos): solo cuenta frente a la propia base.
+        ratio = c.hrv_ms / baseline_hrv
+        if ratio <= HRV_LOW_RATIO:
+            score -= 10
+            factors.append(f"HRV ({c.hrv_ms:.0f} ms) muy por debajo de tu habitual (~{baseline_hrv:.0f} ms)")
+        elif ratio <= HRV_DIP_RATIO:
+            score -= 5
+            factors.append(f"HRV ({c.hrv_ms:.0f} ms) algo por debajo de tu habitual (~{baseline_hrv:.0f} ms)")
     score_i = round(min(100, max(0, score)))
     band = "good" if score_i >= 70 else "moderate" if score_i >= 45 else "low"
     advice = {
@@ -233,6 +243,20 @@ def readiness(c: CheckIn, baseline_hr: float | None = None) -> Readiness:
 def baseline_resting_hr(values: list[int]) -> float | None:
     vals = [v for v in values if v]
     return mean(vals) if len(vals) >= 5 else None
+
+
+HRV_LOW_RATIO = 0.80  # ≤80 % de tu base: señal clara de fatiga acumulada o estrés
+HRV_DIP_RATIO = 0.90  # ≤90 %: leve descenso
+HRV_MIN_DAYS = 5  # con menos días la base no es fiable
+
+
+def baseline_hrv(values: list[float]) -> float | None:
+    """Base personal de HRV: la mediana (robusta a un día raro) de los últimos días con dato."""
+    vals = sorted(v for v in values if v and v > 0)
+    if len(vals) < HRV_MIN_DAYS:
+        return None
+    mid = len(vals) // 2
+    return vals[mid] if len(vals) % 2 else (vals[mid - 1] + vals[mid]) / 2
 
 
 # ---------------------------------------------------------------- adaptación

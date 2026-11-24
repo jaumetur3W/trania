@@ -102,6 +102,7 @@ export interface WorkoutLog {
 }
 export interface WorkoutLogSummary {
   id: string;
+  session_id?: string | null;
   session_name: string;
   status: string;
   started_at: string;
@@ -119,6 +120,7 @@ export interface RecoveryCheckin {
   stress: number;
   energy: number;
   resting_hr: number | null;
+  hrv_ms?: number | null;
   score: number;
   band: "good" | "moderate" | "low" | string;
   factors: string[];
@@ -131,6 +133,7 @@ export interface CheckinInput {
   stress: number;
   energy: number;
   resting_hr?: number | null;
+  hrv_ms?: number | null;
 }
 export interface AutoregulationAdjustment {
   readiness_score: number;
@@ -213,6 +216,15 @@ export interface RecordRow {
   achieved_at: string;
 }
 
+export type { HealthCategory, DailySample } from "./lib/health/types";
+import type { DailySample, HealthCategory } from "./lib/health/types";
+export interface NutritionTarget { calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null }
+export interface NutritionSummary {
+  target: NutritionTarget | null;
+  days: { day: string; calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null; fiber_g: number | null; water_ml: number | null }[];
+  days_logged: number; avg_calories: number | null; avg_protein_g: number | null;
+  calorie_adherence_pct: number | null; protein_adherence_pct: number | null; notes: string[]; disclaimer: string;
+}
 export interface Measurement {
   id: string;
   measured_on: string;
@@ -411,6 +423,8 @@ export function createClient(opts: ClientOptions = {}) {
     saveSportProfile: (p: SportProfileInput) => request<SportProfile>("/me/sport-profile", send("PUT", p)),
     workoutPlans: () => request<PlanSummary[]>("/me/workout-plans"),
     workoutPlan: (id: string) => request<WorkoutPlan>(`/workout-plans/${id}`),
+    reorderPlanSessions: (planId: string, sessionIds: string[]) =>
+      request<WorkoutPlan>(`/workout-plans/${planId}/sessions/order`, send("PUT", { session_ids: sessionIds })),
     generatePlan: () => request<WorkoutPlan>("/me/workout-plans/generate", send("POST")),
 
     // Tracking & Ejecución de entrenamiento
@@ -461,6 +475,16 @@ export function createClient(opts: ClientOptions = {}) {
     },
     measurements: (limit = 10) => request<Measurement[]>(`/me/measurements?limit=${limit}`),
     saveMeasurement: (data: Partial<Measurement>) => request<Measurement>("/me/measurements", send("PUT", data)),
+    // Sincronización con Apple Salud / Health Connect y nutrición
+    healthConsents: () => request<{ category: HealthCategory; granted: boolean }[]>("/me/health/consents"),
+    grantHealthConsent: (category: HealthCategory) => request<{ category: HealthCategory; granted: boolean }>(`/me/health/consents/${category}`, send("PUT", {})),
+    revokeHealthConsent: (category: HealthCategory) => request<void>(`/me/health/consents/${category}`, { method: "DELETE" }),
+    ingestHealth: (samples: DailySample[]) =>
+      request<{ saved: number; skipped_no_consent: number; skipped_out_of_range: number; applied_to_measurements: number }>("/me/health/samples", send("POST", { samples })),
+    async nutrition(days = 14): Promise<NutritionSummary | null> {
+      try { return await request<NutritionSummary>(`/me/nutrition?days=${days}`); } catch (e) { if (e instanceof ApiError && (e.status === 404 || e.status === 409)) return null; throw e; }
+    },
+    saveNutritionTarget: (t: NutritionTarget) => request<NutritionTarget>("/me/nutrition/target", send("PUT", t)),
     exercisesCatalog: (muscle?: string, equipment?: string) => {
       const q = new URLSearchParams();
       if (muscle) q.set("muscle", muscle);
