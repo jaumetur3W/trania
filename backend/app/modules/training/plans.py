@@ -8,9 +8,9 @@ from app.core.deps import CurrentUser, DbSession, can_access_gym, has_permission
 from app.core.permissions import Permission
 from app.core.plans_guard import ensure_plan_feature
 from app.core.tenancy import member_of
-from app.models import SportProfile, User, WorkoutPlan
+from app.models import SportProfile, User, WorkoutPlan, WorkoutSession
 from app.modules.members.router import _visible as visible_member
-from app.modules.training.schemas import GenerateIn, PlanOut, PlanSummary
+from app.modules.training.schemas import GenerateIn, PlanOut, PlanSummary, ReorderIn
 from app.modules.training.service import generate_for_member, plan_out
 
 router = APIRouter(tags=["workout-plans"])
@@ -122,6 +122,26 @@ def get_mesocycle(plan_id: uuid.UUID, db: DbSession, actor: CurrentUser, weeks: 
     )
     meso = generate_mesocycle(base_plan, total_weeks=weeks, goal=plan.goal)
     return asdict(meso)
+
+
+@router.put("/workout-plans/{plan_id}/sessions/order", response_model=PlanOut)
+def reorder_sessions(plan_id: uuid.UUID, body: ReorderIn, db: DbSession, actor: CurrentUser) -> PlanOut:
+    """Reordena los días de una rutina activa. El socio la suya; el personal con permiso de generar, la de sus clientes.
+
+    Cambia `day_index` (y con él la etiqueta «Día n» y qué sesión toca después); no toca ejercicios ni series."""
+    plan = _plan_for(db, actor, plan_id)
+    if not (has_permission(actor, Permission.WORKOUTS_GENERATE) or has_permission(actor, Permission.WORKOUTS_SELF)):
+        raise HTTPException(403, "Permiso insuficiente")
+    if plan.status != "active":
+        raise HTTPException(409, "Solo se puede reordenar una rutina activa")
+    sessions = {s.id: s for s in db.scalars(select(WorkoutSession).where(WorkoutSession.plan_id == plan.id))}
+    if len(body.session_ids) != len(set(body.session_ids)) or set(body.session_ids) != set(sessions):
+        raise HTTPException(422, "Indica todos los días de la rutina exactamente una vez")
+    for i, sid in enumerate(body.session_ids, start=1):
+        sessions[sid].day_index = i
+    audit.record(db, action="workout.reorder", entity_type="workout_plan", entity_id=plan.id, actor_user_id=actor.id, gym_id=plan.gym_id)
+    db.commit()
+    return plan_out(db, plan)
 
 
 @router.post("/workout-plans/{plan_id}/archive", response_model=PlanSummary)

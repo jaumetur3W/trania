@@ -2,28 +2,13 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { http, type Exercise, type ExerciseLog, type LoggedSet, type WorkoutLogData } from "../api";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, Field, Input, Modal, ProgressBar } from "../ui";
+import { Alert, Badge, Button, Card, Field, Input, Modal } from "../ui";
 import { defaultWeight, kg, mmss, useCountdown } from "../lib";
 import { Loading, PageHead, useAction } from "./common";
 import { RecommendationCard } from "./Progress";
 import { MUSCLE } from "./labels";
 
 const FEELING = ["Fatal", "Mal", "Normal", "Bien", "Genial"];
-
-function Stepper({ label, value, onChange, step, min = 0, max = 1000, unit }: { label: string; value: string; onChange: (v: string) => void; step: number; min?: number; max?: number; unit?: string }) {
-  const bump = (d: number) => { const n = Math.min(max, Math.max(min, (Number(value) || 0) + d)); onChange(String(Math.round(n * 100) / 100)); };
-  return (
-    <div className="stepper" role="group" aria-label={`Ajuste de ${label.toLowerCase()}`}>
-      <span className="muted" style={{ fontSize: ".78rem" }}>{label}</span>
-      <div className="row" style={{ flexWrap: "nowrap", gap: "var(--space-2)" }}>
-        <Button variant="secondary" size="lg" aria-label={`Menos ${label}`} onClick={() => bump(-step)}>−</Button>
-        <Input inputMode="decimal" aria-label={label} className="num stepper-input" value={value} onChange={(e) => onChange(e.target.value.replace(",", "."))} />
-        <Button variant="secondary" size="lg" aria-label={`Más ${label}`} onClick={() => bump(step)}>+</Button>
-      </div>
-      {unit && <span className="muted" style={{ fontSize: ".72rem", textAlign: "center" }}>{unit}</span>}
-    </div>
-  );
-}
 
 function SubstituteModal({ el, logId, onDone, onClose }: { el: ExerciseLog; logId: string; onDone: () => void; onClose: () => void }) {
   const alts = useApi<Exercise[]>(`/exercises/${el.exercise_id}/alternatives`);
@@ -40,55 +25,75 @@ function SubstituteModal({ el, logId, onDone, onClose }: { el: ExerciseLog; logI
   );
 }
 
+type Draft = { key: number; weight: string; reps: string; rir: number; warm: boolean };
+
+/** Tabla de series compacta (como Hevy/Symmetry): cada fila se rellena y se confirma con ✓. Tocar el nº de serie la marca como calentamiento. */
 function ExerciseCard({ el, logId, onChange, onLogged }: { el: ExerciseLog; logId: string; onChange: () => void; onLogged: (rest: number) => void }) {
   const lastTop = el.last_session ? Math.max(0, ...el.last_session.sets.map((s) => s.weight_kg)) : null;
-  const [weight, setWeight] = useState(String(defaultWeight(el.sets, el.suggested_weight_kg, lastTop)));
-  const [reps, setReps] = useState(String(el.sets.filter((s) => !s.is_warmup).slice(-1)[0]?.reps ?? el.reps_max));
-  const [rir, setRir] = useState<number | null>(el.rir_target);
-  const [warm, setWarm] = useState(false);
+  const workDone = el.sets.filter((s) => !s.is_warmup).length;
+  const prevWork = (el.last_session?.sets ?? []);
+  const startWeight = String(defaultWeight(el.sets, el.suggested_weight_kg, lastTop));
+  const lastReps = el.sets.filter((s) => !s.is_warmup).slice(-1)[0]?.reps;
+  const mk = (key: number, i: number): Draft => ({ key, weight: startWeight, reps: String(lastReps ?? prevWork[i]?.reps ?? el.reps_max), rir: el.rir_target, warm: false });
+  const [drafts, setDrafts] = useState<Draft[]>(() => Array.from({ length: Math.max(0, el.target_sets - workDone) }, (_, i) => mk(i, workDone + i)));
+  const [nextKey, setNextKey] = useState(100);
   const [sub, setSub] = useState(false);
   const [flash, setFlash] = useState<string[]>([]);
   const act = useAction();
-  const work = el.sets.filter((s) => !s.is_warmup).length;
-  const log = async () => {
+  const work = workDone;
+  const done = work >= el.target_sets;
+  const patch = (key: number, p: Partial<Draft>) => setDrafts((d) => d.map((x) => (x.key === key ? { ...x, ...p } : x)));
+  const add = () => { const last = drafts[drafts.length - 1]; setDrafts([...drafts, { ...(last ?? mk(0, el.sets.length)), key: nextKey }]); setNextKey(nextKey + 1); };
+  const log = async (d: Draft) => {
     let created: LoggedSet | null = null;
-    const ok = await act.run(async () => { created = await http.post<LoggedSet>(`/me/workouts/${logId}/exercises/${el.id}/sets`, { reps: Number(reps), weight_kg: Number(weight) || 0, rir: warm ? null : rir, is_warmup: warm }); });
-    if (ok && created) { setFlash((created as LoggedSet).new_records); onLogged(warm ? Math.min(el.rest_seconds, 60) : el.rest_seconds); onChange(); }
+    const ok = await act.run(async () => { created = await http.post<LoggedSet>(`/me/workouts/${logId}/exercises/${el.id}/sets`, { reps: Number(d.reps), weight_kg: Number(d.weight) || 0, rir: d.warm ? null : d.rir, is_warmup: d.warm }); });
+    if (ok && created) {
+      setDrafts((all) => all.filter((x) => x.key !== d.key));
+      setFlash((created as LoggedSet).new_records);
+      onLogged(d.warm ? Math.min(el.rest_seconds, 60) : el.rest_seconds);
+      onChange();
+    }
   };
   const del = async (s: LoggedSet) => { if (await act.run(() => http.del(`/me/workouts/${logId}/sets/${s.id}`))) onChange(); };
-  const done = work >= el.target_sets;
+  const prevOf = (i: number) => { const p = prevWork[i]; return p ? `${p.weight_kg}×${p.reps}` : "—"; };
+  let workIdx = 0;
   return (
     <Card>
-      <div className="row between">
-        <div><h2>{el.exercise_name}</h2><span className="muted">{MUSCLE[el.primary_muscle]} · objetivo <span className="num">{el.target_sets} × {el.reps_min}–{el.reps_max}</span> · RIR {el.rir_target} · descanso {el.rest_seconds}s</span></div>
+      <div className="row between ex-head">
+        <div style={{ minWidth: 0 }}><h3 className="ex-name">{el.exercise_name}</h3><span className="muted ex-meta">{MUSCLE[el.primary_muscle]} · <span className="num">{el.target_sets} × {el.reps_min}–{el.reps_max}</span> · RIR {el.rir_target} · {el.rest_seconds}s</span></div>
         <Badge tone={done ? "success" : "info"}>{work}/{el.target_sets}</Badge>
       </div>
-      <ProgressBar label={`Series de ${el.exercise_name}`} value={work} max={el.target_sets} />
-      {(el.last_session || el.best.est_1rm || el.suggestion_note) && (
-        <div className="stack" style={{ gap: "var(--space-1)", margin: "var(--space-3) 0", fontSize: ".85rem" }}>
-          {el.last_session && <span className="muted">Última vez ({new Date(el.last_session.on).toLocaleDateString("es-ES")}): {el.last_session.sets.map((s) => `${s.weight_kg}×${s.reps}`).join(" · ")}</span>}
-          {el.best.est_1rm && <span className="muted">Mejor 1RM estimado: <span className="num">{kg(el.best.est_1rm)}</span></span>}
-          {el.suggestion_note && <Alert tone="success">{el.suggestion_note}{el.suggested_weight_kg ? ` → ${kg(el.suggested_weight_kg)}` : ""}</Alert>}
-        </div>)}
-      {el.sets.length > 0 && <ol className="setlist">{el.sets.map((s) => (
-        <li key={s.id}><span className="num">{s.is_warmup ? "Cal." : `#${s.set_number}`}</span><span className="num">{kg(s.weight_kg)} × {s.reps}</span><span className="muted">{s.rir !== null ? `RIR ${s.rir}` : ""}</span>
-          <Button variant="ghost" size="sm" icon="x" aria-label={`Borrar serie ${s.set_number}`} onClick={() => del(s)} /></li>))}</ol>}
+      {(el.best.est_1rm || el.suggestion_note) && (
+        <p className="muted ex-note">{el.best.est_1rm ? <>1RM est. <span className="num">{kg(el.best.est_1rm)}</span></> : null}{el.best.est_1rm && el.suggestion_note ? " · " : ""}{el.suggestion_note}{el.suggestion_note && el.suggested_weight_kg ? ` → ${kg(el.suggested_weight_kg)}` : ""}</p>)}
       {flash.length > 0 && <Alert tone="success">¡Nueva marca! {flash.map((f) => ({ max_weight: "peso máximo", est_1rm: "1RM estimado", max_reps: "repeticiones máximas" }[f] ?? f)).join(", ")}</Alert>}
-      <div className="runner-inputs">
-        <Stepper label="Peso" value={weight} onChange={setWeight} step={2.5} unit="kg" />
-        <Stepper label="Reps" value={reps} onChange={setReps} step={1} min={1} max={100} />
+      <div className="set-table" role="table" aria-label={`Series de ${el.exercise_name}`}>
+        <div className="set-row set-head" role="row"><span role="columnheader">Serie</span><span role="columnheader">Anterior</span><span role="columnheader">Kg</span><span role="columnheader">Reps</span><span role="columnheader">RIR</span><span role="columnheader" aria-label="Hecha" /></div>
+        {el.sets.map((s) => { const i = s.is_warmup ? -1 : workIdx++; return (
+          <div className="set-row done" role="row" key={s.id}>
+            <span className={`set-no${s.is_warmup ? " warm" : ""}`}>{s.is_warmup ? "C" : s.set_number}</span>
+            <span className="muted num">{s.is_warmup ? "" : prevOf(i)}</span>
+            <span className="num">{s.weight_kg}</span><span className="num">{s.reps}</span><span className="num muted">{s.rir ?? ""}</span>
+            <button type="button" className="set-check on" aria-label={`Deshacer serie ${s.set_number}`} title="Tocar para deshacer" onClick={() => del(s)}>✓</button>
+          </div>); })}
+        {drafts.map((d, k) => { const n = el.sets.length + k + 1; const i = d.warm ? -1 : workIdx + drafts.slice(0, k).filter((x) => !x.warm).length; return (
+          <div className="set-row" role="row" key={d.key}>
+            <button type="button" className={`set-no${d.warm ? " warm" : ""}`} aria-pressed={d.warm} aria-label={`Serie ${n}: ${d.warm ? "calentamiento" : "normal"}`} title="Tocar para marcar como calentamiento" onClick={() => patch(d.key, { warm: !d.warm })}>{d.warm ? "C" : n}</button>
+            <span className="muted num">{d.warm ? "" : prevOf(i)}</span>
+            <input className="set-input num" inputMode="decimal" aria-label={`Peso serie ${n}`} value={d.weight} onChange={(e) => patch(d.key, { weight: e.target.value.replace(",", ".") })} />
+            <input className="set-input num" inputMode="numeric" aria-label={`Repeticiones serie ${n}`} value={d.reps} onChange={(e) => patch(d.key, { reps: e.target.value.replace(/\D/g, "") })} />
+            {d.warm ? <span /> : <select className="set-input set-rir" aria-label={`RIR serie ${n}`} value={d.rir} onChange={(e) => patch(d.key, { rir: Number(e.target.value) })}>{[0, 1, 2, 3, 4].map((r) => <option key={r} value={r}>{r}</option>)}</select>}
+            <button type="button" className="set-check" aria-label={`Registrar serie ${n}`} disabled={act.busy || !Number(d.reps)} onClick={() => log(d)}>✓</button>
+          </div>); })}
       </div>
-      {!warm && <div className="row" role="group" aria-label="Repeticiones en reserva">
-        <span className="muted">RIR</span>{[0, 1, 2, 3, 4].map((n) => <button type="button" key={n} aria-pressed={rir === n} className={`chip${rir === n ? " on" : ""}`} onClick={() => setRir(rir === n ? null : n)}>{n}</button>)}</div>}
-      <label className="row"><input type="checkbox" checked={warm} onChange={(e) => setWarm(e.target.checked)} /> Serie de calentamiento</label>
       {act.error && <Alert tone="danger">{act.error}</Alert>}
-      <Button size="lg" disabled={act.busy || !Number(reps)} onClick={log}>{act.busy ? "Guardando…" : "Registrar serie"}</Button>
-      {el.sets.length === 0 && <Button variant="ghost" size="sm" onClick={() => setSub(true)}>Sustituir ejercicio</Button>}
+      <div className="row ex-actions">
+        <Button variant="ghost" size="sm" icon="plus" onClick={add}>Añadir serie</Button>
+        {el.sets.length === 0 && <Button variant="ghost" size="sm" onClick={() => setSub(true)}>Sustituir ejercicio</Button>}
+      </div>
       {sub && <SubstituteModal el={el} logId={logId} onDone={onChange} onClose={() => setSub(false)} />}
     </Card>
   );
 }
-
 function FinishModal({ logId, onDone, onClose }: { logId: string; onDone: (l: WorkoutLogData) => void; onClose: () => void }) {
   const [feeling, setFeeling] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
@@ -138,7 +143,7 @@ export default function WorkoutRunner() {
   return (
     <>
       <PageHead title={data?.session_name ?? "Sesión"} subtitle={data ? `Tiempo: ${mmss(elapsed)}` : undefined}
-        action={data && !closed && <div className="row"><Button variant="ghost" size="sm" onClick={async () => { if (confirm("¿Abandonar la sesión? Se conserva lo registrado, pero no se evaluará.") && await act.run(() => http.post(`/me/workouts/${logId}/abandon`))) nav("/training"); }}>Abandonar</Button><Button onClick={() => setFinishing(true)}>Terminar</Button></div>} />
+        action={data && !closed && <div className="row"><Button variant="ghost" size="sm" onClick={async () => { if (confirm("¿Abandonar la sesión? Se conserva lo registrado, pero no se evaluará.") && await act.run(() => http.post(`/me/workouts/${logId}/abandon`))) nav("/training"); }}>Abandonar</Button><Button size="sm" onClick={() => setFinishing(true)}>Terminar</Button></div>} />
       <Loading error={error} loading={loading} />
       {act.error && <Alert tone="danger">{act.error}</Alert>}
       {closed && <Alert tone="info">Esta sesión ya está cerrada ({data.status === "completed" ? "completada" : "abandonada"}).</Alert>}

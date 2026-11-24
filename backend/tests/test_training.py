@@ -246,3 +246,56 @@ def test_mesocycle_generation_and_autoregulation(client, world):
     assert auto["readiness_band"] in ("optimal", "moderate", "low")
     assert auto["strategy"] in ("full_capacity", "standard", "reduced_volume", "active_recovery")
     assert len(auto["coach_advice"]) > 0
+
+
+def _generate(client, h, **profile):
+    m = new_member(client, h)
+    assert client.put(f"/members/{m['id']}/sport-profile", json={**PROFILE, **profile}, headers=h).status_code == 200
+    return client.post(f"/members/{m['id']}/workout-plans/generate", headers=h).json()
+
+
+def test_session_minutes_changes_the_plan(client, world):
+    h = world.h["admin"]
+    short, long_ = _generate(client, h, session_minutes=60), _generate(client, h, session_minutes=90)
+    total = lambda p: sum(s["est_minutes"] for s in p["sessions"])  # noqa: E731
+    assert total(long_) > total(short) + 40
+    assert all(s["est_minutes"] <= 90 for s in long_["sessions"]) and all(s["est_minutes"] <= 60 for s in short["sessions"])
+
+
+def test_free_text_notes_protect_joints_and_are_explained(client, world):
+    h = world.h["admin"]
+    by_id = {e["id"]: e for e in client.get("/exercises?limit=300", headers=h).json()}
+    free = _generate(client, h)
+    noted = _generate(client, h, limitations_note="Operado de la rodilla hace un año, me molesta el hombro")
+    used = lambda p: [by_id[e["exercise_id"]] for s in p["sessions"] for e in s["exercises"]]  # noqa: E731
+    assert any({"knee", "shoulder"} & set(e["joint_stress"]) for e in used(free))
+    assert not any({"knee", "shoulder"} & set(e["joint_stress"]) for e in used(noted))
+    assert any(d["code"] == "limitations_note" for d in noted["rationale"])
+    assert any("cirugía reciente" in w for w in noted["warnings"])  # «operado»: se remite al médico
+    hint = _generate(client, h, limitations_note="Prefiero entrenar por la tarde")
+    assert any("No se pudo interpretar" in w for w in hint["warnings"])
+
+
+def test_reorder_plan_days(client, world):
+    h, hm = world.h["admin"], world.h["member"]
+    m = link_member(client, h, world.users["member"])
+    client.put(f"/members/{m['id']}/sport-profile", json=PROFILE, headers=h)
+    plan = client.post(f"/members/{m['id']}/workout-plans/generate", headers=h).json()
+    ids = [s["id"] for s in plan["sessions"]]
+    names = [s["name"] for s in plan["sessions"]]
+    url = f"/workout-plans/{plan['id']}/sessions/order"
+    new = [ids[1], ids[0], *ids[2:]]
+    out = client.put(url, json={"session_ids": new}, headers=hm)          # el propio socio reordena su rutina
+    assert out.status_code == 200, out.text
+    got = out.json()["sessions"]
+    assert [s["id"] for s in got] == new and [s["day_index"] for s in got] == list(range(1, len(ids) + 1))
+    assert [s["name"] for s in got][:2] == [names[1], names[0]] and all(s["exercises"] for s in got)   # solo cambia el orden
+    assert client.get(f"/workout-plans/{plan['id']}", headers=hm).json()["sessions"][0]["id"] == ids[1]
+    # el entrenador/admin también puede; entradas inválidas se rechazan
+    assert client.put(url, json={"session_ids": ids}, headers=h).status_code == 200
+    for bad in ([ids[0]], [*ids, ids[0]], [*ids[:-1], "00000000-0000-0000-0000-000000000000"], []):
+        assert client.put(url, json={"session_ids": bad}, headers=hm).status_code == 422, bad
+    # otro gimnasio no ve la rutina; una archivada no se reordena
+    assert client.put(url, json={"session_ids": ids}, headers=world.h["admin_b"]).status_code == 404
+    client.post(f"/workout-plans/{plan['id']}/archive", headers=h)
+    assert client.put(url, json={"session_ids": ids}, headers=hm).status_code == 409

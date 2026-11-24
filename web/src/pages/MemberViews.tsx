@@ -37,10 +37,16 @@ import {
 } from "../ui";
 import { Loading, PageHead, dateFmt, dateTimeFmt, useAction } from "./common";
 import { GOALS, JOINTS, LEVELS } from "./labels";
+import { pickNextSession } from "../nextSession";
 import { MemberSubscriptions } from "./Subscriptions";
 import { ProfileForm } from "./Training";
 
 const daysLeft = (end: string) => Math.max(0, Math.ceil((new Date(`${end}T23:59:59`).getTime() - Date.now()) / 86400000));
+
+/** Perfil completo = nombre y apellidos + al menos una medida de peso registrada. Entonces ya no se sugiere el asistente guiado. */
+export function isProfileComplete(me: { first_name?: string; last_name?: string } | null | undefined, measurements: Pick<Measurement, "weight_kg">[] | null | undefined): boolean {
+  return Boolean(me?.first_name?.trim() && me?.last_name?.trim() && (measurements ?? []).some((x) => x.weight_kg !== null && x.weight_kg !== undefined));
+}
 
 const BOOKING_WINDOW_DAYS = 5; // debe coincidir con TRANIA_BOOKING_WINDOW_DAYS del backend
 
@@ -53,7 +59,7 @@ export function MemberHome() {
   const currentWorkout = useApi<WorkoutLogData | null>("/me/workouts/current");
   const plans = useApi<PlanSummary[]>("/me/workout-plans");
   const activePlanId = plans.data?.find((p) => p.status === "active")?.id;
-  const fullPlan = useApi<WorkoutPlan | null>(activePlanId ? `/me/workout-plans/${activePlanId}` : null);
+  const fullPlan = useApi<WorkoutPlan | null>(activePlanId ? `/workout-plans/${activePlanId}` : null);
   const history = useApi<WorkoutSummary[]>("/me/workouts");
   const records = useApi<RecordRow[]>("/me/records");
 
@@ -72,7 +78,8 @@ export function MemberHome() {
   const activeMembership = ms.data?.find((m) => m.status === "active" || m.status === "cancelling");
   const planTarifa = planTarifas.data?.find((p) => p.id === activeMembership?.plan_id);
 
-  const nextSession: PlanSession | undefined = fullPlan.data?.sessions[0];
+  const next = pickNextSession(fullPlan.data, history.data ?? []);
+  const nextSession: PlanSession | undefined = next?.session;
   const completedSessions = (history.data ?? []).filter((w) => w.status === "completed");
 
   const weightPoints = [...(measurements.data ?? [])]
@@ -156,11 +163,12 @@ export function MemberHome() {
         </Card>
       ) : nextSession ? (
         <Card
-          title="Tu entrenamiento de hoy"
+          title={next?.trainedToday ? "Tu siguiente sesión" : "Tu entrenamiento de hoy"}
           action={<Link className="btn ghost" to="/training">Ver rutina completa</Link>}
         >
           <div className="row between" style={{ alignItems: "center", marginBottom: "var(--space-3)", flexWrap: "wrap", gap: "var(--space-3)" }}>
             <div>
+              {next?.trainedToday && <p className="muted" style={{ margin: "0 0 4px" }}>Hoy ya has entrenado. Esto es lo que toca después.</p>}
               <h3 style={{ margin: "0 0 4px" }}>{nextSession.name}</h3>
               <span className="muted" style={{ fontSize: "0.85rem" }}>
                 {nextSession.exercises.length} ejercicios · ~{nextSession.est_minutes} min estimados
@@ -178,6 +186,11 @@ export function MemberHome() {
               </Badge>
             ))}
           </div>
+        </Card>
+      ) : activePlanId ? (
+        // Hay rutina activa pero no se pudo leer (o aún carga): no decir que no existe
+        <Card title="Tu entrenamiento de hoy" action={<Link className="btn ghost" to="/training">Ver rutina</Link>}>
+          <Loading error={fullPlan.error} loading={fullPlan.loading} />
         </Card>
       ) : (
         <Card
@@ -247,6 +260,18 @@ export function MemberHome() {
           <p className="muted" style={{ margin: 0 }}>
             {bodySum.data?.goal_feedback || "Registra periódicamente tu peso para calcular el ritmo de adaptación física y composición corporal."}
           </p>
+        </Card>
+      )}
+
+      {/* Quien entrena por su cuenta no tiene QR de acceso: en su lugar, la puerta para unirse a un gimnasio */}
+      {personal && (
+        <Card title="Entrenas por tu cuenta">
+          <div className="row between" style={{ alignItems: "center", flexWrap: "wrap", gap: "var(--space-3)" }}>
+            <p className="muted" style={{ margin: 0, flex: 1, minWidth: 200 }}>
+              Entrenas por tu cuenta. Si te apuntas a un gimnasio tendrás tu código QR de acceso, clases y tu historial se viene contigo.
+            </p>
+            <Link className="btn primary" to="/join">Unirme a un gimnasio</Link>
+          </div>
         </Card>
       )}
 
@@ -368,6 +393,9 @@ export function MemberProfile() {
 
   const m = useApi<Member>("/me/member");
   const sp = useApi<SportProfile>("/me/sport-profile");
+  const weights = useApi<Measurement[]>("/me/measurements?limit=100");
+  // Mientras carga no se muestra la sugerencia (evita que parpadee y desaparezca)
+  const showAssistant = !weights.loading && !weights.error && !isProfileComplete(me, weights.data);
   const [editingSport, setEditingSport] = useState(false);
   const tabs = me?.account_type === "personal" ? PROFILE_TABS.filter((t) => t.key !== "subscription") : PROFILE_TABS;
 
@@ -394,18 +422,20 @@ export function MemberProfile() {
       {subTab === "account" && (
         <div className="stack" style={{ gap: "var(--space-4)" }}>
           <Loading error={m.error} loading={m.loading} />
-          <Card title="Asistente de configuración guiada">
-            <div className="row between" style={{ alignItems: "center" }}>
-              <div>
-                <p className="muted" style={{ margin: 0 }}>
-                  Configura o actualiza tu membresía, foto de perfil, medidas corporales y objetivos deportivos de forma guiada.
-                </p>
+          {showAssistant && (
+            <Card title="Asistente de configuración guiada">
+              <div className="row between" style={{ alignItems: "center" }}>
+                <div>
+                  <p className="muted" style={{ margin: 0 }}>
+                    Completa tu perfil con tu nombre y tu peso para empezar a ver tu evolución. El asistente te guía paso a paso.
+                  </p>
+                </div>
+                <Button onClick={() => window.dispatchEvent(new CustomEvent("trania:open-user-wizard"))}>
+                  Abrir asistente guiado
+                </Button>
               </div>
-              <Button onClick={() => window.dispatchEvent(new CustomEvent("trania:open-user-wizard"))}>
-                Abrir asistente guiado
-              </Button>
-            </div>
-          </Card>
+            </Card>
+          )}
           <Card title="Foto de perfil">
             <PhotoUploader path="/me/photo" name={`${me?.first_name} ${me?.last_name}`} hasPhoto={Boolean(me?.has_photo)} onChanged={() => void refreshMe()} />
           </Card>

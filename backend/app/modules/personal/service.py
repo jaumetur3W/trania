@@ -9,7 +9,7 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core import audit
@@ -57,3 +57,41 @@ def provision_personal_space(db: Session, user: User) -> Member:
     db.refresh(user)
     audit.record(db, action="personal_space.create", entity_type="gym", entity_id=gym.id, actor_user_id=user.id, gym_id=gym.id)
     return member
+
+
+# Tablas con (gym_id, member_id) del socio: se reasignan al nuevo gimnasio y a su nueva ficha.
+_MEMBER_TABLES = ("sport_profiles", "workout_plans", "workout_logs", "personal_records", "recommendations", "body_measurements",
+                  "recovery_checkins", "health_samples", "health_sync_consents", "nutrition_targets")
+# Hijas que solo tienen gym_id (cuelgan de las anteriores): todo lo que hay en el espacio personal es de esa persona.
+_GYM_ONLY_TABLES = ("workout_sessions", "workout_exercises", "exercise_logs", "sets")
+_MEMBER_PROFILE_FIELDS = ("sex", "birth_date", "photo_path", "phone")
+
+
+def migrate_personal_space(db: Session, user: User, new_member: Member) -> dict[str, int]:
+    """Lleva el historial de la persona de su espacio personal al gimnasio al que se une. No hace commit.
+
+    Reasigna (no copia) las filas, así que nada se duplica ni se pierde; luego cierra el espacio personal. Es
+    deliberadamente tonta: solo cambia `gym_id` / `member_id`, sin recalcular nada. Devuelve cuántas filas movió por tabla."""
+    old_gym = user.gym
+    if old_gym is None or old_gym.kind != "personal":
+        return {}
+    old_member = db.scalar(select(Member).where(Member.user_id == user.id, Member.gym_id == old_gym.id, Member.deleted_at.is_(None)))
+    if old_member is None:
+        return {}
+    moved: dict[str, int] = {}
+    p = {"og": old_gym.id, "ng": new_member.gym_id, "om": old_member.id, "nm": new_member.id}
+    for t in _MEMBER_TABLES:  # nombres fijos de este módulo (no entrada de usuario)
+        moved[t] = db.execute(text(f"UPDATE {t} SET gym_id = :ng, member_id = :nm WHERE member_id = :om AND gym_id = :og"), p).rowcount
+    for t in _GYM_ONLY_TABLES:
+        moved[t] = db.execute(text(f"UPDATE {t} SET gym_id = :ng WHERE gym_id = :og"), p).rowcount
+    # Ejercicios propios del espacio personal (hoy no se pueden crear, pero si los hubiera, no se pierden ni chocan por slug)
+    moved["exercises"] = db.execute(text("UPDATE exercises SET gym_id = :ng, slug = slug || '-' || left(id::text, 6) WHERE gym_id = :og"), p).rowcount
+    for f in _MEMBER_PROFILE_FIELDS:  # datos de la ficha que el alta en el gimnasio no pedía
+        if getattr(new_member, f) in (None, ""):
+            setattr(new_member, f, getattr(old_member, f))
+    old_member.deleted_at, old_member.user_id, old_member.status = datetime.now(UTC), None, "inactive"
+    old_gym.is_active = False
+    db.flush()
+    audit.record(db, action="personal_space.migrated", entity_type="member", entity_id=new_member.id, actor_user_id=user.id,
+                 gym_id=new_member.gym_id, details={"rows": sum(moved.values()), "from_gym": str(old_gym.id)})
+    return moved

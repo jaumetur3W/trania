@@ -16,7 +16,8 @@ export default function JoinGym() {
   const plans = useApi<PlanCard[]>(gym ? `/onboarding/gyms/${gym.id}/plans` : null);
   const act = useAction();
   const nav = useNavigate();
-  const { refreshMe } = useAuth();
+  const { me, refreshMe } = useAuth();
+  const fromPersonal = me?.account_type === "personal"; // ya entrena por su cuenta: se lleva su historial al gimnasio
   const startAlone = async () => {
     if (await act.run(async () => { await http.post("/me/personal/activate"); await refreshMe(); })) nav("/");
   };
@@ -31,15 +32,21 @@ export default function JoinGym() {
   return (
     <>
       <PageHead title="Únete a un gimnasio" subtitle="Elige tu gimnasio y tu tarifa. Serás socio en cuanto se confirme el pago." />
-      <Card title="¿No tienes gimnasio?">
+      {fromPersonal && (
+        <Alert tone="info">
+          Tu historial se viene contigo: rutinas, entrenos, marcas, medidas y datos de salud pasarán al gimnasio cuando se confirme el pago,
+          y tu espacio personal se cerrará. Hasta entonces sigues entrenando como hasta ahora.
+        </Alert>
+      )}
+      {!fromPersonal && <Card title="¿No tienes gimnasio?">
         <div className="row between" style={{ alignItems: "center", flexWrap: "wrap", gap: "var(--space-3)" }}>
           <p className="muted" style={{ margin: 0 }}>
             Entrena por tu cuenta: rutinas inteligentes, registro de series, progreso y recuperación, sin gimnasio vinculado.
           </p>
           <Button onClick={() => void startAlone()} disabled={act.busy}>Entrenar sin gimnasio</Button>
         </div>
-      </Card>
-      <Card title="Asistente de configuración inicial">
+      </Card>}
+      {!fromPersonal && <Card title="Asistente de configuración inicial">
         <div className="row between" style={{ alignItems: "center" }}>
           <p className="muted" style={{ margin: 0 }}>
             ¿Prefieres configurar tu cuenta paso a paso con el asistente guiado (membresía, foto de perfil y medidas corporales)?
@@ -48,7 +55,7 @@ export default function JoinGym() {
             Abrir asistente guiado
           </Button>
         </div>
-      </Card>
+      </Card>}
       {act.error && <Alert tone="danger">{act.error}</Alert>}
       {!gym ? (
         <>

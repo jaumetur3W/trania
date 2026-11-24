@@ -127,10 +127,13 @@ def uuid_of(s):
     return uuid.UUID(s)
 
 
-def test_personal_user_cannot_join_a_gym_afterwards_yet(client, auth, make_gym, make_user):
+def test_personal_user_can_start_joining_a_gym_but_staff_cannot(client, auth, make_gym, make_user):
+    """Antes era una limitación («aún no»); ahora quien entrena por su cuenta puede unirse y se lleva su historial
+    (ver test_onboarding.py). El personal de un gimnasio sigue sin poder usar este flujo."""
     gym = make_gym()
     ha = auth(make_user("admin@example.com", Role.ADMIN, gym).email)
     plan = client.post("/plans", json={"name": "Mensual", "price_cents": 3000, "duration_days": 30}, headers=ha).json()
     _, h = register(client, auth)
     r = client.post("/onboarding/join", json={"gym_id": str(gym.id), "plan_id": plan["id"]}, headers=h)
-    assert r.status_code == 403
+    assert r.status_code == 201
+    assert client.post("/onboarding/join", json={"gym_id": str(gym.id), "plan_id": plan["id"]}, headers=ha).status_code == 403

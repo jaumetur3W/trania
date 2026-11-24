@@ -22,7 +22,10 @@ router = APIRouter(prefix="/onboarding", tags=["onboarding"])
 
 
 def unaffiliated(user: CurrentUser):
-    if user.gym_id is not None or role_of(user) is not Role.MEMBER:
+    """Pueden unirse a un gimnasio quienes no tienen ninguno y quienes entrenan por su cuenta (espacio personal):
+    estos últimos llevan su historial al gimnasio al confirmarse el pago (ver personal.service.migrate_personal_space)."""
+    personal = user.gym is not None and user.gym.kind == "personal"
+    if (user.gym_id is not None and not personal) or role_of(user) is not Role.MEMBER:
         raise HTTPException(403, "Solo disponible para usuarios que aún no pertenecen a un gimnasio")
     return user
 
@@ -73,7 +76,9 @@ def join(body: JoinIn, request: Request, db: DbSession, user=Depends(unaffiliate
     if (gym is None or not gym.is_active or gym.kind != "gym" or plan is None or plan.gym_id != gym.id or not plan.is_active
             or plan.category != "access" or plan.price_cents <= 0):
         raise HTTPException(404, "Gimnasio o tarifa no encontrados")
-    member = db.scalar(select(Member).where(Member.user_id == user.id, Member.deleted_at.is_(None)))
+    # Su ficha en un gimnasio (la del espacio personal no cuenta: se migrará al pagar)
+    member = db.scalar(select(Member).join(Gym, Gym.id == Member.gym_id)
+                       .where(Member.user_id == user.id, Member.deleted_at.is_(None), Gym.kind == "gym"))
     if member is None:
         member = Member(gym_id=gym.id, user_id=user.id, first_name=user.first_name, last_name=user.last_name,
                         email=user.email, phone=user.phone, status="inactive", access_code=new_access_code())

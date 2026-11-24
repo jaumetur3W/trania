@@ -158,6 +158,12 @@ class SportProfileOut(BaseModel):
     updated_at: datetime
 
 
+class ReorderIn(BaseModel):
+    """Nuevo orden de los días de la rutina: todos los ids de sus sesiones, sin repetir ni faltar ninguno."""
+
+    session_ids: list[uuid.UUID] = Field(min_length=1, max_length=14)
+
+
 class GenerateIn(BaseModel):
     name: str | None = Field(None, min_length=2, max_length=150)
 

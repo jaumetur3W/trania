@@ -18,7 +18,7 @@ import {
 } from "../ui";
 import { Screen } from "../ui/Screen";
 import { useSession, useUser } from "../session";
-import { useLoad } from "../lib/useLoad";
+import { useAction, useLoad } from "../lib/useLoad";
 import { currentMembership, daysLeft, elapsedDays, totalDays } from "../lib/membership";
 import { dateFmt, dateTimeFmt } from "../lib/format";
 import { CATEGORY } from "../lib/labels";
@@ -26,6 +26,8 @@ import { useBrand } from "../brand";
 import { color, radius, space } from "../theme/tokens";
 import { fontFamily } from "../theme/typography";
 import { RecoveryCard, RecoveryModal } from "./RecoveryModal";
+import { SessionCard } from "./Train";
+import { pickNextSession } from "../lib/nextSession";
 
 interface QuickAction {
   label: string;
@@ -52,6 +54,10 @@ export function HomeScreen() {
   const recovery = useLoad(() => api.dailyCheckin(), [api]);
   const currentWorkout = useLoad(() => api.currentWorkout(), [api]);
   const workoutPlans = useLoad(() => api.workoutPlans(), [api]);
+  const activePlanId = workoutPlans.data?.find((p) => p.status === "active")?.id;
+  const activePlanFull = useLoad(async () => (activePlanId ? api.workoutPlan(activePlanId) : null), [api, activePlanId]);
+  const history = useLoad(() => api.workoutHistory(60), [api]);
+  const startAct = useAction();
 
   const [showRecoveryModal, setShowRecoveryModal] = useState(false);
 
@@ -86,6 +92,8 @@ export function HomeScreen() {
       recovery.reload(),
       currentWorkout.reload(),
       workoutPlans.reload(),
+      activePlanFull.reload(),
+      history.reload(),
     ]);
   };
 
@@ -145,22 +153,36 @@ export function HomeScreen() {
           </View>
         </Card>
       ) : activePlan ? (
-        <Card
-          title="Tu próximo entrenamiento"
-          action={
-            <Button size="sm" variant="ghost" onPress={() => nav.navigate("Entrenar")}>
-              Ver rutina
-            </Button>
+        (() => {
+          const next = pickNextSession(activePlanFull.data, history.data ?? []);
+          if (!next) {
+            return activePlanFull.loading || history.loading ? <Loading /> : (
+              <Card title="Entrenamiento de hoy">
+                <Muted>Tu rutina «{activePlan.name}» está lista. Ábrela en Entrenar para empezar.</Muted>
+                <Button size="md" icon="play" onPress={() => nav.navigate("Entrenar")}>Ir al entrenamiento</Button>
+              </Card>
+            );
           }
-        >
-          <View style={{ gap: space[2] }}>
-            <Heading level={3}>{activePlan.name}</Heading>
-            <Muted>Generada con TranIA Intelligence. Lista para entrenar.</Muted>
-            <Button size="md" icon="play" onPress={() => nav.navigate("Entrenar")}>
-              Ir al entrenamiento
-            </Button>
-          </View>
-        </Card>
+          return (
+            <View style={{ gap: space[2] }}>
+              <Muted>{next.trainedToday ? "Hoy ya has entrenado. Esto es lo que toca después." : activePlan.name}</Muted>
+              <SessionCard
+                s={next.session}
+                title={`${next.trainedToday ? "Tu siguiente sesión" : "Entrenamiento de hoy"} · ${next.session.name}`}
+                startLabel={next.trainedToday ? "Empezar la siguiente" : "Comenzar sesión"}
+                busy={startAct.busy}
+                onStart={() => {
+                  void startAct.run(async () => {
+                    await api.startWorkout(next.session.id);
+                    await currentWorkout.reload();
+                    nav.navigate("Entrenar");
+                  });
+                }}
+              />
+              {startAct.error ? <Alert tone="danger">{startAct.error}</Alert> : null}
+            </View>
+          );
+        })()
       ) : null}
 
       {/* 3. ESTADO DE MEMBRESÍA (solo con gimnasio) */}

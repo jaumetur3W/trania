@@ -21,6 +21,7 @@ import { GOALS, JOINTS, LEVELS } from "../lib/labels";
 import { useBrand } from "../brand";
 import { color, space } from "../theme/tokens";
 import { SubscriptionsView } from "./Subscriptions";
+import { HealthSyncCard } from "./HealthSync";
 
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
@@ -167,6 +168,7 @@ export function ProfileScreen() {
               </Muted>
             </Card>
           )}
+          {sp && <HealthSyncCard />}
         </View>
       )}
     </Screen>

@@ -38,12 +38,13 @@ describe("Sesión de entrenamiento", () => {
     });
     renderRunner();
     expect(await screen.findByText("Press de banca con barra")).toBeInTheDocument();
-    expect(screen.getByText(/Última vez/)).toHaveTextContent("40×10");
+    expect(screen.getByText("40×10")).toBeInTheDocument();                           // columna «Anterior» de la serie 1
     expect(screen.getByText(/Recomendación aceptada/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Peso")).toHaveValue("42.5");                      // la carga sugerida
-    await userEvent.click(screen.getByRole("button", { name: "Más Peso" }));
-    expect(screen.getByLabelText("Peso")).toHaveValue("45");
-    await userEvent.click(screen.getByRole("button", { name: /registrar serie/i }));
+    expect(screen.getAllByRole("row")).toHaveLength(1 + 3);                          // cabecera + 3 series objetivo
+    expect(screen.getByLabelText("Peso serie 1")).toHaveValue("42.5");               // la carga sugerida
+    await userEvent.clear(screen.getByLabelText("Peso serie 1"));
+    await userEvent.type(screen.getByLabelText("Peso serie 1"), "45");
+    await userEvent.click(screen.getByRole("button", { name: "Registrar serie 1" }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0].body).toMatchObject({ reps: 10, weight_kg: 45, rir: 2, is_warmup: false });
     expect(await screen.findByText(/nueva marca/i)).toBeInTheDocument();
@@ -73,8 +74,35 @@ describe("Sesión de entrenamiento", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((_u, init) => init?.method === "POST" ? json({ detail: "La sesión ya está cerrada" }, 409) : json({ ...base, exercises: [exLog()] }));
     renderRunner();
     await screen.findByText("Press de banca con barra");
-    await userEvent.click(screen.getByRole("button", { name: /registrar serie/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Registrar serie 1" }));
     expect(await screen.findByText("La sesión ya está cerrada")).toBeInTheDocument();
+  });
+
+  it("una serie marcada como calentamiento se envía sin RIR, y se puede añadir y deshacer", async () => {
+    const posts: Record<string, unknown>[] = []; const dels: string[] = [];
+    let sets: unknown[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
+      const u = String(url);
+      if (init?.method === "POST" && u.includes("/sets")) {
+        const b = JSON.parse(String(init.body)); posts.push(b);
+        sets = [{ id: "s1", set_number: 1, reps: b.reps, weight_kg: b.weight_kg, rir: b.rir, rpe: null, is_warmup: b.is_warmup, new_records: [] }];
+        return json({ ...(sets[0] as object) }, 201);
+      }
+      if (init?.method === "DELETE") { dels.push(u); sets = []; return Promise.resolve(new Response(null, { status: 204 })); }
+      return json({ ...base, exercises: [exLog(sets)] });
+    });
+    renderRunner();
+    await screen.findByText("Press de banca con barra");
+    await userEvent.click(screen.getByRole("button", { name: "Serie 1: normal" }));       // tocar el nº → calentamiento
+    expect(screen.queryByLabelText("RIR serie 1")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Registrar serie 1" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({ is_warmup: true, rir: null });
+    await userEvent.click(await screen.findByRole("button", { name: "Deshacer serie 1" }));
+    await waitFor(() => expect(dels).toHaveLength(1));
+    const rows = screen.getAllByRole("row").length;
+    await userEvent.click(screen.getByRole("button", { name: /añadir serie/i }));
+    expect(screen.getAllByRole("row")).toHaveLength(rows + 1);
   });
 });
 

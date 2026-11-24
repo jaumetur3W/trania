@@ -59,7 +59,7 @@ export function ProfileForm({ base, profile, onSaved }: { base: string; profile:
       </div>
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="muted" style={{ fontSize: ".85rem", marginBottom: 6 }}>Material disponible</legend>{chips("equipment", EQUIPMENT)}</fieldset>
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend className="muted" style={{ fontSize: ".85rem", marginBottom: 6 }}>Zonas con molestias o limitaciones (se evitarán ejercicios que las carguen)</legend>{chips("limitations", JOINTS)}</fieldset>
-      <Field label="Notas sobre limitaciones"><Input value={f.limitations_note} onChange={(e) => setF({ ...f, limitations_note: e.target.value })} /></Field>
+      <Field label="Notas sobre limitaciones (TranIA lee rodilla, hombro, lumbar, codo, muñeca, cadera, cuello…)"><Input maxLength={500} value={f.limitations_note} onChange={(e) => setF({ ...f, limitations_note: e.target.value })} /></Field>
       <Field label="Historial deportivo"><Textarea value={f.sports_history} onChange={(e) => setF({ ...f, sports_history: e.target.value })} /></Field>
       <label className="row"><input type="checkbox" required checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} />
         <span>Consiento el tratamiento de mis datos de salud (peso, altura, limitaciones) para personalizar mi entrenamiento.</span></label>
@@ -244,9 +244,36 @@ function ExplainRoutineModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Genera la rutina; si ya hay una activa, pide confirmación antes de reemplazarla. */
+export function RegenerateButton({ active, busy, label, onConfirm }: { active: boolean; busy: boolean; label: string; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Button icon="activity" disabled={busy} onClick={() => (active ? setAsking(true) : onConfirm())}>{label}</Button>
+      {asking && (
+        <Modal title="¿Seguro que quieres regenerar tu rutina?" onClose={() => setAsking(false)}>
+          <p style={{ margin: 0 }}>Se reemplazará tu rutina actual por una nueva y la actual quedará archivada. <strong>Tus registros de entrenamiento no se borran</strong>: el historial, las marcas y tus medidas se conservan.</p>
+          <div className="row" style={{ justifyContent: "flex-end", marginTop: "var(--space-4)" }}>
+            <Button variant="ghost" onClick={() => setAsking(false)}>Cancelar</Button>
+            <Button onClick={() => { setAsking(false); onConfirm(); }}>Sí, regenerar</Button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
 /** Rutina completa con las sesiones, series y justificación de las decisiones. */
-export function PlanView({ plan, onStart }: { plan: WorkoutPlan; onStart?: (s: PlanSession) => void }) {
+export function PlanView({ plan, onStart, onChanged }: { plan: WorkoutPlan; onStart?: (s: PlanSession) => void; onChanged?: () => void }) {
   const [showMesocycle, setShowMesocycle] = useState(false);
+  const moving = useAction();
+  const canMove = Boolean(onChanged) && plan.status === "active" && plan.sessions.length > 1;
+  /** Reordena los días: intercambia la sesión con su vecina y guarda el nuevo orden completo. */
+  const move = async (i: number, dir: -1 | 1) => {
+    const ids = plan.sessions.map((x) => x.id);
+    [ids[i], ids[i + dir]] = [ids[i + dir], ids[i]];
+    if (await moving.run(() => http.put(`/workout-plans/${plan.id}/sessions/order`, { session_ids: ids }))) onChanged?.();
+  };
   const [showExplain, setShowExplain] = useState(false);
   return (
     <div className="stack">
@@ -265,14 +292,21 @@ export function PlanView({ plan, onStart }: { plan: WorkoutPlan; onStart?: (s: P
           <Badge tone={plan.status === "active" ? "success" : "neutral"}>{plan.status === "active" ? "Activa" : "Archivada"}</Badge>
         </div>
       </div>
+      {moving.error && <Alert tone="danger">{moving.error}</Alert>}
       <div className="grid two">
-        {plan.sessions.map((s) => (
-          <Card key={s.id} title={<>Día {s.day_index} · {s.name}</>} action={<span className="muted num">{s.est_minutes} min</span>}>
+        {plan.sessions.map((s, i) => (
+          <Card key={s.id} title={<>Día {s.day_index} · {s.name}</>} action={<span className="row" style={{ gap: "var(--space-1)", flexWrap: "nowrap" }}>
+            <span className="muted num">{s.est_minutes} min</span>
+            {canMove && <>
+              <Button variant="ghost" size="sm" icon="arrow-up" disabled={moving.busy || i === 0} aria-label={`Subir ${s.name} un día`} onClick={() => move(i, -1)} />
+              <Button variant="ghost" size="sm" icon="arrow-down" disabled={moving.busy || i === plan.sessions.length - 1} aria-label={`Bajar ${s.name} un día`} onClick={() => move(i, 1)} />
+            </>}
+          </span>}>
             {onStart && plan.status === "active" && <Button style={{ marginBottom: "var(--space-3)" }} onClick={() => onStart(s)}>Empezar sesión</Button>}
             <ol style={{ margin: 0, paddingLeft: "1.1rem", display: "grid", gap: "var(--space-3)" }}>
               {s.exercises.map((e) => (
                 <li key={e.id}>
-                  <div className="row between"><strong>{e.exercise_name}</strong><Badge tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>{ROLE[e.role]}</Badge></div>
+                  <div className="row between" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}><strong style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{e.exercise_name}</strong><span style={{ flexShrink: 0, whiteSpace: "nowrap" }}><Badge tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>{ROLE[e.role]}</Badge></span></div>
                   <div className="muted" style={{ fontSize: ".85rem" }}><span className="num" style={{ color: "var(--color-text-primary)" }}>{e.sets} × {e.reps_min === e.reps_max ? e.reps_min : `${e.reps_min}–${e.reps_max}`}</span> · descanso {e.rest_seconds}s · RIR {e.rir_target}</div>
                 </li>))}
             </ol>
@@ -327,10 +361,10 @@ export function MemberTraining() {
       </Card>
       {t.profile.data && !editing && (
         <>
-          <div className="row"><Button icon="activity" disabled={t.act.busy} onClick={t.generate}>{t.active ? "Generar nueva rutina" : "Generar rutina"}</Button>
+          <div className="row"><RegenerateButton active={Boolean(t.active)} busy={t.act.busy} onConfirm={t.generate} label={t.active ? "Generar nueva rutina" : "Generar rutina"} />
             {t.active && <span className="muted">La rutina activa actual se archivará.</span>}</div>
           {t.act.error && <Alert tone="danger">{t.act.error}</Alert>}
-          {t.full.data && <PlanView plan={t.full.data} />}
+          {t.full.data && <PlanView plan={t.full.data} onChanged={t.full.reload} />}
           <ProgressPanel base={`/members/${id}`} canResolve />
         </>
       )}
@@ -398,11 +432,11 @@ export function MyTraining() {
               <AutoregulationCard />
               {next && <WorkoutCard title={next.name} exercises={next.exercises.length} minutes={next.est_minutes} action={<Button size="lg" onClick={() => start(next)}>Empezar sesión</Button>} />}
               <div className="row">
-                <Button icon="activity" disabled={t.act.busy} onClick={t.generate}>{t.active ? "Regenerar mi rutina" : "Generar mi rutina"}</Button>
+                <RegenerateButton active={Boolean(t.active)} busy={t.act.busy} onConfirm={t.generate} label={t.active ? "Regenerar mi rutina" : "Generar mi rutina"} />
                 <Button variant="secondary" icon="edit" onClick={() => setEditing(true)}>Editar perfil deportivo</Button>
               </div>
               {t.act.error && <Alert tone="danger">{t.act.error}</Alert>}
-              {plan && <PlanView plan={plan} onStart={start} />}
+              {plan && <PlanView plan={plan} onStart={start} onChanged={t.full.reload} />}
               {!plan && !t.plans.loading && <Alert tone="info">Aún no tienes rutina. Genera la primera con el botón de arriba.</Alert>}
             </>
           )}

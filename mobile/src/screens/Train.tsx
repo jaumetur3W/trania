@@ -12,6 +12,7 @@ import {
   Heading,
   Input,
   Loading,
+  ModalDialog,
   Muted,
   ProgressBar,
   SegmentedNav,
@@ -128,7 +129,7 @@ function ProfileForm({ profile, onSaved, onCancel }: { profile: SportProfile | n
       <Input label="Peso (kg, opcional)" keyboardType="decimal-pad" value={f.weight_kg} onChangeText={(v) => setF({ ...f, weight_kg: v })} />
       <Field label="Material disponible"><Chips options={EQUIPMENT} value={f.equipment} onToggle={(k) => toggle("equipment", k)} /></Field>
       <Field label="Zonas con molestias o limitaciones"><Chips options={JOINTS} value={f.limitations} onToggle={(k) => toggle("limitations", k)} /></Field>
-      <Input label="Notas sobre limitaciones" value={f.limitations_note} onChangeText={(v) => setF({ ...f, limitations_note: v })} />
+      <Input label="Notas sobre limitaciones" hint="TranIA las lee: rodilla, hombro, lumbar, codo, muñeca, cadera, cuello…" maxLength={500} value={f.limitations_note} onChangeText={(v) => setF({ ...f, limitations_note: v })} />
       <Input label="Historial deportivo" multiline value={f.sports_history} onChangeText={(v) => setF({ ...f, sports_history: v })} />
       <Pressable
         accessibilityRole="checkbox"
@@ -164,15 +165,32 @@ function ProfileForm({ profile, onSaved, onCancel }: { profile: SportProfile | n
 
 const range = (a: number, b: number) => (a === b ? String(a) : `${a}–${b}`);
 
-function SessionCard({ s, onStart }: { s: PlanSession; onStart?: () => void }) {
+export function SessionCard({ s, onStart, title, startLabel = "Comenzar sesión", busy, onMove }: {
+  s: PlanSession; onStart?: () => void; title?: string; startLabel?: string; busy?: boolean;
+  /** Si se pasa, muestra flechas para mover el día; `up`/`down` son false en los extremos. */
+  onMove?: { up: (() => void) | null; down: (() => void) | null };
+}) {
   const { colors } = useBrand();
   return (
-    <Card title={`Día ${s.day_index} · ${s.name}`} action={<Muted>{s.est_minutes} min</Muted>}>
+    <Card title={title ?? `Día ${s.day_index} · ${s.name}`} action={
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
+        <Muted>{s.est_minutes} min</Muted>
+        {onMove ? (
+          <>
+            <Button variant="ghost" size="xs" icon="chevron-up" disabled={!onMove.up || busy} onPress={() => onMove.up?.()} accessibilityLabel={`Subir ${s.name} un día`} />
+            <Button variant="ghost" size="xs" icon="chevron-down" disabled={!onMove.down || busy} onPress={() => onMove.down?.()} accessibilityLabel={`Bajar ${s.name} un día`} />
+          </>
+        ) : null}
+      </View>
+    }>
       {s.exercises.map((e, i) => (
         <View key={`${e.exercise_name}-${i}`} style={{ gap: 2 }} accessible accessibilityLabel={`${e.exercise_name}, ${e.sets} series de ${range(e.reps_min, e.reps_max)} repeticiones`}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[2], alignItems: "center" }}>
-            <Text style={{ flex: 1, color: colors.text, fontFamily: fontFamily.bodyBold, fontSize: 15 }}>{e.exercise_name}</Text>
-            <Badge tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>{ROLE[e.role] ?? e.role}</Badge>
+          {/* La etiqueta va siempre a la derecha y no se encoge: si algo ocupa dos líneas es el nombre. */}
+          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[2], alignItems: "flex-start" }}>
+            <Text style={{ flex: 1, minWidth: 0, color: colors.text, fontFamily: fontFamily.bodyBold, fontSize: 15 }}>{e.exercise_name}</Text>
+            <View style={{ flexShrink: 0 }}>
+              <Badge tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>{ROLE[e.role] ?? e.role}</Badge>
+            </View>
           </View>
           <Muted>
             <Text style={{ color: colors.text, fontFamily: fontFamily.heading }}>{e.sets} × {range(e.reps_min, e.reps_max)}</Text> · descanso {e.rest_seconds}s · RIR {e.rir_target}
@@ -180,16 +198,46 @@ function SessionCard({ s, onStart }: { s: PlanSession; onStart?: () => void }) {
         </View>
       ))}
       {onStart ? (
-        <Button size="md" icon="play" onPress={onStart} style={{ marginTop: space[2] }}>
-          Comenzar sesión
+        <Button size="md" icon="play" busy={busy} onPress={onStart} style={{ marginTop: space[2] }}>
+          {startLabel}
         </Button>
       ) : null}
     </Card>
   );
 }
 
-export function PlanView({ plan, onStartSession }: { plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void }) {
+/** Genera la rutina; si ya hay una activa, pide confirmación antes de reemplazarla. */
+export function RegenerateButton({ hasPlan, busy, onConfirm }: { hasPlan: boolean; busy?: boolean; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Button icon="activity" busy={busy} onPress={() => (hasPlan ? setAsking(true) : onConfirm())}>
+        {hasPlan ? "Regenerar mi rutina" : "Generar mi rutina"}
+      </Button>
+      <ModalDialog visible={asking} title="¿Seguro que quieres regenerar tu rutina?" onClose={() => setAsking(false)}>
+        <Muted>
+          Se reemplazará tu rutina actual por una nueva y la actual quedará archivada. Tus registros de entrenamiento no se borran:
+          el historial, las marcas y tus medidas se conservan.
+        </Muted>
+        <Button onPress={() => { setAsking(false); onConfirm(); }}>Sí, regenerar</Button>
+        <Button variant="ghost" onPress={() => setAsking(false)}>Cancelar</Button>
+      </ModalDialog>
+    </>
+  );
+}
+
+export function PlanView({ plan, onStartSession, onReorder }: {
+  plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void;
+  /** Recibe el nuevo orden completo de ids de sesión. Solo se ofrece en rutinas activas con más de un día. */
+  onReorder?: (sessionIds: string[]) => void;
+}) {
   const { colors } = useBrand();
+  const swap = (i: number, d: -1 | 1) => () => {
+    const ids = plan.sessions.map((x) => x.id ?? "");
+    [ids[i], ids[i + d]] = [ids[i + d]!, ids[i]!];
+    onReorder?.(ids);
+  };
+  const canMove = Boolean(onReorder) && plan.status === "active" && plan.sessions.length > 1;
 
   return (
     <View style={{ gap: space[4] }}>
@@ -200,11 +248,12 @@ export function PlanView({ plan, onStartSession }: { plan: WorkoutPlan; onStartS
         </View>
         <Badge tone={plan.status === "active" ? "success" : "neutral"}>{plan.status === "active" ? "Activa" : "Archivada"}</Badge>
       </View>
-      {plan.sessions.map((s) => (
+      {plan.sessions.map((s, i) => (
         <SessionCard
-          key={s.day_index}
+          key={s.id ?? s.day_index}
           s={s}
           onStart={onStartSession ? () => onStartSession(s) : undefined}
+          onMove={canMove ? { up: i > 0 ? swap(i, -1) : null, down: i < plan.sessions.length - 1 ? swap(i, 1) : null } : undefined}
         />
       ))}
       <Card title="Series semanales por músculo">
@@ -347,6 +396,10 @@ export function TrainScreen() {
     }
   };
 
+  const reorder = async (ids: string[]) => {
+    if (plan && (await act.run(() => api.reorderPlanSessions(plan.id, ids)))) await full.reload();
+  };
+
   /** Entrenamiento libre (ad-hoc): sin rutina ni mesociclo; las series y los PRs se guardan igual. */
   const startFree = async () => {
     let created: WorkoutLog | null = null;
@@ -440,9 +493,7 @@ export function TrainScreen() {
                     <StatCard label="Limitaciones" value={p.limitations.length || "—"} hint={p.limitations.map((l) => JOINTS[l] ?? l).join(", ") || undefined} />
                   </View>
 
-                  <Button icon="activity" busy={act.busy} onPress={() => void generate()}>
-                    {plan ? "Regenerar mi rutina" : "Generar mi rutina"}
-                  </Button>
+                  <RegenerateButton hasPlan={Boolean(plan)} busy={act.busy} onConfirm={() => void generate()} />
                   <Button variant="secondary" icon="edit-2" onPress={() => setEditing(true)}>
                     Editar perfil
                   </Button>
@@ -453,7 +504,7 @@ export function TrainScreen() {
                   {full.loading && !plan && activeId ? (
                     <Loading />
                   ) : plan ? (
-                    <PlanView plan={plan} onStartSession={startSession} />
+                    <PlanView plan={plan} onStartSession={startSession} onReorder={reorder} />
                   ) : (
                     <Card><Empty icon="clipboard">Aún no tienes rutina. Genera la primera con el botón de arriba.</Empty></Card>
                   )}

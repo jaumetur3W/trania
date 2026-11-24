@@ -1,8 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MyTraining, PlanView, ProfileForm } from "./Training";
+import { MyTraining, PlanView, ProfileForm, RegenerateButton } from "./Training";
 
 const json = (b: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status }));
 const plan = {
@@ -62,5 +62,55 @@ describe("Entrenamiento", () => {
     render(<MemoryRouter><MyTraining /></MemoryRouter>);
     expect(await screen.findByText("Cuerpo completo A", { selector: "h3" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /regenerar mi rutina/i })).toBeInTheDocument();
+  });
+});
+
+describe("reordenar días de la rutina", () => {
+  it("sube un día: envía el orden completo con los dos intercambiados y recarga", async () => {
+    const calls: { url: string; body: { session_ids: string[] } }[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
+      if (init?.method === "PUT") { calls.push({ url: String(url), body: JSON.parse(String(init.body)) }); return Promise.resolve(new Response("{}", { status: 200 })); }
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    });
+    const onChanged = vi.fn();
+    const mk = (n: number) => ({ id: `s${n}`, day_index: n, name: `Sesión ${n}`, focus: [], est_minutes: 50, status: "planned", exercises: [] });
+    const plan = { id: "p1", name: "Plan", goal: "hypertrophy", status: "active", created_at: "2026-11-01T00:00:00Z", generator_version: "rules-1.1", rationale: [], warnings: [], weekly_sets: {}, params: {}, sessions: [mk(1), mk(2), mk(3)] };
+    render(<MemoryRouter><PlanView plan={plan as never} onChanged={onChanged} /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: "Subir Sesión 1 un día" })).toBeDisabled();            // la primera no sube
+    expect(screen.getByRole("button", { name: "Bajar Sesión 3 un día" })).toBeDisabled();            // la última no baja
+    await userEvent.click(screen.getByRole("button", { name: "Subir Sesión 3 un día" }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(calls[0].url).toContain("/workout-plans/p1/sessions/order");
+    expect(calls[0].body.session_ids).toEqual(["s1", "s3", "s2"]);
+  });
+  it("una rutina archivada o sin onChanged no muestra los botones", () => {
+    const mk = (n: number) => ({ id: `s${n}`, day_index: n, name: `Sesión ${n}`, focus: [], est_minutes: 50, status: "planned", exercises: [] });
+    const base = { id: "p1", name: "Plan", goal: "hypertrophy", created_at: "2026-11-01T00:00:00Z", generator_version: "x", rationale: [], warnings: [], weekly_sets: {}, params: {}, sessions: [mk(1), mk(2)] };
+    const { rerender } = render(<MemoryRouter><PlanView plan={{ ...base, status: "archived" } as never} onChanged={() => {}} /></MemoryRouter>);
+    expect(screen.queryByRole("button", { name: /Subir/ })).not.toBeInTheDocument();
+    rerender(<MemoryRouter><PlanView plan={{ ...base, status: "active" } as never} /></MemoryRouter>);
+    expect(screen.queryByRole("button", { name: /Subir/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("regenerar rutina", () => {
+  it("sin rutina activa genera directamente", async () => {
+    const go = vi.fn();
+    render(<RegenerateButton active={false} busy={false} label="Generar rutina" onConfirm={go} />);
+    await userEvent.click(screen.getByRole("button", { name: "Generar rutina" }));
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+  it("con rutina activa pregunta, explica que no se borran los registros y solo regenera al confirmar", async () => {
+    const go = vi.fn();
+    render(<RegenerateButton active busy={false} label="Regenerar mi rutina" onConfirm={go} />);
+    await userEvent.click(screen.getByRole("button", { name: "Regenerar mi rutina" }));
+    expect(go).not.toHaveBeenCalled();
+    expect(screen.getByText(/Tus registros de entrenamiento no se borran/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(go).not.toHaveBeenCalled();
+    expect(screen.queryByText(/no se borran/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Regenerar mi rutina" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sí, regenerar" }));
+    expect(go).toHaveBeenCalledTimes(1);
   });
 });

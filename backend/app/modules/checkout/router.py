@@ -57,8 +57,15 @@ def fulfill(db, c: CheckoutSession, *, reference: str | None, amount_cents: int 
     member = db.get(Member, c.member_id)
     if member.status == "inactive" and member.user_id is not None:  # alta autónoma: el pago confirma la unión al gimnasio
         owner = db.get(User, member.user_id)
-        if owner.gym_id is None:
+        from_personal = owner.gym_id is not None and owner.gym is not None and owner.gym.kind == "personal"
+        if owner.gym_id is None or from_personal:
+            if from_personal:  # su historial (entrenos, medidas, salud…) se va con él al gimnasio
+                from app.modules.personal.service import migrate_personal_space
+
+                migrate_personal_space(db, owner, member)
             owner.gym_id, member.status, member.joined_at = c.gym_id, "active", date.today()
+            db.flush()
+            db.refresh(owner)
             audit.record(db, action="member.self_joined", entity_type="member", entity_id=member.id,
                          actor_user_id=owner.id, gym_id=c.gym_id)
     today = date.today()
@@ -170,9 +177,11 @@ def start_checkout(body: CheckoutIn, db: DbSession, user: User = Depends(require
 
 
 def _mine(db, user: User, checkout_id: uuid.UUID) -> CheckoutSession:
-    member = member_of(db, user)
     c = db.get(CheckoutSession, checkout_id)
-    if member is None or c is None or c.member_id != member.id:
+    # La ficha del pago puede ser la de OTRO gimnasio (quien entrena por su cuenta se está uniendo a uno): se comprueba
+    # que la ficha es suya, no que sea la de su gimnasio actual.
+    member = db.get(Member, c.member_id) if c is not None else None
+    if member is None or member.user_id != user.id or member.deleted_at is not None:
         raise HTTPException(404, "Compra no encontrada")
     return c
 

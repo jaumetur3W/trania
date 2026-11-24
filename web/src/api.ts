@@ -546,7 +546,7 @@ export interface WorkoutLogData {
   id: string; session_name: string; status: "in_progress" | "completed" | "abandoned"; started_at: string; finished_at: string | null;
   feeling: number | null; exercises: ExerciseLog[]; recommendations: Recommendation[]; new_records: string[];
 }
-export interface WorkoutSummary { id: string; session_name: string; status: string; started_at: string; finished_at: string | null; feeling: number | null; working_sets: number; volume_kg: number }
+export interface WorkoutSummary { id: string; session_id?: string | null; session_name: string; status: string; started_at: string; finished_at: string | null; feeling: number | null; working_sets: number; volume_kg: number }
 export interface RecordRow { exercise_id: string; exercise_name: string; kind: string; value: number; reps: number; weight_kg: number; achieved_at: string }
 export interface ProgressPointData { on: string; top_weight_kg: number; est_1rm: number | null; volume_kg: number; working_sets: number }
 

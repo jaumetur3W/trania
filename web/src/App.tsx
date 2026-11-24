@@ -144,6 +144,7 @@ export default function App() {
           <Route path="/body" element={<ProgressPage />} />
           <Route path="/wellness" element={<ProgressPage />} />
           <Route path="/profile" element={<MemberProfile />} />
+          {me.account_type === "personal" && <Route path="/join" element={<JoinGym />} />}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         {showUserWizard && (
