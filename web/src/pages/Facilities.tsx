@@ -72,10 +72,11 @@ export default function Facilities() {
   });
   const ev = async (id: string, kind: string) => { if (await act.run(() => http.post(`/equipment/${id}/events`, { kind }))) eq.reload(); };
   const manage = can("facilities:manage");
+  const manageEq = can("equipment:manage");
   return (
     <>
       <PageHead title="Instalaciones" subtitle="Salas y equipamiento"
-        action={manage && <div className="row"><Button variant="secondary" onClick={() => setModal("room")}>Nueva sala</Button><Button icon="plus" onClick={() => setModal("eq")}>Nuevo equipo</Button></div>} />
+        action={(manage || manageEq) && <div className="row">{manage && <Button variant="secondary" onClick={() => setModal("room")}>Nueva sala</Button>}{manageEq && <Button icon="plus" onClick={() => setModal("eq")}>Nuevo equipo</Button>}</div>} />
       <Loading error={eq.error} loading={eq.loading} />
       {act.error && <Alert tone="danger">{act.error}</Alert>}
       <Card title="Salas" flush>{rooms.data && <Table rows={rooms.data} rowKey={(r) => r.id} empty="Sin salas" columns={[
@@ -99,11 +100,11 @@ export default function Facilities() {
             <Button variant="ghost" onClick={() => setEquipmentFilters({ name: "", category: "", roomId: "" })}>Limpiar filtros</Button>}
         </div>
         {eq.data && <Table rows={filteredEquipment} rowKey={(e) => e.id} empty="No hay material que coincida con los filtros" columns={[
-        { header: "Equipo", cell: (e) => <div className="row"><strong>{e.name}</strong>{manage && <Button size="sm" variant="ghost" icon="edit" aria-label={`Editar nombre de ${e.name}`} onClick={() => setRenaming({ kind: "equipment", id: e.id, name: e.name })} />}</div> },
+        { header: "Equipo", cell: (e) => <div className="row"><strong>{e.name}</strong>{manageEq && <Button size="sm" variant="ghost" icon="edit" aria-label={`Editar nombre de ${e.name}`} onClick={() => setRenaming({ kind: "equipment", id: e.id, name: e.name })} />}</div> },
         { header: "Tipo", cell: (e) => CATS[e.category as keyof typeof CATS] },
         { header: "Sala", cell: (e) => room(e.room_id) },
         { header: "Estado", cell: (e) => { const [t, l] = ST[e.status as keyof typeof ST]; return <Badge tone={t}>{l}</Badge>; } },
-        { header: "", cell: (e) => manage && (
+        { header: "", cell: (e) => manageEq && (
           <div className="row" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
             {e.status === "available" ? <><Button size="sm" variant="danger" onClick={() => ev(e.id, "breakdown")}>Avería</Button><Button size="sm" variant="secondary" onClick={() => ev(e.id, "maintenance")}>Mantenimiento</Button></> : <Button size="sm" onClick={() => ev(e.id, "repaired")}>Marcar reparado</Button>}
           </div>) },

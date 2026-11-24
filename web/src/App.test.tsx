@@ -114,7 +114,7 @@ describe("App", () => {
   });
 
   it("filtra el material por nombre, tipo y sala de forma combinada", async () => {
-    const adminWithFacilities = { ...admin, permissions: ["facilities:manage"] };
+    const adminWithFacilities = { ...admin, permissions: ["facilities:manage", "equipment:manage"] };
     sessionStorage.setItem("trania.token", "existing-token");
     vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
       const u = String(url);
