@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 64" role="img" aria-label="TranIA Gym">
+  <rect x="1" y="1" width="62" height="62" rx="16" fill="#101418" stroke="#2A3A47" stroke-width="2"/>
+  <!-- Barra de pesas en forma de T: discos en los extremos y eje central -->
+  <rect x="8" y="18" width="7" height="22" rx="2.5" fill="#27B5E8"/>
+  <rect x="49" y="18" width="7" height="22" rx="2.5" fill="#27B5E8"/>
+  <rect x="14" y="27" width="36" height="6" rx="2" fill="#B7F529"/>
+  <rect x="28" y="33" width="8" height="15" rx="2" fill="#B7F529"/>
+  <circle cx="47" cy="14" r="3" fill="#B7F529"/>
+  <text x="76" y="46" font-family="'Space Grotesk', Arial, Helvetica, sans-serif" font-size="38" font-weight="700" letter-spacing="-0.6"><tspan fill="#F4F7F8">Tran</tspan><tspan fill="#B7F529">IA</tspan></text>
+</svg>
