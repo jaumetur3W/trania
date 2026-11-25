@@ -18,9 +18,6 @@ jobs:
   deploy-frontend:
     name: Frontend → /var/www/trania
     runs-on: ubuntu-latest
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      contains(toJson(github.event.commits.*.modified + github.event.commits.*.added), 'web/')
     steps:
       - uses: actions/checkout@v4
 
@@ -52,10 +49,6 @@ jobs:
   deploy-backend:
     name: Backend → reiniciar servicio
     runs-on: ubuntu-latest
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      contains(toJson(github.event.commits.*.modified + github.event.commits.*.added), 'backend/') ||
-      contains(toJson(github.event.commits.*.modified + github.event.commits.*.added), 'engines/')
     steps:
       - uses: actions/checkout@v4
 
