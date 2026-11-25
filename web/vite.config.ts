@@ -2,6 +2,9 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+// Sin @types/node: declaramos solo lo que usamos de process.
+declare const process: { env: Record<string, string | undefined> };
+
 export default defineConfig({
   plugins: [react()],
   base: process.env.VITE_BASE_URL ?? "/",
