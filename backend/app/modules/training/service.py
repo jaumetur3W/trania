@@ -47,6 +47,9 @@ def age_of(member: Member) -> int | None:
 def generate_for_member(db: Session, member: Member, profile: SportProfile, actor_id: uuid.UUID | None,
                         name: str | None = None) -> WorkoutPlan:
     exercises = list(db.scalars(visible_exercises(member.gym_id)))
+    if not exercises:  # no es un problema del perfil del socio: falta cargar el catálogo en el servidor
+        raise HTTPException(503, "El catálogo de ejercicios no está cargado en el servidor. "
+                                 "Avisa al administrador para que lo cargue (python -m app.cli seed-exercises).")
     by_id = {str(e.id): e for e in exercises}
     athlete = AthleteProfile(
         goal=profile.goal, level=profile.experience_level, days_per_week=profile.days_per_week,
