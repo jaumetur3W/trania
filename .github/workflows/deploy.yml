@@ -1,0 +1,76 @@
+name: Deploy TranIA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'backend/**'
+      - 'engines/**'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-trania
+  cancel-in-progress: true
+
+jobs:
+
+  deploy-frontend:
+    name: Frontend → /var/www/trania
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+        working-directory: web
+
+      - name: Build React (base /trania/)
+        run: npm run build
+        working-directory: web
+        env:
+          VITE_BASE_URL: /trania
+
+      - name: Configurar SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VM_SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H ${{ secrets.VM_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Subir dist/ a la VM
+        run: rsync -az --delete web/dist/ ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}:/var/www/trania/
+
+  deploy-backend:
+    name: Backend → reiniciar servicio
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VM_SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H ${{ secrets.VM_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Subir código a la VM
+        run: |
+          rsync -az --delete \
+            --exclude '__pycache__' \
+            --exclude '*.pyc' \
+            --exclude '.venv' \
+            --exclude 'tests/' \
+            backend/ ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}:/opt/trania/backend/
+          rsync -az --delete \
+            --exclude '__pycache__' \
+            --exclude '*.pyc' \
+            engines/ ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}:/opt/trania/engines/
+
+      - name: Reiniciar servicio
+        run: ssh ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }} "sudo systemctl restart trania"
