@@ -35,6 +35,7 @@ jobs:
         working-directory: web
         env:
           VITE_BASE_URL: /trania
+          VITE_API_URL: /trania/api
 
       - name: Configurar SSH
         run: |
