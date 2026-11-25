@@ -13,16 +13,19 @@ from sqlalchemy import select
 from app.core import audit
 from app.core.deps import CurrentUser, DbSession, role_of
 from app.core.permissions import Role
+from app.core.plans_config import get_plan_definition
 from app.models import CheckoutSession, Gym, Member, MembershipPlan, Payment
 from app.modules.checkout.providers import CheckoutProvider, get_provider
 from app.modules.checkout.router import CheckoutOut, create_checkout
 from app.modules.members.router import new_access_code
+from app.modules.personal.service import is_personal_space
 
 router = APIRouter(prefix="/onboarding", tags=["onboarding"])
 
 
 def unaffiliated(user: CurrentUser):
-    if user.gym_id is not None or role_of(user) is not Role.MEMBER:
+    """Sin gimnasio, o entrenando por su cuenta en su espacio personal (puede unirse a un gimnasio cuando quiera)."""
+    if role_of(user) is not Role.MEMBER or not (user.gym_id is None or is_personal_space(user)):
         raise HTTPException(403, "Solo disponible para usuarios que aún no pertenecen a un gimnasio")
     return user
 
@@ -31,6 +34,8 @@ class GymCard(BaseModel):
     id: uuid.UUID
     name: str
     city: str | None
+    # El plan comercial del gimnasio incluye perfil deportivo y rutinas inteligentes (si no, no podrá generarlas allí)
+    training_included: bool = True
 
 
 class PlanCard(BaseModel):
@@ -49,8 +54,10 @@ class JoinIn(BaseModel):
 
 
 @router.get("/gyms", response_model=list[GymCard])
-def gyms(db: DbSession, _=Depends(unaffiliated)) -> list[Gym]:
-    return list(db.scalars(select(Gym).where(Gym.is_active.is_(True), Gym.kind == "gym").order_by(Gym.name).limit(200)))
+def gyms(db: DbSession, _=Depends(unaffiliated)) -> list[GymCard]:
+    rows = db.scalars(select(Gym).where(Gym.is_active.is_(True), Gym.kind == "gym").order_by(Gym.city, Gym.name).limit(200))
+    return [GymCard(id=g.id, name=g.name, city=g.city,
+                    training_included="intelligence" in get_plan_definition(g.plan_tier).features) for g in rows]
 
 
 @router.get("/gyms/{gym_id}/plans", response_model=list[PlanCard])
@@ -74,7 +81,15 @@ def join(body: JoinIn, request: Request, db: DbSession, user=Depends(unaffiliate
             or plan.category != "access" or plan.price_cents <= 0):
         raise HTTPException(404, "Gimnasio o tarifa no encontrados")
     member = db.scalar(select(Member).where(Member.user_id == user.id, Member.deleted_at.is_(None)))
-    if member is None:
+    if is_personal_space(user):
+        # Conserva su ficha (y todo su historial): pasa al gimnasio cuando se confirma el pago (checkout.fulfill)
+        if member is None or member.status != "active":
+            raise HTTPException(409, "Tu espacio personal no está activo")
+        for old in db.scalars(select(CheckoutSession).where(CheckoutSession.member_id == member.id,
+                                                            CheckoutSession.status == "open")):
+            old.status = "expired"
+            db.get(Payment, old.payment_id).status = "failed"
+    elif member is None:
         member = Member(gym_id=gym.id, user_id=user.id, first_name=user.first_name, last_name=user.last_name,
                         email=user.email, phone=user.phone, status="inactive", access_code=new_access_code())
         db.add(member)

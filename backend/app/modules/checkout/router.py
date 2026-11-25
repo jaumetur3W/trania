@@ -13,6 +13,7 @@ from app.core.tenancy import member_of
 from app.models import CheckoutSession, Gym, GymPlanHistory, GymSaaSInvoice, Member, Membership, MembershipPlan, Payment, User
 from app.modules.checkout.providers import CheckoutProvider, get_provider, verify_stripe_signature
 from app.modules.memberships.logic import end_date_for, has_overlap, latest_end
+from app.modules.personal.service import is_personal_space, move_personal_space_to_gym
 
 router = APIRouter(tags=["checkout"])
 
@@ -61,6 +62,10 @@ def fulfill(db, c: CheckoutSession, *, reference: str | None, amount_cents: int 
             owner.gym_id, member.status, member.joined_at = c.gym_id, "active", date.today()
             audit.record(db, action="member.self_joined", entity_type="member", entity_id=member.id,
                          actor_user_id=owner.id, gym_id=c.gym_id)
+    elif member.user_id is not None and member.gym_id != c.gym_id:  # alta de quien entrenaba en su espacio personal
+        owner = db.get(User, member.user_id)
+        if owner is not None and is_personal_space(owner):
+            move_personal_space_to_gym(db, owner, member, c.gym_id)
     today = date.today()
     for existing in db.scalars(
         select(Membership).where(

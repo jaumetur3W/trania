@@ -22,6 +22,7 @@ import { Screen } from "../ui/Screen";
 import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
 import { dateFmt } from "../lib/format";
+import { WEEKDAYS, reassignWeekday } from "../lib/schedule";
 import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE, ROLE } from "../lib/labels";
 import { useBrand } from "../brand";
 import { color, radius, space } from "../theme/tokens";
@@ -164,10 +165,21 @@ function ProfileForm({ profile, onSaved, onCancel }: { profile: SportProfile | n
 
 const range = (a: number, b: number) => (a === b ? String(a) : `${a}–${b}`);
 
-function SessionCard({ s, onStart }: { s: PlanSession; onStart?: () => void }) {
+function SessionCard({ s, onStart, onChangeDay }: { s: PlanSession; onStart?: () => void; onChangeDay?: (weekday: number | null) => void }) {
   const { colors } = useBrand();
   return (
     <Card title={`Día ${s.day_index} · ${s.name}`} action={<Muted>{s.est_minutes} min</Muted>}>
+      {onChangeDay ? (
+        <View style={{ gap: space[1] }} accessibilityLabel={`Día de la semana de ${s.name}`}>
+          <Muted>Día de la semana</Muted>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[1] }}>
+            <Chip label="Sin día" selected={s.weekday == null} onPress={() => onChangeDay(null)} radio />
+            {WEEKDAYS.map((d, i) => (
+              <Chip key={d} label={d.slice(0, 3)} selected={s.weekday === i} onPress={() => onChangeDay(i)} radio />
+            ))}
+          </View>
+        </View>
+      ) : null}
       {s.exercises.map((e, i) => (
         <View key={`${e.exercise_name}-${i}`} style={{ gap: 2 }} accessible accessibilityLabel={`${e.exercise_name}, ${e.sets} series de ${range(e.reps_min, e.reps_max)} repeticiones`}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[2], alignItems: "center" }}>
@@ -188,7 +200,7 @@ function SessionCard({ s, onStart }: { s: PlanSession; onStart?: () => void }) {
   );
 }
 
-export function PlanView({ plan, onStartSession }: { plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void }) {
+export function PlanView({ plan, onStartSession, onChangeDay }: { plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void; onChangeDay?: (s: PlanSession, weekday: number | null) => void }) {
   const { colors } = useBrand();
 
   return (
@@ -205,6 +217,7 @@ export function PlanView({ plan, onStartSession }: { plan: WorkoutPlan; onStartS
           key={s.day_index}
           s={s}
           onStart={onStartSession ? () => onStartSession(s) : undefined}
+          onChangeDay={onChangeDay && plan.status === "active" ? (wd) => onChangeDay(s, wd) : undefined}
         />
       ))}
       <Card title="Series semanales por músculo">
@@ -328,6 +341,11 @@ export function TrainScreen() {
   const noProfile = !profile.loading && !profile.error && profile.data === null;
   const p = profile.data;
   const plan = full.data;
+  // Enlaza una sesión con un día de la semana (si ese día ya lo tenía otra, se intercambian)
+  const changeDay = async (s: PlanSession, weekday: number | null) => {
+    if (!plan) return;
+    if (await act.run(() => api.setSchedule(plan.id, reassignWeekday(plan.sessions, s.id, weekday)))) await full.reload();
+  };
 
   const refresh = () => {
     void profile.reload();
@@ -453,7 +471,7 @@ export function TrainScreen() {
                   {full.loading && !plan && activeId ? (
                     <Loading />
                   ) : plan ? (
-                    <PlanView plan={plan} onStartSession={startSession} />
+                    <PlanView plan={plan} onStartSession={startSession} onChangeDay={changeDay} />
                   ) : (
                     <Card><Empty icon="clipboard">Aún no tienes rutina. Genera la primera con el botón de arriba.</Empty></Card>
                   )}

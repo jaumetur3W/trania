@@ -127,10 +127,12 @@ def uuid_of(s):
     return uuid.UUID(s)
 
 
-def test_personal_user_cannot_join_a_gym_afterwards_yet(client, auth, make_gym, make_user):
+def test_personal_user_can_browse_and_join_a_gym_afterwards(client, auth, make_gym, make_user):
+    # El traspaso completo (datos incluidos) se prueba en test_personal_join_gym.py
     gym = make_gym()
     ha = auth(make_user("admin@example.com", Role.ADMIN, gym).email)
     plan = client.post("/plans", json={"name": "Mensual", "price_cents": 3000, "duration_days": 30}, headers=ha).json()
     _, h = register(client, auth)
+    assert [g["id"] for g in client.get("/onboarding/gyms", headers=h).json()] == [str(gym.id)]
     r = client.post("/onboarding/join", json={"gym_id": str(gym.id), "plan_id": plan["id"]}, headers=h)
-    assert r.status_code == 403
+    assert r.status_code == 201

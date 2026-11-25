@@ -7,6 +7,7 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 from trania_engines.catalog import AthleteProfile, ExerciseSpec
 from trania_engines.routine import generate_plan
+from trania_engines.timing import estimate_minutes
 
 from app.models import (
     Exercise,
@@ -17,6 +18,14 @@ from app.models import (
     WorkoutSession,
 )
 from app.modules.training.schemas import PlanExerciseOut, PlanOut, PlanSessionOut
+
+# Días de la semana (0 = lunes) por defecto según cuántas sesiones tiene la rutina; el usuario puede cambiarlos.
+_DEFAULT_WEEKDAYS = {1: (0,), 2: (0, 3), 3: (0, 2, 4), 4: (0, 1, 3, 4), 5: (0, 1, 2, 3, 4), 6: (0, 1, 2, 3, 4, 5)}
+
+
+def default_weekdays(n: int) -> tuple[int, ...]:
+    return _DEFAULT_WEEKDAYS.get(n, tuple(range(7)))[:n]
+
 
 GOAL_LABEL = {"hypertrophy": "Hipertrofia", "strength": "Fuerza", "fat_loss": "Pérdida de grasa",
               "reconditioning": "Reacondicionamiento", "maintenance": "Mantenimiento"}
@@ -76,9 +85,10 @@ def generate_for_member(db: Session, member: Member, profile: SportProfile, acto
     )
     db.add(row)
     db.flush()
+    weekdays = default_weekdays(len(sessions))
     for i, s in enumerate(sessions):
-        ws = WorkoutSession(gym_id=member.gym_id, plan_id=row.id, day_index=i + 1, name=s.name, focus=s.focus,
-                            est_minutes=s.est_minutes)
+        ws = WorkoutSession(gym_id=member.gym_id, plan_id=row.id, day_index=i + 1, weekday=weekdays[i], name=s.name,
+                            focus=s.focus, est_minutes=s.est_minutes)
         db.add(ws)
         db.flush()
         for pos, pe in enumerate(s.exercises, start=1):
@@ -87,6 +97,14 @@ def generate_for_member(db: Session, member: Member, profile: SportProfile, acto
                 role=pe.role, sets=pe.sets, reps_min=pe.reps_min, reps_max=pe.reps_max,
                 rest_seconds=pe.rest_seconds, rir_target=pe.rir, justification=pe.justification))
     return row
+
+
+def _shown_minutes(session: WorkoutSession, exercises: list[PlanExerciseOut]) -> int:
+    """Duración que ve el usuario: se recalcula con la fórmula actual (4 s/rep + descansos + calentamiento, múltiplo
+    de 5) para que las rutinas generadas con una fórmula anterior también se muestren bien."""
+    if not exercises:
+        return session.est_minutes
+    return estimate_minutes((e.sets, e.reps_min, e.reps_max, e.rest_seconds) for e in exercises)
 
 
 def plan_out(db: Session, plan: WorkoutPlan) -> PlanOut:
@@ -107,6 +125,7 @@ def plan_out(db: Session, plan: WorkoutPlan) -> PlanOut:
         id=plan.id, member_id=plan.member_id, name=plan.name, goal=plan.goal, status=plan.status,
         generator_version=plan.generator_version, created_at=plan.created_at, rationale=plan.rationale,
         warnings=plan.warnings, weekly_sets=plan.weekly_sets, params=plan.params,
-        sessions=[PlanSessionOut(id=s.id, day_index=s.day_index, name=s.name, focus=s.focus,
-                                 est_minutes=s.est_minutes, status=s.status, exercises=by_session.get(s.id, []))
+        sessions=[PlanSessionOut(id=s.id, day_index=s.day_index, weekday=s.weekday, name=s.name, focus=s.focus,
+                                 est_minutes=_shown_minutes(s, by_session.get(s.id, [])), status=s.status,
+                                 exercises=by_session.get(s.id, []))
                   for s in sessions])

@@ -50,7 +50,8 @@ describe("Entrenar sin gimnasio (cuenta personal)", () => {
     mount(client, <HomeScreen />);
     expect(await screen.findByText(/Hola, Ana/)).toBeTruthy();
     expect(screen.getByText("Iniciar Entrenamiento Libre")).toBeTruthy();
-    expect(screen.queryByText("Tu código de acceso")).toBeNull();
+    // sin gimnasio no hay QR: en su lugar se le invita a unirse a uno
+    expect(screen.getByText(/Aún no tienes gimnasio/)).toBeTruthy();
     expect(screen.queryByText("Tus clases reservadas")).toBeNull();
     expect(screen.queryByText("Membresía")).toBeNull();
     expect(client.memberships).not.toHaveBeenCalled();

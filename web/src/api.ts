@@ -467,7 +467,7 @@ export interface SportProfile {
   weight_kg: number | null; sports_history: string | null; health_data_consent_at: string;
 }
 export interface PlanExercise { id: string; exercise_id: string; exercise_name: string; primary_muscle: string; position: number; role: string; sets: number; reps_min: number; reps_max: number; rest_seconds: number; rir_target: number; justification: string | null }
-export interface PlanSession { id: string; day_index: number; name: string; focus: string[]; est_minutes: number; status: string; exercises: PlanExercise[] }
+export interface PlanSession { id: string; day_index: number; weekday?: number | null; name: string; focus: string[]; est_minutes: number; status: string; exercises: PlanExercise[] }
 export interface WorkoutPlan {
   id: string; member_id: string; name: string; goal: string; status: string; generator_version: string; created_at: string;
   rationale: { code: string; message: string }[]; warnings: string[]; weekly_sets: Record<string, number>; sessions: PlanSession[];

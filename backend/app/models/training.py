@@ -117,10 +117,14 @@ class WorkoutSession(UUIDPrimaryKeyMixin, Base):
     """Sesión planificada de una rutina (día de entrenamiento). En la Fase 4 registrará su ejecución."""
 
     __tablename__ = "workout_sessions"
-    __table_args__ = (CheckConstraint("status IN ('planned','completed','skipped')", name="status_valid"),)
+    __table_args__ = (
+        CheckConstraint("status IN ('planned','completed','skipped')", name="status_valid"),
+        CheckConstraint("weekday IS NULL OR weekday BETWEEN 0 AND 6", name="weekday_valid"),
+    )
     gym_id: Mapped[uuid.UUID] = gym_fk()
     plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workout_plans.id", ondelete="CASCADE"), nullable=False, index=True)
     day_index: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    weekday: Mapped[int | None] = mapped_column(SmallInteger)  # 0 = lunes … 6 = domingo; None = sin día fijo
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     focus: Mapped[list[str]] = mapped_column(ARRAY(String(30)), nullable=False)
     est_minutes: Mapped[int] = mapped_column(SmallInteger, nullable=False)

@@ -28,7 +28,7 @@ export interface SportProfile {
 }
 export type SportProfileInput = Omit<SportProfile, "health_data_consent_at"> & { health_data_consent: true };
 export interface PlanExercise { exercise_name: string; role: string; sets: number; reps_min: number; reps_max: number; rest_seconds: number; rir_target: number }
-export interface PlanSession { id?: string; day_index: number; name: string; est_minutes: number; exercises: PlanExercise[] }
+export interface PlanSession { id?: string; day_index: number; weekday?: number | null; name: string; est_minutes: number; exercises: PlanExercise[] }
 export interface WorkoutPlan {
   id: string; name: string; goal: string; status: string; generator_version?: string; created_at: string;
   rationale: { code?: string; message: string }[]; warnings: string[]; weekly_sets: Record<string, number>; sessions: PlanSession[];
@@ -411,6 +411,9 @@ export function createClient(opts: ClientOptions = {}) {
     saveSportProfile: (p: SportProfileInput) => request<SportProfile>("/me/sport-profile", send("PUT", p)),
     workoutPlans: () => request<PlanSummary[]>("/me/workout-plans"),
     workoutPlan: (id: string) => request<WorkoutPlan>(`/workout-plans/${id}`),
+    /** Enlaza las sesiones de la rutina con días de la semana (0 = lunes … 6 = domingo; null = sin día fijo). */
+    setSchedule: (planId: string, sessions: { id: string; weekday: number | null }[]) =>
+      request<WorkoutPlan>(`/workout-plans/${planId}/schedule`, send("PUT", { sessions })),
     generatePlan: () => request<WorkoutPlan>("/me/workout-plans/generate", send("POST")),
 
     // Tracking & Ejecución de entrenamiento

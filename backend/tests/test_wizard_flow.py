@@ -75,3 +75,22 @@ def test_sin_catalogo_de_ejercicios_el_error_indica_que_falta_cargarlo(client, m
         conn.execute(text("DELETE FROM exercises WHERE gym_id IS NULL"))
     r = client.post("/me/workout-plans/generate", headers=h)
     assert r.status_code == 503 and "seed-exercises" in r.json()["detail"]
+
+
+def test_duracion_de_cada_sesion_cuenta_repeticiones_y_descansos_en_multiplos_de_5(client, make_gym, make_user, auth):
+    from trania_engines.timing import estimate_minutes
+
+    h = _joined_member(client, make_gym, make_user, auth, "pro")
+    assert client.put("/me/sport-profile", json=SPORT_PROFILE, headers=h).status_code == 200
+    plan = client.post("/me/workout-plans/generate", headers=h).json()
+
+    def expected(s):
+        return estimate_minutes((e["sets"], e["reps_min"], e["reps_max"], e["rest_seconds"]) for e in s["exercises"])
+
+    assert all(s["est_minutes"] % 5 == 0 and s["est_minutes"] == expected(s) for s in plan["sessions"])
+
+    # una rutina guardada con una fórmula anterior (valor desfasado en la BD) se muestra igualmente bien
+    with get_engine().begin() as conn:
+        conn.execute(text("UPDATE workout_sessions SET est_minutes = 7"))
+    again = client.get(f"/workout-plans/{plan['id']}", headers=h).json()
+    assert [s["est_minutes"] for s in again["sessions"]] == [expected(s) for s in again["sessions"]]

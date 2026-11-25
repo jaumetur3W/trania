@@ -180,11 +180,21 @@ class PlanExerciseOut(BaseModel):
 class PlanSessionOut(BaseModel):
     id: uuid.UUID
     day_index: int
+    weekday: int | None = None  # 0 = lunes … 6 = domingo
     name: str
     focus: list[str]
     est_minutes: int
     status: str
     exercises: list[PlanExerciseOut]
+
+
+class ScheduleSessionIn(BaseModel):
+    id: uuid.UUID
+    weekday: int | None = Field(None, ge=0, le=6)
+
+
+class ScheduleIn(BaseModel):
+    sessions: list[ScheduleSessionIn] = Field(min_length=1, max_length=14)
 
 
 class PlanSummary(BaseModel):
