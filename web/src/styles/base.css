@@ -3,19 +3,14 @@
 @import "./tokens.css";
 
 *, *::before, *::after { box-sizing: border-box; }
-html {
-  color-scheme: dark;
-  overflow-x: hidden;
-  width: 100%;
-  max-width: 100vw;
-}
+html { color-scheme: dark; }
 body {
   margin: 0; background: var(--color-background); color: var(--color-text-primary);
   font-family: var(--font-body); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+  /* Solo en body: con overflow-x en html Y body se crean contenedores de scroll anidados (doble barra),
+     y 100vw incluye la barra de scroll, lo que provoca desbordes. `clip` no crea contenedor de scroll. */
   overflow-x: hidden;
-  width: 100%;
-  max-width: 100vw;
-  position: relative;
+  overflow-x: clip;
 }
 h1, h2, h3, h4 { font-family: var(--font-heading); letter-spacing: -0.01em; margin: 0; line-height: 1.2; min-width: 0; }
 h1 { font-size: 1.75rem; } h2 { font-size: 1.25rem; } h3 { font-size: 1.05rem; }
