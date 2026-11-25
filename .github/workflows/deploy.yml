@@ -73,5 +73,16 @@ jobs:
             --exclude '*.pyc' \
             engines/ ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}:/opt/trania/engines/
 
+      - name: Instalar dependencias y migrar BD
+        run: |
+          ssh ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }} bash -s <<'REMOTE'
+          set -euo pipefail
+          cd /opt/trania
+          [ -x .venv/bin/python ] || python3.12 -m venv .venv
+          .venv/bin/pip install -q -e engines -e backend
+          set -a; . /opt/trania/.env; set +a
+          cd backend && ../.venv/bin/alembic upgrade head
+          REMOTE
+
       - name: Reiniciar servicio
         run: ssh ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }} "sudo systemctl restart trania"
