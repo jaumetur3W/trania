@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 64" role="img" aria-label="TranIA">
+  <rect width="64" height="64" rx="15" fill="#B7F529"/>
+  <g fill="#101418">
+    <rect x="9" y="15" width="7" height="34" rx="2.5"/>
+    <rect x="17" y="21" width="5" height="22" rx="2"/>
+    <rect x="22" y="29.5" width="20" height="5"/>
+    <rect x="42" y="21" width="5" height="22" rx="2"/>
+    <rect x="48" y="15" width="7" height="34" rx="2.5"/>
+    <rect x="28.5" y="34" width="7" height="14" rx="1.5"/>
+  </g>
+  <text x="80" y="45" font-family="'Space Grotesk', Arial, Helvetica, sans-serif" font-size="40" font-weight="700" letter-spacing="-1"><tspan fill="#F4F7F8">Tran</tspan><tspan fill="#B7F529">IA</tspan></text>
+</svg>

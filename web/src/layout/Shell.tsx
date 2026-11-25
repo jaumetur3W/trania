@@ -28,7 +28,12 @@ export function BrandHeaderLogo({ style }: { style?: React.CSSProperties }) {
       </div>
     );
   }
-  return <div className="brand" style={{ padding: 0, ...style }}>Tran<span>IA</span></div>;
+  return (
+    <div className="brand" style={{ padding: 0, display: "flex", alignItems: "center", gap: 10, ...style }}>
+      <img src={`${import.meta.env.BASE_URL}logo-mark.svg`} alt="" aria-hidden="true" style={{ height: 32, width: 32 }} />
+      <span>Tran<span>IA</span></span>
+    </div>
+  );
 }
 
 function MyPhotoModal({ onClose }: { onClose: () => void }) {

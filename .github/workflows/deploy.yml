@@ -82,6 +82,8 @@ jobs:
           .venv/bin/pip install -q -e engines -e backend
           set -a; . /opt/trania/.env; set +a
           cd backend && ../.venv/bin/alembic upgrade head
+          # Catálogo global de ejercicios (idempotente). Sin él el generador de rutinas no tiene material y falla.
+          ../.venv/bin/python -m app.cli seed-exercises
           REMOTE
 
       - name: Reiniciar servicio

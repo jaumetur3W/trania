@@ -61,8 +61,17 @@ export default function UserOnboardingWizard({ onClose, onComplete }: UserOnboar
     consent: true,
   });
   const [sportSaved, setSportSaved] = useState(false);
+  const [measureReady, setMeasureReady] = useState(false); // medidas recogidas (se guardan tras el perfil)
+  const [routineName, setRoutineName] = useState<string | null>(null);
 
   const act = useAction();
+  const genAct = useAction();
+
+  // Permisos del plan comercial del gimnasio: medidas = Wellness; perfil deportivo y rutinas = Inteligencia.
+  // Si el plan aún no se conoce (undefined) no se bloquea nada y decide el servidor.
+  const features = me?.gym_plan_features;
+  const canMeasure = !features || features.includes("wellness");
+  const canTrain = !features || features.includes("intelligence");
 
   // Load gyms or membership status on mount
   useEffect(() => {
@@ -108,24 +117,26 @@ export default function UserOnboardingWizard({ onClose, onComplete }: UserOnboar
     });
   };
 
-  // Step 3: Save measurements
-  const handleSaveMeasurements = async () => {
+  // Step 3: las medidas solo se recogen aquí. El servidor exige perfil deportivo + consentimiento de datos de salud
+  // ANTES de aceptarlas (409 si no), así que se guardan al final del paso 4.
+  const handleSaveMeasurements = () => {
+    setMeasureReady(true);
+    setMeasureSaved(false);
+    setStep("sport_profile");
+  };
+
+  const measurementBody = () => {
     const num = (v: string) => (v === "" ? undefined : Number(v.replace(",", ".")));
-    const body = {
+    return {
       weight_kg: num(measureForm.weight_kg),
       waist_cm: num(measureForm.waist_cm),
       hip_cm: num(measureForm.hip_cm),
       neck_cm: num(measureForm.neck_cm),
       body_fat_pct: num(measureForm.body_fat_pct),
     };
-    await act.run(async () => {
-      await http.put("/me/measurements", body);
-      setMeasureSaved(true);
-      setStep("sport_profile");
-    });
   };
 
-  // Step 4: Save sports profile
+  // Step 4: perfil deportivo (con consentimiento) y, después, las medidas recogidas en el paso 3
   const handleSaveSportProfile = async () => {
     const num = (v: string) => (v === "" ? null : Number(v.replace(",", ".")));
     const body = {
@@ -144,7 +155,19 @@ export default function UserOnboardingWizard({ onClose, onComplete }: UserOnboar
     await act.run(async () => {
       await http.put("/me/sport-profile", body);
       setSportSaved(true);
+      if (canMeasure && measureReady && !measureSaved) {
+        await http.put("/me/measurements", measurementBody());
+        setMeasureSaved(true);
+      }
       setStep("summary");
+    });
+  };
+
+  // Resumen: genera la primera rutina con el perfil recién guardado
+  const handleGenerateRoutine = async () => {
+    await genAct.run(async () => {
+      const plan = await http.post<{ name: string }>("/me/workout-plans/generate");
+      setRoutineName(plan.name);
     });
   };
 
@@ -340,10 +363,15 @@ export default function UserOnboardingWizard({ onClose, onComplete }: UserOnboar
               </p>
             </div>
 
+            {!canMeasure ? (
+              <Alert tone="info">
+                El plan actual de tu gimnasio no incluye el seguimiento de medidas corporales. Puedes continuar sin ellas.
+              </Alert>
+            ) : (
             <FormBody
               busy={act.busy}
               error={act.error}
-              submitLabel="Guardar medidas y continuar"
+              submitLabel="Continuar"
               onSubmit={handleSaveMeasurements}
             >
               <div className="grid two" style={{ gap: "var(--space-3)" }}>
@@ -405,6 +433,7 @@ export default function UserOnboardingWizard({ onClose, onComplete }: UserOnboar
                 </Field>
               </div>
             </FormBody>
+            )}
 
             <div className="row between" style={{ marginTop: "var(--space-2)" }}>
               <Button variant="ghost" onClick={() => setStep("photo")}>
@@ -427,6 +456,11 @@ export default function UserOnboardingWizard({ onClose, onComplete }: UserOnboar
               </p>
             </div>
 
+            {!canTrain ? (
+              <Alert tone="warning">
+                El plan actual de tu gimnasio no incluye el perfil deportivo ni las rutinas personalizadas. Pídele a tu gimnasio que amplíe su plan (Pro o Elite) para poder generarlas.
+              </Alert>
+            ) : (
             <FormBody
               busy={act.busy}
               error={act.error}
@@ -491,6 +525,7 @@ export default function UserOnboardingWizard({ onClose, onComplete }: UserOnboar
                 </span>
               </label>
             </FormBody>
+            )}
 
             <div className="row between" style={{ marginTop: "var(--space-2)" }}>
               <Button variant="ghost" onClick={() => setStep("measurements")}>
@@ -544,16 +579,29 @@ export default function UserOnboardingWizard({ onClose, onComplete }: UserOnboar
               <div className="row between" style={{ alignItems: "center" }}>
                 <span>Mediciones iniciales</span>
                 <Badge tone={measureSaved ? "success" : "neutral"}>
-                  {measureSaved ? "Registradas" : "Pendiente"}
+                  {measureSaved ? "Registradas" : canMeasure ? "Pendiente" : "No incluido en tu plan"}
                 </Badge>
               </div>
               <div className="row between" style={{ alignItems: "center" }}>
                 <span>Perfil deportivo</span>
                 <Badge tone={sportSaved ? "success" : "neutral"}>
-                  {sportSaved ? "Configurado" : "Pendiente"}
+                  {sportSaved ? "Configurado" : canTrain ? "Pendiente" : "No incluido en tu plan"}
                 </Badge>
               </div>
             </div>
+
+            {sportSaved && canTrain && (
+              <div className="stack" style={{ gap: "var(--space-2)" }}>
+                {routineName ? (
+                  <Alert tone="success">Rutina generada: <b>{routineName}</b>. La tienes en la sección Entrenamiento.</Alert>
+                ) : (
+                  <Button variant="secondary" disabled={genAct.busy} onClick={handleGenerateRoutine}>
+                    {genAct.busy ? "Generando…" : "Generar mi primera rutina"}
+                  </Button>
+                )}
+                {genAct.error && <Alert tone="danger">{genAct.error}</Alert>}
+              </div>
+            )}
 
             <div className="row between" style={{ marginTop: "var(--space-3)" }}>
               <Button variant="ghost" onClick={() => setStep("sport_profile")}>
