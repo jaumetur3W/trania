@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Vibration } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { cancelRestNotification, scheduleRestNotification } from "./notifications";
+import { restAfterSet } from "./setTable";
 
 export const REST_PREFS_KEY = "trania_rest_prefs";
 export interface RestPrefs {
@@ -19,9 +20,11 @@ export const DEFAULT_REST_PREFS: RestPrefs = { auto: true, fixedSeconds: null };
 export const remainingSeconds = (endsAt: number | null, now: number): number =>
   endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - now) / 1000));
 
-export function restSecondsFor(exerciseRest: number, warmup: boolean, prefs: RestPrefs): number {
+/** Descanso tras una serie. El fijo del usuario manda; si no, el de la rutina ajustado a lo que costó la serie
+ *  (al fallo +30 s; con mucho margen −15 s; calentamiento: corto). */
+export function restSecondsFor(exerciseRest: number, warmup: boolean, prefs: RestPrefs, rir?: number | null): number {
   if (prefs.fixedSeconds) return warmup ? Math.min(prefs.fixedSeconds, 60) : prefs.fixedSeconds;
-  return warmup ? Math.min(exerciseRest, 60) : exerciseRest;
+  return restAfterSet(exerciseRest, { warmup, rir });
 }
 
 export function parseRestPrefs(raw: string | null): RestPrefs {

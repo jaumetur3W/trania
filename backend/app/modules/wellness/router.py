@@ -384,7 +384,14 @@ def my_autoregulation(db: DbSession, user: User = SELF) -> dict | None:
         sleep_hours=float(checkin.sleep_hours),
     )
 
-    adj = autoregulate_session(planned, wellness_input)
-    return asdict(adj)
+    from trania_engines.catalog import prettify
+
+    out = asdict(autoregulate_session(planned, wellness_input))
+    for key in ("coach_advice",):
+        if isinstance(out.get(key), str):
+            out[key] = prettify(out[key])
+    if isinstance(out.get("modifications"), list):
+        out["modifications"] = [prettify(m) for m in out["modifications"]]
+    return out
 
 

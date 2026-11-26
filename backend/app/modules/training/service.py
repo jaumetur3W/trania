@@ -5,7 +5,8 @@ from datetime import date
 from fastapi import HTTPException
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
-from trania_engines.catalog import AthleteProfile, ExerciseSpec
+from trania_engines.catalog import AthleteProfile, ExerciseSpec, prettify
+from trania_engines.rest import recommended_rest
 from trania_engines.routine import generate_plan
 from trania_engines.timing import estimate_minutes
 
@@ -17,7 +18,7 @@ from app.models import (
     WorkoutPlan,
     WorkoutSession,
 )
-from app.modules.training.schemas import PlanExerciseOut, PlanOut, PlanSessionOut
+from app.modules.training.schemas import PlanExerciseOut, PlanOut, PlanSessionOut, SessionEditIn
 
 # Días de la semana (0 = lunes) por defecto según cuántas sesiones tiene la rutina; el usuario puede cambiarlos.
 _DEFAULT_WEEKDAYS = {1: (0,), 2: (0, 3), 3: (0, 2, 4), 4: (0, 1, 3, 4), 5: (0, 1, 2, 3, 4), 6: (0, 1, 2, 3, 4, 5)}
@@ -120,12 +121,73 @@ def plan_out(db: Session, plan: WorkoutPlan) -> PlanOut:
         by_session.setdefault(we.session_id, []).append(PlanExerciseOut(
             id=we.id, exercise_id=we.exercise_id, exercise_name=name, primary_muscle=muscle, position=we.position,
             role=we.role, sets=we.sets, reps_min=we.reps_min, reps_max=we.reps_max, rest_seconds=we.rest_seconds,
-            rir_target=we.rir_target, justification=we.justification))
+            rir_target=we.rir_target, justification=prettify(we.justification) or None))
     return PlanOut(
         id=plan.id, member_id=plan.member_id, name=plan.name, goal=plan.goal, status=plan.status,
-        generator_version=plan.generator_version, created_at=plan.created_at, rationale=plan.rationale,
-        warnings=plan.warnings, weekly_sets=plan.weekly_sets, params=plan.params,
+        generator_version=plan.generator_version, created_at=plan.created_at,
+        rationale=[{**d, "message": prettify(d.get("message"))} for d in plan.rationale],
+        warnings=[prettify(w) for w in plan.warnings or []], weekly_sets=plan.weekly_sets, params=plan.params,
         sessions=[PlanSessionOut(id=s.id, day_index=s.day_index, weekday=s.weekday, name=s.name, focus=s.focus,
                                  est_minutes=_shown_minutes(s, by_session.get(s.id, [])), status=s.status,
                                  exercises=by_session.get(s.id, []))
                   for s in sessions])
+
+
+def edit_session(db: Session, plan: WorkoutPlan, session: WorkoutSession, body: SessionEditIn) -> None:
+    """Aplica la edición de una sesión: quita, añade y reordena ejercicios, cambia series y repeticiones y el día.
+    Los ejercicios que se conservan se actualizan en su sitio, así que su historial de registros sigue enlazado."""
+    existing = {we.id: we for we in db.scalars(select(WorkoutExercise).where(WorkoutExercise.session_id == session.id))}
+    kept = [e.id for e in body.exercises if e.id is not None]
+    if len(set(kept)) != len(kept) or not set(kept) <= existing.keys():
+        raise HTTPException(422, "Algún ejercicio no pertenece a esta sesión")
+    new_ids = [e.exercise_id for e in body.exercises if e.id is None]
+    catalog = {x.id: x for x in db.scalars(visible_exercises(plan.gym_id).where(Exercise.id.in_(new_ids)))} if new_ids else {}
+    if set(new_ids) - catalog.keys():
+        raise HTTPException(422, "Algún ejercicio no existe en tu biblioteca")
+    final = [existing[e.id].exercise_id if e.id is not None else e.exercise_id for e in body.exercises]
+    if len(set(final)) != len(final):
+        raise HTTPException(422, "Un ejercicio no puede repetirse en la misma sesión")
+
+    for we in existing.values():
+        if we.id not in kept:
+            db.delete(we)
+    db.flush()
+    for pos, item in enumerate(body.exercises, start=1):
+        if item.id is not None:
+            we = existing[item.id]
+            we.position, we.sets, we.reps_min, we.reps_max = pos, item.sets, item.reps_min, item.reps_max
+        else:
+            ex = catalog[item.exercise_id]
+            kind = "isolation" if ex.exercise_type == "isolation" else "secondary"
+            db.add(WorkoutExercise(
+                gym_id=plan.gym_id, session_id=session.id, exercise_id=ex.id, position=pos, role="accessory",
+                sets=item.sets, reps_min=item.reps_min, reps_max=item.reps_max, rir_target=ex.rir_recommended,
+                rest_seconds=recommended_rest(goal=plan.goal, kind=kind, reps_min=item.reps_min, exercise_rest=ex.rest_seconds),
+                justification="Ejercicio que has añadido tú."))
+    db.flush()
+
+    if "weekday" in body.model_fields_set:
+        if body.weekday is not None:   # si otra sesión ya tenía ese día, se intercambian: no puede haber dos el mismo día
+            other = db.scalar(select(WorkoutSession).where(
+                WorkoutSession.plan_id == plan.id, WorkoutSession.id != session.id, WorkoutSession.weekday == body.weekday))
+            if other is not None:
+                other.weekday = session.weekday
+        session.weekday = body.weekday
+    refresh_plan_totals(db, plan)
+
+
+def refresh_plan_totals(db: Session, plan: WorkoutPlan) -> None:
+    """Recalcula duración y músculos de cada sesión y las series semanales por músculo tras editar la rutina."""
+    weekly: dict[str, float] = {}
+    for s in db.scalars(select(WorkoutSession).where(WorkoutSession.plan_id == plan.id)):
+        rows = db.execute(
+            select(WorkoutExercise, Exercise.primary_muscle, Exercise.secondary_muscles)
+            .join(Exercise, Exercise.id == WorkoutExercise.exercise_id)
+            .where(WorkoutExercise.session_id == s.id)).all()
+        s.est_minutes = estimate_minutes((we.sets, we.reps_min, we.reps_max, we.rest_seconds) for we, _, _ in rows)
+        s.focus = sorted({primary for _, primary, _ in rows})
+        for we, primary, secondary in rows:
+            weekly[primary] = weekly.get(primary, 0.0) + we.sets
+            for m in secondary:
+                weekly[m] = weekly.get(m, 0.0) + 0.5 * we.sets
+    plan.weekly_sets = {k: round(v, 1) for k, v in weekly.items()}

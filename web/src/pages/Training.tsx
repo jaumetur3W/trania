@@ -16,9 +16,10 @@ import {
 import { useApi } from "../hooks";
 import { Alert, Badge, Button, Card, Field, Input, Modal, ProgressBar, SegmentedNav, Select, StatCard, Textarea, WorkoutCard, type SegmentItem } from "../ui";
 import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
-import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE, ROLE } from "./labels";
+import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE_LABEL, ROLE, label } from "./labels";
 import { ProgressPanel } from "./Progress";
-import { WEEKDAYS, reassignWeekday } from "../schedule";
+import { WEEKDAYS } from "../schedule";
+import { EditSessionModal } from "./EditSession";
 import { MemberClasses } from "./MemberViews";
 import { ExerciseCatalogView } from "./Exercises";
 
@@ -246,15 +247,12 @@ function ExplainRoutineModal({ onClose }: { onClose: () => void }) {
 }
 
 /** Rutina completa con las sesiones, series y justificación de las decisiones. */
-export function PlanView({ plan, onStart, onScheduleChanged }: { plan: WorkoutPlan; onStart?: (s: PlanSession) => void; onScheduleChanged?: () => void }) {
+export function PlanView({ plan, onStart, onChanged }: { plan: WorkoutPlan; onStart?: (s: PlanSession) => void; onChanged?: () => void }) {
   const [showMesocycle, setShowMesocycle] = useState(false);
   const [showExplain, setShowExplain] = useState(false);
-  const schedule = useAction();
-  // Enlaza una sesión con un día de la semana. Si ese día ya lo tenía otra sesión, se intercambian (no puede haber dos el mismo día).
-  const changeDay = async (s: PlanSession, value: string) => {
-    const sessions = reassignWeekday(plan.sessions, s.id, value === "" ? null : Number(value));
-    if (await schedule.run(() => http.put(`/workout-plans/${plan.id}/schedule`, { sessions }))) onScheduleChanged?.();
-  };
+  // El lápiz de cada sesión abre el editor: día de la semana, ejercicios, series y repeticiones.
+  const [editing, setEditing] = useState<PlanSession | null>(null);
+  const canEdit = Boolean(onChanged) && plan.status === "active";
   return (
     <div className="stack">
       <div className="row between" style={{ flexWrap: "wrap", gap: "var(--space-2)" }}>
@@ -274,16 +272,13 @@ export function PlanView({ plan, onStart, onScheduleChanged }: { plan: WorkoutPl
       </div>
       <div className="grid two">
         {plan.sessions.map((s) => (
-          <Card key={s.id} title={<>Día {s.day_index} · {s.name}</>} action={<span className="muted num">{s.est_minutes} min</span>}>
+          <Card key={s.id} title={<>Día {s.day_index} · {s.name}</>} action={
+            <div className="row" style={{ gap: "var(--space-2)", alignItems: "center" }}>
+              {s.weekday != null && <Badge tone="info">{WEEKDAYS[s.weekday]}</Badge>}
+              <span className="muted num">{s.est_minutes} min</span>
+              {canEdit && <Button variant="ghost" size="sm" icon="edit" aria-label={`Editar ${s.name} (día ${s.day_index})`} title="Editar ejercicios, series y día" onClick={() => setEditing(s)} />}
+            </div>}>
             {onStart && plan.status === "active" && <Button style={{ marginBottom: "var(--space-3)" }} onClick={() => onStart(s)}>Empezar sesión</Button>}
-            {onScheduleChanged && plan.status === "active" && (
-              <Field label="Día de la semana">
-                <Select aria-label={`Día de la semana de ${s.name}`} value={s.weekday ?? ""} disabled={schedule.busy} onChange={(e) => void changeDay(s, e.target.value)}>
-                  <option value="">Sin día fijo</option>
-                  {WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
-                </Select>
-              </Field>
-            )}
             <ol style={{ margin: 0, paddingLeft: "1.1rem", display: "grid", gap: "var(--space-3)" }}>
               {s.exercises.map((e) => (
                 <li key={e.id}>
@@ -295,15 +290,15 @@ export function PlanView({ plan, onStart, onScheduleChanged }: { plan: WorkoutPl
       </div>
       <Card title="Series semanales por músculo">
         <div className="stack" style={{ gap: "var(--space-3)" }}>{Object.entries(plan.weekly_sets).map(([m, v]) => (
-          <div key={m}><div className="row between"><span>{MUSCLE[m] ?? m}</span><span className="num">{v}</span></div><ProgressBar tone="info" label={`Series de ${MUSCLE[m] ?? m}`} value={v} max={20} /></div>))}</div>
+          <div key={m}><div className="row between"><span>{label(MUSCLE_LABEL, m)}</span><span className="num">{v}</span></div><ProgressBar tone="info" label={`Series de ${label(MUSCLE_LABEL, m)}`} value={v} max={20} /></div>))}</div>
       </Card>
       <Card title="¿Por qué esta rutina?">
         <ul style={{ margin: 0, paddingLeft: "1.1rem", display: "grid", gap: "var(--space-2)" }}>{plan.rationale.map((d, i) => <li key={i}>{d.message}</li>)}</ul>
       </Card>
-      {schedule.error && <Alert tone="danger">{schedule.error}</Alert>}
       {plan.warnings.length > 0 && <div className="stack" style={{ gap: "var(--space-2)" }}>{plan.warnings.map((w, i) => <Alert key={i} tone={i === plan.warnings.length - 1 ? "info" : "warning"}>{w}</Alert>)}</div>}
       {showMesocycle && <MesocycleModal planId={plan.id} onClose={() => setShowMesocycle(false)} />}
       {showExplain && <ExplainRoutineModal onClose={() => setShowExplain(false)} />}
+      {editing && <EditSessionModal plan={plan} session={editing} onClose={() => setEditing(null)} onSaved={() => onChanged?.()} />}
     </div>
   );
 }
@@ -337,7 +332,7 @@ export function MemberTraining() {
             <StatCard label="Objetivo" value={GOALS[t.profile.data.goal]} tone="accent" />
             <StatCard label="Experiencia" value={LEVELS[t.profile.data.experience_level]} />
             <StatCard label="Disponibilidad" value={`${t.profile.data.days_per_week} d`} hint={`${t.profile.data.session_minutes} min por sesión`} tone="info" />
-            <StatCard label="Limitaciones" value={t.profile.data.limitations.length || "—"} hint={t.profile.data.limitations.map((l) => JOINTS[l]).join(", ")} />
+            <StatCard label="Limitaciones" value={t.profile.data.limitations.length || "—"} hint={t.profile.data.limitations.map((l) => label(JOINTS, l)).join(", ")} />
           </div>
         ) : <Alert tone="danger">{t.profile.error}</Alert>}
       </Card>
@@ -346,7 +341,7 @@ export function MemberTraining() {
           <div className="row"><Button icon="activity" disabled={t.act.busy} onClick={t.generate}>{t.active ? "Generar nueva rutina" : "Generar rutina"}</Button>
             {t.active && <span className="muted">La rutina activa actual se archivará.</span>}</div>
           {t.act.error && <Alert tone="danger">{t.act.error}</Alert>}
-          {t.full.data && <PlanView plan={t.full.data} onScheduleChanged={t.full.reload} />}
+          {t.full.data && <PlanView plan={t.full.data} onChanged={t.full.reload} />}
           <ProgressPanel base={`/members/${id}`} canResolve />
         </>
       )}
@@ -418,7 +413,7 @@ export function MyTraining() {
                 <Button variant="secondary" icon="edit" onClick={() => setEditing(true)}>Editar perfil deportivo</Button>
               </div>
               {t.act.error && <Alert tone="danger">{t.act.error}</Alert>}
-              {plan && <PlanView plan={plan} onStart={start} onScheduleChanged={t.full.reload} />}
+              {plan && <PlanView plan={plan} onStart={start} onChanged={t.full.reload} />}
               {!plan && !t.plans.loading && <Alert tone="info">Aún no tienes rutina. Genera la primera con el botón de arriba.</Alert>}
             </>
           )}

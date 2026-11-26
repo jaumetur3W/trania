@@ -51,16 +51,6 @@ export function pickHomeSession<S extends ScheduledSession>(sessions: S[], histo
   return { mode: trainedToday ? "next" : "today", session: list[(idx + 1) % list.length], daysAway: null, restDay: false, trainedToday };
 }
 
-/** Cuerpo de PUT /workout-plans/{id}/schedule al poner `weekday` a la sesión `id` (null = sin día fijo).
- *  Si ese día ya lo tenía otra sesión, se intercambian: no puede haber dos el mismo día. */
-export function reassignWeekday(sessions: { id?: string; weekday?: number | null }[], id: string | undefined, weekday: number | null) {
-  const previous = sessions.find((s) => s.id === id)?.weekday ?? null;
-  return sessions.map((s) => ({
-    id: s.id as string,
-    weekday: s.id === id ? weekday : weekday !== null && s.weekday === weekday ? previous : s.weekday ?? null,
-  }));
-}
-
 /** Texto de la insignia de la tarjeta de Inicio: «Hoy · Miércoles», «Mañana · Jueves», «El viernes»… ("" si no hay día enlazado). */
 export function pickBadge<S extends ScheduledSession>(p: HomePick<S>): string {
   const wd = p.session.weekday;

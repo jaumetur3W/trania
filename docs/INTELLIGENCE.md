@@ -9,7 +9,9 @@
 - **Estructura**: cuerpo completo (1–3 días), torso/pierna (4), híbrido (5), empuje/tirón/pierna (6). Principiantes: máximo 4 días.
 - **Selección**: filtra por material, dificultad según nivel, articulaciones limitadas y ejercicios no deseados; prioriza compuestos en los principales, aislamiento en accesorios y preferidos; evita repetir ejercicios en el plan.
 - **Volumen**: series semanales por músculo dentro de rangos por objetivo/nivel (los secundarios cuentan 0,5), ajustadas al tiempo por sesión; se retiran accesorios antes que principales.
-- **Prescripción**: repeticiones, descanso y RIR por objetivo; principiante RIR +1; edad ≥ 50 más conservador.
+- **Prescripción**: repeticiones y RIR por objetivo; principiante RIR +1; edad ≥ 50 más conservador (RIR +1 y +15 s de descanso).
+- **Descanso** (`engines/trania_engines/rest.py`): parte del descanso del objetivo y el papel (fuerza: principal 3 min; hipertrofia: principal 2,5 min, aislamiento 1–1,5 min; pérdida de grasa y reacondicionamiento: máx. 90 s), se promedia con el que pide el propio ejercicio en el catálogo (el peso muerto pide más que un curl), suma 30 s en series pesadas (≤ 5 repeticiones) y resta 15 s en las ligeras (≥ 12); múltiplos de 15 s entre 45 s y 4 min.
+- **Textos legibles**: los identificadores internos (`lower_back`, `horizontal_push`, slugs de ejercicio…) nunca se enseñan; `catalog.prettify` los sustituye por su etiqueta en castellano al servir decisiones, avisos y justificaciones (también las ya guardadas).
 - **No prescribe cargas**: la carga inicial se ajustará con el RIR en el seguimiento (Fase 4).
 - Si faltan ejercicios para un hueco (material/limitaciones), lo **avisa** en lugar de inventar.
 

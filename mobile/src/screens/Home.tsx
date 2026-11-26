@@ -51,7 +51,9 @@ export function HomeScreen() {
   const bookings = useLoad(() => (!user || personal ? Promise.resolve([]) : api.bookings()), [api, personal, user?.id]);
   const schedules = useLoad(() => (!user || personal ? Promise.resolve([]) : api.schedules()), [api, personal, user?.id]);
   const classes = useLoad(() => (!user || personal ? Promise.resolve([]) : api.classes()), [api, personal, user?.id]);
-  const qr = useLoad(() => (!user || personal ? Promise.resolve(null) : api.qr()), [api, personal, user?.id]);
+  // Sin gimnasio (espacio personal o aún sin unirse a uno: account_type null) tampoco hay QR de acceso.
+  const noGym = personal || user?.account_type === null;
+  const qr = useLoad(() => (!user || noGym ? Promise.resolve(null) : api.qr()), [api, noGym, user?.id]);
   const recovery = useLoad(() => api.dailyCheckin(), [api]);
   const currentWorkout = useLoad(() => api.currentWorkout(), [api]);
   const workoutPlans = useLoad(() => api.workoutPlans(), [api]);
@@ -252,8 +254,8 @@ export function HomeScreen() {
         onSaved={() => { void recovery.reload(); }}
       />
 
-      {personal && (
-        // Quien entrena por su cuenta no tiene gimnasio, así que no hay QR: se le ofrece unirse a uno
+      {noGym && (
+        // Sin gimnasio no hay QR: se le ofrece unirse a uno
         <Card title="Tu código de acceso">
           <Empty icon="map-pin">
             Aún no tienes gimnasio. El código QR de acceso se genera cuando eres socio de un gimnasio; si te unes a uno conservarás todo tu historial.
@@ -265,7 +267,8 @@ export function HomeScreen() {
       )}
 
       {!personal && (<>
-      {/* 5. CÓDIGO QR DE ACCESO AL CENTRO */}
+      {/* 5. CÓDIGO QR DE ACCESO AL CENTRO (solo con gimnasio) */}
+      {!noGym && (
       <Card title="Tu código de acceso">
         {qr.loading && !qr.data ? (
           <Loading />
@@ -280,6 +283,7 @@ export function HomeScreen() {
           </>
         )}
       </Card>
+      )}
 
       {/* 6. CLASES RESERVADAS ACTIVAS */}
       <Card

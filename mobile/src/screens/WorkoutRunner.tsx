@@ -24,7 +24,7 @@ import { AddExerciseModal } from "./AddExerciseModal";
 import { PlateCalculatorModal } from "./PlateCalculatorModal";
 import { SmartSwapModal } from "./SmartSwapModal";
 import { WorkoutSummaryView } from "./WorkoutSummary";
-import { MUSCLE, ROLE } from "../lib/labels";
+import { MUSCLE_LABEL, label } from "../lib/labels";
 import { color, radius, space } from "../theme/tokens";
 import { fontFamily } from "../theme/typography";
 import type { ExerciseLog, LoggedSet, WorkoutLog } from "../api";
@@ -129,7 +129,7 @@ function ExerciseRunnerCard({
   el: ExerciseLog;
   workoutId: string;
   onChange: () => void;
-  onLoggedSet: (el: ExerciseLog, warmup: boolean) => void;
+  onLoggedSet: (el: ExerciseLog, warmup: boolean, rir?: number | null) => void;
   canRemove: boolean;
 }) {
   const { api } = useSession();
@@ -174,7 +174,7 @@ function ExerciseRunnerCard({
     setHint(c.next_load_hint ?? null);
     if (row.warmup) setPendingWarm((n) => Math.max(0, n - 1));
     else if (workingSets >= el.target_sets) setExtra((n) => Math.max(0, n - 1));
-    onLoggedSet(el, row.warmup);
+    onLoggedSet(el, row.warmup, c.rir);
     onChange();
     return true;
   };
@@ -196,7 +196,7 @@ function ExerciseRunnerCard({
         <View style={{ flex: 1 }}>
           <Heading level={2}>{el.exercise_name}</Heading>
           <Muted>
-            {MUSCLE[el.primary_muscle] ?? el.primary_muscle} · objetivo{" "}
+            {label(MUSCLE_LABEL, el.primary_muscle)} · objetivo{" "}
             {el.target_sets} × {el.reps_min}–{el.reps_max} · RIR {el.rir_target} · {el.rest_seconds}s descanso
           </Muted>
         </View>
@@ -415,8 +415,8 @@ export function WorkoutRunner({
   const { prefs, update: updatePrefs } = useRestPrefs();
   const rest = useRestTimer();
   const [showAdd, setShowAdd] = useState(false);
-  const onLoggedSet = (el: ExerciseLog, warmup: boolean) => {
-    if (prefs.auto) rest.start(restSecondsFor(el.rest_seconds, warmup, prefs));
+  const onLoggedSet = (el: ExerciseLog, warmup: boolean, rir?: number | null) => {
+    if (prefs.auto) rest.start(restSecondsFor(el.rest_seconds, warmup, prefs, rir));
   };
 
   const abandon = async () => {

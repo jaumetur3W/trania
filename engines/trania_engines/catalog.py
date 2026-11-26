@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from importlib import resources
 
 MUSCLES = {
@@ -20,6 +22,59 @@ MUSCLES = {
     "calves": "Gemelos",
     "abs": "Abdominales",
 }
+# Etiquetas en castellano de los identificadores internos. Nunca deben verse en pantalla tal cual (lower_back, horizontal_push…).
+MUSCLE_LABELS = {**MUSCLES, "lower_back": "Zona lumbar"}  # lower_back solo es músculo secundario en el catálogo
+JOINT_LABELS = {
+    "knee": "Rodilla", "shoulder": "Hombro", "lower_back": "Zona lumbar", "elbow": "Codo",
+    "wrist": "Muñeca", "hip": "Cadera", "neck": "Cuello",
+}
+GOAL_LABELS = {
+    "hypertrophy": "Hipertrofia", "strength": "Fuerza", "fat_loss": "Pérdida de grasa",
+    "reconditioning": "Reacondicionamiento", "maintenance": "Mantenimiento",
+}
+LEVEL_LABELS = {"beginner": "Principiante", "intermediate": "Intermedio", "advanced": "Avanzado"}
+PATTERN_LABELS = {
+    "horizontal_push": "Empuje horizontal", "vertical_push": "Empuje vertical", "horizontal_pull": "Tirón horizontal",
+    "vertical_pull": "Tirón vertical", "squat": "Sentadilla", "hinge": "Bisagra de cadera", "lunge": "Zancada",
+    "fly": "Aperturas", "elbow_flexion": "Flexión de codo", "elbow_extension": "Extensión de codo",
+    "knee_extension": "Extensión de rodilla", "knee_flexion": "Flexión de rodilla", "hip_extension": "Extensión de cadera",
+    "plantar_flexion": "Elevación de talones", "shoulder_abduction": "Elevación lateral",
+    "shoulder_extension": "Extensión de hombro", "shoulder_horizontal_abduction": "Abducción horizontal de hombro",
+    "trunk_flexion": "Flexión de tronco", "trunk_stability": "Estabilidad del tronco",
+}
+
+
+def humanize(key: str) -> str:
+    """Último recurso para un identificador sin etiqueta: sin guiones bajos ni guiones."""
+    return key.replace("_", " ").replace("-", " ")
+
+
+@lru_cache(maxsize=1)
+def _id_labels() -> tuple[dict[str, str], dict[str, str]]:
+    """(identificador → etiqueta en minúsculas, slug de ejercicio → nombre)."""
+    ids: dict[str, str] = {}
+    for labels in (PATTERN_LABELS, GOAL_LABELS, LEVEL_LABELS, JOINT_LABELS, MUSCLE_LABELS):
+        ids.update({k: v.lower() for k, v in labels.items()})
+    raw = json.loads(resources.files("trania_engines").joinpath("data/exercises.json").read_text("utf-8"))
+    return ids, {d["slug"]: d["name"] for d in raw["exercises"]}
+
+
+@lru_cache(maxsize=1)
+def _id_pattern() -> re.Pattern[str]:
+    ids, slugs = _id_labels()
+    keys = sorted([*ids, *slugs], key=len, reverse=True)
+    return re.compile(r"(?<![\w-])(" + "|".join(re.escape(k) for k in keys) + r")(?![\w-])")
+
+
+def prettify(text: str | None) -> str:
+    """Sustituye identificadores internos que se hayan colado en un texto (también en textos ya guardados) por su
+    etiqueta en castellano: «Volumen de upper_back» → «Volumen de espalda alta»."""
+    if not text:
+        return text or ""
+    ids, slugs = _id_labels()
+    return _id_pattern().sub(lambda m: ids.get(m.group(1)) or slugs.get(m.group(1)) or humanize(m.group(1)), text)
+
+
 # Músculos pequeños: reciben volumen indirecto de los ejercicios compuestos, por eso su objetivo es menor.
 SMALL_MUSCLES = frozenset({"biceps", "triceps", "rear_delts", "calves", "abs"})
 EQUIPMENT = ("barbell", "dumbbell", "machine", "cable", "bench", "rack", "bodyweight")

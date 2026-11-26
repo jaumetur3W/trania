@@ -197,6 +197,14 @@ button.avatar:hover { border-color: var(--color-primary); }
 .exercise-line { display: flex; flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); min-width: 0; }
 .exercise-line > strong { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .exercise-tag { flex: none; white-space: nowrap; }
+/* Editor de sesión (lápiz): una tarjeta por ejercicio con series y repeticiones */
+.sessionedit { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.sessionedit-row { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); min-width: 0; }
+.sessionedit-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: var(--space-2); align-items: end; }
+.sessionedit-fields label { display: grid; gap: 2px; font-size: .75rem; color: var(--color-text-secondary); min-width: 0; }
+.sessionedit-fields .input { width: 100%; min-width: 0; text-align: center; }
+.sessionedit-actions { display: flex; gap: 2px; }
+@media (max-width: 480px) { .sessionedit-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sessionedit-actions { grid-column: 1 / -1; justify-content: flex-end; } }
 .rest-bar { position: sticky; top: 64px; z-index: 15; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); border: 2px solid var(--color-primary); }
 .rest-bar .timer { font: 700 2.4rem var(--font-heading); font-variant-numeric: tabular-nums; color: var(--color-primary); }
 @media (max-width: 860px) { .rest-bar { top: 56px; } }

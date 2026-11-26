@@ -75,3 +75,14 @@ export function parseDraft(d: Draft, warmup: boolean): { reps: number; weight_kg
   if (rir !== null && (!Number.isFinite(rir) || rir < 0 || rir > 10)) return null;
   return { reps, weight_kg: weight, rir, is_warmup: warmup };
 }
+
+/** Descanso tras registrar una serie: parte del que prescribe la rutina y lo ajusta a lo que costó la serie.
+ *  Calentamiento: corto. Al fallo (RIR 0) hace falta más; con mucho margen (RIR ≥ 3) basta menos. */
+export function restAfterSet(base: number, opts: { warmup: boolean; rir?: number | null }): number {
+  if (opts.warmup) return Math.max(30, Math.min(base, 60));
+  const rir = opts.rir;
+  if (rir == null) return base;
+  if (rir <= 0) return Math.min(300, base + 30);
+  if (rir >= 3) return Math.max(45, base - 15);
+  return base;
+}

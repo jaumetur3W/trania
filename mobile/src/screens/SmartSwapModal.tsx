@@ -2,7 +2,7 @@ import { ScrollView, View } from "react-native";
 import { Alert, Badge, Button, Card, Loading, ModalDialog, Muted } from "../ui";
 import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
-import { EQUIPMENT } from "../lib/labels";
+import { EQUIPMENT, label } from "../lib/labels";
 import { space } from "../theme/tokens";
 import type { ExerciseLog } from "../api";
 
@@ -53,7 +53,7 @@ export function SmartSwapModal({
                   {o.same_pattern && o.same_primary ? "Mismo patrón" : o.same_pattern ? "Patrón similar" : "Mismo músculo"}
                 </Badge>
                 {o.free_weight ? <Badge tone="neutral">Peso libre</Badge> : null}
-                <Muted>{o.equipment.map((e) => EQUIPMENT[e] ?? e).join(" · ")}</Muted>
+                <Muted>{o.equipment.map((e) => label(EQUIPMENT, e)).join(" · ")}</Muted>
               </View>
               {o.reasons.map((r, i) => <Muted key={i}>• {r}</Muted>)}
               <Button size="md" busy={act.busy} onPress={() => void choose(o.exercise_id)} accessibilityLabel={`Usar ${o.name}`}>

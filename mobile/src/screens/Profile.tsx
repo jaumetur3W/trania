@@ -17,7 +17,7 @@ import { Screen } from "../ui/Screen";
 import { useSession, useUser } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
 import { dateFmt, initials } from "../lib/format";
-import { GOALS, JOINTS, LEVELS } from "../lib/labels";
+import { GOALS, JOINTS, LEVELS, label } from "../lib/labels";
 import { useBrand } from "../brand";
 import { color, space } from "../theme/tokens";
 import { SubscriptionsView } from "./Subscriptions";
@@ -148,7 +148,7 @@ export function ProfileScreen() {
                 <StatCard tone="accent" label="Objetivo" value={GOALS[sp.goal] ?? sp.goal} />
                 <StatCard label="Nivel" value={LEVELS[sp.experience_level] ?? sp.experience_level} />
                 <StatCard tone="info" label="Frecuencia" value={`${sp.days_per_week} días/sem`} hint={`${sp.session_minutes} min/sesión`} />
-                <StatCard label="Molestias" value={sp.limitations.length || "Ninguna"} hint={sp.limitations.map((l) => JOINTS[l] ?? l).join(", ") || undefined} />
+                <StatCard label="Molestias" value={sp.limitations.length || "Ninguna"} hint={sp.limitations.map((l) => label(JOINTS, l)).join(", ") || undefined} />
               </View>
 
               <Card title="Historial deportivo y salud">

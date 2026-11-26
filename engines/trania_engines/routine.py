@@ -21,6 +21,7 @@ from .catalog import (
     PlannedExercise,
     PlannedSession,
 )
+from .rest import recommended_rest
 from .timing import estimate_minutes
 
 VERSION = "rules-1.0"
@@ -207,32 +208,32 @@ _VOLUME = {  # (mín, máx) series semanales por músculo grande
     },
     "maintenance": {"beginner": (4, 8), "intermediate": (4, 8), "advanced": (6, 10)},
 }
-# (reps, descanso s, RIR) por objetivo y tipo/rol
+# (reps, RIR) por objetivo y tipo/rol; el descanso lo calcula rest.py
 _PRESCRIPTION = {
     "strength": {
-        "main": ((3, 6), 180, 2),
-        "secondary": ((5, 8), 150, 2),
-        "isolation": ((8, 12), 90, 2),
+        "main": ((3, 6), 2),
+        "secondary": ((5, 8), 2),
+        "isolation": ((8, 12), 2),
     },
     "hypertrophy": {
-        "main": ((6, 10), 120, 2),
-        "secondary": ((8, 12), 90, 2),
-        "isolation": ((10, 15), 75, 1),
+        "main": ((6, 10), 2),
+        "secondary": ((8, 12), 2),
+        "isolation": ((10, 15), 1),
     },
     "fat_loss": {
-        "main": ((8, 12), 75, 2),
-        "secondary": ((10, 15), 60, 2),
-        "isolation": ((12, 15), 60, 2),
+        "main": ((8, 12), 2),
+        "secondary": ((10, 15), 2),
+        "isolation": ((12, 15), 2),
     },
     "reconditioning": {
-        "main": ((10, 15), 75, 3),
-        "secondary": ((10, 15), 60, 3),
-        "isolation": ((12, 15), 60, 3),
+        "main": ((10, 15), 3),
+        "secondary": ((10, 15), 3),
+        "isolation": ((12, 15), 3),
     },
     "maintenance": {
-        "main": ((6, 10), 120, 3),
-        "secondary": ((8, 12), 90, 3),
-        "isolation": ((10, 12), 75, 3),
+        "main": ((6, 10), 3),
+        "secondary": ((8, 12), 3),
+        "isolation": ((10, 12), 3),
     },
 }
 _BASE_SETS = {"main": 3, "secondary": 3, "accessory": 2}
@@ -271,7 +272,7 @@ def _prescribe(
         if slot.role in ("main", "secondary")
         else "secondary"
     )
-    (g_lo, g_hi), rest, rir = _PRESCRIPTION[p.goal][kind]
+    (g_lo, g_hi), rir = _PRESCRIPTION[p.goal][kind]
     lo, hi = max(g_lo, ex.reps_range[0]), min(g_hi, ex.reps_range[1])
     if (
         lo > hi
@@ -283,6 +284,8 @@ def _prescribe(
                 f"{ex.name}: se usa su rango propio ({lo}-{hi}) por no coincidir con el del objetivo.",
             )
         )
+    # Descanso: objetivo + papel + lo que exige el ejercicio + carga de la serie (ver rest.py)
+    rest = recommended_rest(goal=p.goal, kind=kind, reps_min=lo, exercise_rest=ex.rest_seconds)
     if p.level == "beginner":
         rir += 1
     if p.age is not None and p.age >= 50:

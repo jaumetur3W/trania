@@ -4,13 +4,13 @@ import { useAuth } from "../auth";
 import { useApi } from "../hooks";
 import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Table } from "../ui";
 import { FormBody, Loading, PageHead, useAction } from "./common";
-import { DIFFICULTY, EQUIPMENT, MUSCLE } from "./labels";
+import { DIFFICULTY, EQUIPMENT, JOINTS, MUSCLE, MUSCLE_LABEL, label } from "./labels";
 
 function Detail({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
   const alts = useApi<Exercise[]>(`/exercises/${ex.id}/alternatives`);
   return (
     <Modal title={ex.name} onClose={onClose}>
-      <div className="row"><Badge tone="primary">{MUSCLE[ex.primary_muscle]}</Badge><Badge tone="info">{ex.exercise_type === "compound" ? "Compuesto" : "Aislamiento"}</Badge><Badge>{DIFFICULTY[ex.difficulty]}</Badge></div>
+      <div className="row"><Badge tone="primary">{label(MUSCLE_LABEL, ex.primary_muscle)}</Badge><Badge tone="info">{ex.exercise_type === "compound" ? "Compuesto" : "Aislamiento"}</Badge><Badge>{DIFFICULTY[ex.difficulty]}</Badge></div>
       {ex.description && <p>{ex.description}</p>}
       <div className="grid two" style={{ gap: "var(--space-3)" }}>
         <div><span className="muted">Series</span><p className="num">{ex.sets_min}–{ex.sets_max}</p></div>
@@ -18,10 +18,10 @@ function Detail({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
         <div><span className="muted">Descanso</span><p className="num">{ex.rest_seconds}s</p></div>
         <div><span className="muted">RIR recomendado</span><p className="num">{ex.rir_recommended}</p></div>
       </div>
-      <p className="muted">Material: {ex.equipment.map((e) => EQUIPMENT[e]).join(", ")}{ex.secondary_muscles.length > 0 && ` · Secundarios: ${ex.secondary_muscles.map((m) => MUSCLE[m]).join(", ")}`}</p>
+      <p className="muted">Material: {ex.equipment.map((e) => label(EQUIPMENT, e)).join(", ")}{ex.secondary_muscles.length > 0 && ` · Secundarios: ${ex.secondary_muscles.map((m) => label(MUSCLE_LABEL, m)).join(", ")}`}</p>
       {ex.technique && <div><h3>Técnica</h3><p>{ex.technique}</p></div>}
       {ex.common_mistakes.length > 0 && <div><h3>Errores frecuentes</h3><ul>{ex.common_mistakes.map((m) => <li key={m}>{m}</li>)}</ul></div>}
-      {ex.joint_stress.length > 0 && <Alert tone="warning">Carga especialmente: {ex.joint_stress.join(", ")}. Evítalo si tienes molestias en esa zona.</Alert>}
+      {ex.joint_stress.length > 0 && <Alert tone="warning">Carga especialmente: {ex.joint_stress.map((j) => label(JOINTS, j)).join(", ")}. Evítalo si tienes molestias en esa zona.</Alert>}
       {alts.data && alts.data.length > 0 && <div><h3>Alternativas compatibles</h3><div className="row">{alts.data.slice(0, 5).map((a) => <Badge key={a.id}>{a.name}</Badge>)}</div></div>}
     </Modal>
   );
@@ -69,8 +69,8 @@ export function ExerciseCatalogView({ showHeader = false }: { showHeader?: boole
         <Loading error={error} loading={loading} />
         {data && <Table rows={data} rowKey={(e) => e.id} empty="Sin ejercicios con esos filtros" columns={[
           { header: "Ejercicio", cell: (e) => <button className="btn ghost sm" onClick={() => setOpen(e)}><strong>{e.name}</strong></button> },
-          { header: "Músculo", cell: (e) => MUSCLE[e.primary_muscle] },
-          { header: "Material", cell: (e) => e.equipment.map((x) => EQUIPMENT[x]).join(" · ") },
+          { header: "Músculo", cell: (e) => label(MUSCLE_LABEL, e.primary_muscle) },
+          { header: "Material", cell: (e) => e.equipment.map((x) => label(EQUIPMENT, x)).join(" · ") },
           { header: "Nivel", cell: (e) => <Badge tone={e.difficulty === 1 ? "success" : e.difficulty === 2 ? "info" : "warning"}>{DIFFICULTY[e.difficulty]}</Badge> },
           { header: "Origen", cell: (e) => (e.gym_id ? <Badge tone="primary">Propio</Badge> : <span className="muted">TranIA</span>) },
         ]} />}
@@ -100,8 +100,8 @@ export default function Exercises() {
         <Loading error={error} loading={loading} />
         {data && <Table rows={data} rowKey={(e) => e.id} empty="Sin ejercicios con esos filtros" columns={[
           { header: "Ejercicio", cell: (e) => <button className="btn ghost sm" onClick={() => setOpen(e)}><strong>{e.name}</strong></button> },
-          { header: "Músculo", cell: (e) => MUSCLE[e.primary_muscle] },
-          { header: "Material", cell: (e) => e.equipment.map((x) => EQUIPMENT[x]).join(" · ") },
+          { header: "Músculo", cell: (e) => label(MUSCLE_LABEL, e.primary_muscle) },
+          { header: "Material", cell: (e) => e.equipment.map((x) => label(EQUIPMENT, x)).join(" · ") },
           { header: "Nivel", cell: (e) => <Badge tone={e.difficulty === 1 ? "success" : e.difficulty === 2 ? "info" : "warning"}>{DIFFICULTY[e.difficulty]}</Badge> },
           { header: "Origen", cell: (e) => (e.gym_id ? <Badge tone="primary">Propio</Badge> : <span className="muted">TranIA</span>) },
         ]} />}

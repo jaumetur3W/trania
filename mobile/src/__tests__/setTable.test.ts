@@ -1,4 +1,4 @@
-import { buildRows, parseDraft, pendingDraft, type ExerciseLike, type SetLike } from "../lib/setTable";
+import { buildRows, parseDraft, pendingDraft, restAfterSet, type ExerciseLike, type SetLike } from "../lib/setTable";
 
 const set = (n: number, weight_kg: number, reps: number, over: Partial<SetLike> = {}): SetLike =>
   ({ id: `s${n}`, set_number: n, weight_kg, reps, rir: 2, is_warmup: false, ...over });
@@ -87,5 +87,24 @@ describe("validación de lo escrito", () => {
   });
   it("un calentamiento ignora el RIR", () => {
     expect(parseDraft({ weight: "20", reps: "12", rir: "3" }, true)).toEqual({ reps: 12, weight_kg: 20, rir: null, is_warmup: true });
+  });
+});
+
+describe("restAfterSet", () => {
+  it("el calentamiento descansa poco y nunca menos de 30 s", () => {
+    expect(restAfterSet(150, { warmup: true })).toBe(60);
+    expect(restAfterSet(45, { warmup: true })).toBe(45);
+    expect(restAfterSet(20, { warmup: true })).toBe(30);
+  });
+  it("al fallo (RIR 0) descansa más, con mucho margen (RIR ≥ 3) menos y en lo normal lo prescrito", () => {
+    expect(restAfterSet(120, { warmup: false, rir: 0 })).toBe(150);
+    expect(restAfterSet(120, { warmup: false, rir: 3 })).toBe(105);
+    expect(restAfterSet(120, { warmup: false, rir: 2 })).toBe(120);
+    expect(restAfterSet(120, { warmup: false, rir: null })).toBe(120);
+    expect(restAfterSet(120, { warmup: false })).toBe(120);
+  });
+  it("respeta un mínimo de 45 s y un máximo de 5 min", () => {
+    expect(restAfterSet(50, { warmup: false, rir: 4 })).toBe(45);
+    expect(restAfterSet(290, { warmup: false, rir: 0 })).toBe(300);
   });
 });

@@ -3,7 +3,7 @@ import { ScrollView } from "react-native";
 import { Alert, Button, Input, Loading, ModalDialog, Muted } from "../ui";
 import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
-import { MUSCLE } from "../lib/labels";
+import { MUSCLE_LABEL, label } from "../lib/labels";
 import { space } from "../theme/tokens";
 
 /** Añade un ejercicio del catálogo a un entrenamiento libre en curso. */
@@ -14,7 +14,7 @@ export function AddExerciseModal({ visible, workoutId, onDone, onClose }: { visi
   const act = useAction();
   const shown = useMemo(() => {
     const n = q.trim().toLowerCase();
-    return (catalog.data ?? []).filter((e) => !n || e.name.toLowerCase().includes(n) || (MUSCLE[e.primary_muscle] ?? "").toLowerCase().includes(n)).slice(0, 40);
+    return (catalog.data ?? []).filter((e) => !n || e.name.toLowerCase().includes(n) || (label(MUSCLE_LABEL, e.primary_muscle)).toLowerCase().includes(n)).slice(0, 40);
   }, [catalog.data, q]);
 
   const add = async (id: string) => {
@@ -33,7 +33,7 @@ export function AddExerciseModal({ visible, workoutId, onDone, onClose }: { visi
         {shown.length === 0 && !catalog.loading ? <Muted>Ningún ejercicio coincide.</Muted> : null}
         {shown.map((e) => (
           <Button key={e.id} variant="secondary" size="md" busy={act.busy} onPress={() => void add(e.id)}>
-            {`${e.name} · ${MUSCLE[e.primary_muscle] ?? e.primary_muscle}`}
+            {`${e.name} · ${label(MUSCLE_LABEL, e.primary_muscle)}`}
           </Button>
         ))}
         {act.error ? <Alert tone="danger">{act.error}</Alert> : null}

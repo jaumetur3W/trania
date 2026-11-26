@@ -88,6 +88,10 @@ describe("temporizador de descanso", () => {
     expect(restSecondsFor(150, true, DEFAULT_REST_PREFS)).toBe(60);
     expect(restSecondsFor(150, false, { auto: true, fixedSeconds: 90 })).toBe(90);
     expect(restSecondsFor(150, true, { auto: true, fixedSeconds: 90 })).toBe(60);
+    // sin descanso fijo se ajusta a lo que costó la serie; el fijo del usuario manda siempre
+    expect(restSecondsFor(120, false, DEFAULT_REST_PREFS, 0)).toBe(150);
+    expect(restSecondsFor(120, false, DEFAULT_REST_PREFS, 4)).toBe(105);
+    expect(restSecondsFor(120, false, { auto: true, fixedSeconds: 90 }, 0)).toBe(90);
   });
 
   it("lee preferencias guardadas con tolerancia a datos corruptos", () => {
