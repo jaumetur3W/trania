@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
 import { AdminShell, MemberShell, type NavItem } from "./layout/Shell";
 import Access from "./pages/Access";
@@ -25,6 +25,7 @@ import { CheckoutResult, DevCheckout, MemberSubscriptions } from "./pages/Subscr
 import UserOnboardingWizard from "./pages/UserOnboardingWizard";
 import ActivateAccount from "./pages/ActivateAccount";
 import ProgressPage from "./pages/Progress";
+import { LEGAL_ROUTES } from "./pages/legal";
 
 const ADMIN_NAV: NavItem[] = [
   { to: "/", label: "Panel", icon: "dashboard", permission: "dashboard:read" },
@@ -50,6 +51,7 @@ const MEMBER_NAV: NavItem[] = [
 
 export default function App() {
   const { me, loading, gymId, can } = useAuth();
+  const { pathname } = useLocation();   // sin la base (/trania), a diferencia de window.location
   const [showUserWizard, setShowUserWizard] = useState(false);
 
   useEffect(() => {
@@ -82,7 +84,10 @@ export default function App() {
     if (me) localStorage.setItem(`trania_user_wizard_completed_${me.id}`, "true");
   };
 
-  if (window.location.pathname.startsWith("/activate")) return <ActivateAccount />;
+  // Los documentos legales son públicos: se leen sin cuenta (y desde el registro, antes de aceptarlos)
+  const LegalPage = LEGAL_ROUTES[pathname.replace(/\/+$/, "")];
+  if (LegalPage) return <LegalPage />;
+  if (pathname.startsWith("/activate")) return <ActivateAccount />;
   if (loading) return <p className="center muted" role="status">Cargando…</p>;
   if (!me) return <PublicEntry />;
   if (me.role === "MEMBER" && me.gym_id === null) {

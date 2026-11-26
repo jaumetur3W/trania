@@ -1,5 +1,6 @@
 import { API_URL } from "./config";
 import type { buildEditBody } from "./lib/planEdit";
+import { LEGAL_VERSION } from "./lib/legal";
 
 export type Role = "SUPERADMIN" | "ADMIN" | "TRAINER" | "MEMBER";
 export interface Me {
@@ -376,7 +377,11 @@ export function createClient(opts: ClientOptions = {}) {
     },
     /** Alta pública. En la app siempre es una cuenta independiente (entrena ya, sin gimnasio). */
     register: (b: { email: string; password: string; first_name: string; last_name: string }) =>
-      request<Me>("/auth/register", send("POST", { ...b, account_type: "independent" }), false),
+      request<Me>("/auth/register", send("POST", { ...b, account_type: "independent", accept_terms: true, terms_version: LEGAL_VERSION }), false),   // la pantalla solo deja llamar tras marcar la casilla
+    /** RGPD art. 20: copia de todos mis datos. */
+    exportMyData: () => request<Record<string, unknown>>("/me/export"),
+    /** RGPD art. 17: anonimiza mis datos y cierra la cuenta. */
+    deleteMyAccount: () => request<{ status: string }>("/me/anonymize", send("POST")),
     /** Para quien ya tiene cuenta sin gimnasio: crea su espacio personal. */
     activatePersonalSpace: () => request<Me>("/me/personal/activate", send("POST", {})),
     async refreshSession(refreshToken: string): Promise<{ access_token: string; refresh_token: string } | null> {

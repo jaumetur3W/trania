@@ -15,7 +15,7 @@ const weekday = (d: Date) => (d.getDay() + 6) % 7;
 /** Persona que entrena por su cuenta: espacio personal con rutinas inteligentes, sin gimnasio y por tanto sin QR. */
 async function newPersonalUser(request: APIRequestContext) {
   const who = { email: `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`, password: PASSWORD };
-  const r = await request.post(`${API}/auth/register`, { data: { ...who, first_name: "Ana", last_name: "Prueba", account_type: "independent" } });
+  const r = await request.post(`${API}/auth/register`, { data: { ...who, accept_terms: true, first_name: "Ana", last_name: "Prueba", account_type: "independent" } });
   expect(r.status()).toBe(201);
   return who;
 }

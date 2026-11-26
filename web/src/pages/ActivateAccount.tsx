@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { http, refreshTokenStore, tokenStore, type InvitationValidateOut } from "../api";
+import { LEGAL_VERSION } from "../legal/entity";
 import { Alert, Button, Card, Field, Input } from "../ui";
 import { FormBody, Loading, useAction } from "./common";
 
@@ -14,6 +15,8 @@ export default function ActivateAccount() {
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [accepted, setAccepted] = useState(false);
+  const home = import.meta.env.BASE_URL || "/";
   const { run, busy, error } = useAction();
 
   useEffect(() => {
@@ -43,14 +46,20 @@ export default function ActivateAccount() {
       alert("Las contraseñas no coinciden.");
       return;
     }
+    if (!accepted) {
+      alert("Debes aceptar los términos y condiciones y la política de privacidad.");
+      return;
+    }
     const ok = await run(async () => {
       const res = await http.post<{ access_token: string; refresh_token?: string }>("/auth/invitations/accept", {
         token,
         password,
+        accept_terms: accepted,
+        terms_version: LEGAL_VERSION,
       });
       tokenStore.set(res.access_token);
       if (res.refresh_token) refreshTokenStore.set(res.refresh_token);
-      window.location.href = "/";
+      window.location.href = home;
     });
   };
 
@@ -58,7 +67,7 @@ export default function ActivateAccount() {
     <main className="public-page" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "var(--space-4)" }}>
       <header className="public-header" style={{ position: "absolute", top: 0, left: 0, right: 0 }}>
         <div className="brand">Tran<span>IA</span></div>
-        <Button variant="secondary" onClick={() => (window.location.href = "/")}>Ir al inicio</Button>
+        <Button variant="secondary" onClick={() => (window.location.href = home)}>Ir al inicio</Button>
       </header>
 
       <div style={{ maxWidth: 480, width: "100%", marginTop: "var(--space-8)" }}>
@@ -71,7 +80,7 @@ export default function ActivateAccount() {
               <p className="muted">
                 Es posible que esta invitación ya haya sido aceptada previamente o que haya expirado. Si necesitas acceso, solicita un nuevo enlace al administrador de tu centro.
               </p>
-              <Button onClick={() => (window.location.href = "/")}>Ir a iniciar sesión</Button>
+              <Button onClick={() => (window.location.href = home)}>Ir a iniciar sesión</Button>
             </div>
           </Card>
         )}
@@ -114,6 +123,11 @@ export default function ActivateAccount() {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                 />
               </Field>
+
+              <label className="row" style={{ flexWrap: "nowrap", gap: "var(--space-2)", alignItems: "flex-start", fontSize: ".85rem" }}>
+                <input type="checkbox" required checked={accepted} onChange={(e) => setAccepted(e.target.checked)} style={{ marginTop: 3 }} />
+                <span style={{ flex: 1 }}>He leído y acepto los <Link to="/terminos" target="_blank" rel="noopener noreferrer">términos y condiciones</Link> y la <Link to="/privacidad" target="_blank" rel="noopener noreferrer">política de privacidad</Link>.</span>
+              </label>
             </FormBody>
           </Card>
         )}

@@ -12,7 +12,7 @@ const PROFILE = {
 
 test("al llegar al objetivo de repeticiones se sugiere más peso y se aplica a las series siguientes", async ({ page, request }) => {
   const who = { email: `e2e-runner-${Date.now()}@example.com`, password: PASSWORD };
-  expect((await request.post(`${API}/auth/register`, { data: { ...who, first_name: "Ana", last_name: "Runner", account_type: "independent" } })).status()).toBe(201);
+  expect((await request.post(`${API}/auth/register`, { data: { ...who, accept_terms: true, first_name: "Ana", last_name: "Runner", account_type: "independent" } })).status()).toBe(201);
   const h = { Authorization: `Bearer ${await apiToken(request, who)}` };
   expect((await request.put(`${API}/me/sport-profile`, { data: PROFILE, headers: h })).ok()).toBeTruthy();
   const plan = await (await request.post(`${API}/me/workout-plans/generate`, { headers: h })).json();
@@ -62,7 +62,7 @@ test("al llegar al objetivo de repeticiones se sugiere más peso y se aplica a l
 
 test("en la rutina, la etiqueta de rol (Principal, Complementario, Accesorio) va siempre a la derecha del nombre", async ({ page, request }) => {
   const who = { email: `e2e-roles-${Date.now()}@example.com`, password: PASSWORD };
-  expect((await request.post(`${API}/auth/register`, { data: { ...who, first_name: "Ana", last_name: "Roles", account_type: "independent" } })).status()).toBe(201);
+  expect((await request.post(`${API}/auth/register`, { data: { ...who, accept_terms: true, first_name: "Ana", last_name: "Roles", account_type: "independent" } })).status()).toBe(201);
   const h = { Authorization: `Bearer ${await apiToken(request, who)}` };
   await request.put(`${API}/me/sport-profile`, { data: PROFILE, headers: h });
   expect((await request.post(`${API}/me/workout-plans/generate`, { headers: h })).status()).toBe(201);
@@ -84,7 +84,7 @@ test("en la rutina, la etiqueta de rol (Principal, Complementario, Accesorio) va
 
 test("el lápiz de una sesión edita ejercicios, series y día, y queda guardado", async ({ page, request }) => {
   const who = { email: `e2e-edit-${Date.now()}@example.com`, password: PASSWORD };
-  expect((await request.post(`${API}/auth/register`, { data: { ...who, first_name: "Ana", last_name: "Editor", account_type: "independent" } })).status()).toBe(201);
+  expect((await request.post(`${API}/auth/register`, { data: { ...who, accept_terms: true, first_name: "Ana", last_name: "Editor", account_type: "independent" } })).status()).toBe(201);
   const h = { Authorization: `Bearer ${await apiToken(request, who)}` };
   await request.put(`${API}/me/sport-profile`, { data: PROFILE, headers: h });
   const plan = await (await request.post(`${API}/me/workout-plans/generate`, { headers: h })).json();

@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { http } from "../api";
+import { LEGAL_VERSION } from "../legal/entity";
 import { useAuth } from "../auth";
 import { Alert, Button, Field, Input } from "../ui";
 
@@ -16,12 +18,13 @@ export default function Login({ onBack }: { onBack?: () => void } = {}) {
   const [names, setNames] = useState({ first_name: "", last_name: "" });
   // independent = entrena ya, sin gimnasio · gym = se unirá a un gimnasio después
   const [accountType, setAccountType] = useState<"independent" | "gym">("independent");
+  const [accepted, setAccepted] = useState(false);
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true); setError(null);
     try {
       if (registering) {
-        await http.post("/auth/register", { email, password, ...names, account_type: accountType });
+        await http.post("/auth/register", { email, password, ...names, account_type: accountType, accept_terms: accepted, terms_version: LEGAL_VERSION });
         sessionStorage.setItem("trania_just_registered", "true");
       }
       await login(email, password);
@@ -38,11 +41,11 @@ export default function Login({ onBack }: { onBack?: () => void } = {}) {
         {registering && (
           <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: "var(--space-2)" }}>
             <legend className="muted" style={{ fontSize: ".85rem", marginBottom: "var(--space-1)" }}>¿Cómo quieres usar TranIA?</legend>
-            <label className="row" style={{ gap: "var(--space-2)", alignItems: "flex-start" }}>
+            <label className="row" style={{ flexWrap: "nowrap", gap: "var(--space-2)", alignItems: "flex-start" }}>
               <input type="radio" name="account_type" checked={accountType === "independent"} onChange={() => setAccountType("independent")} />
               <span><strong>Entrenar por mi cuenta</strong><br /><span className="muted">Rutinas, progreso y recuperación sin necesidad de gimnasio.</span></span>
             </label>
-            <label className="row" style={{ gap: "var(--space-2)", alignItems: "flex-start" }}>
+            <label className="row" style={{ flexWrap: "nowrap", gap: "var(--space-2)", alignItems: "flex-start" }}>
               <input type="radio" name="account_type" checked={accountType === "gym"} onChange={() => setAccountType("gym")} />
               <span><strong>Unirme a un gimnasio</strong><br /><span className="muted">Elegirás gimnasio y tarifa tras crear la cuenta.</span></span>
             </label>
@@ -63,10 +66,17 @@ export default function Login({ onBack }: { onBack?: () => void } = {}) {
             </div>
           </aside>
         )}
+        {registering && (
+          <label className="row" style={{ flexWrap: "nowrap", gap: "var(--space-2)", alignItems: "flex-start", fontSize: ".85rem" }}>
+            <input type="checkbox" required checked={accepted} onChange={(e) => setAccepted(e.target.checked)} style={{ marginTop: 3 }} />
+            <span style={{ flex: 1 }}>He leído y acepto los <Link to="/terminos" target="_blank" rel="noopener noreferrer">términos y condiciones</Link> y la <Link to="/privacidad" target="_blank" rel="noopener noreferrer">política de privacidad</Link>. Soy mayor de 18 años, o tengo entre 14 y 17 y cuento con la autorización de mis padres o tutores.</span>
+          </label>
+        )}
         {error && <Alert tone="danger">{error}</Alert>}
-        <Button type="submit" size="lg" disabled={busy}>{busy ? "Un momento…" : registering ? "Crear cuenta" : "Entrar"}</Button>
+        <Button type="submit" size="lg" disabled={busy || (registering && !accepted)}>{busy ? "Un momento…" : registering ? "Crear cuenta" : "Entrar"}</Button>
         <Button type="button" variant="ghost" onClick={() => { setRegistering(!registering); setError(null); }}>{registering ? "Ya tengo cuenta" : "Crear una cuenta nueva"}</Button>
         {onBack && <Button type="button" variant="secondary" onClick={onBack}>Volver a la portada</Button>}
+        <p className="muted" style={{ fontSize: ".8rem", textAlign: "center", margin: 0 }}><Link to="/terminos">Términos</Link> · <Link to="/privacidad">Privacidad</Link> · <Link to="/seguridad-datos">Seguridad</Link></p>
       </form>
     </main>
   );

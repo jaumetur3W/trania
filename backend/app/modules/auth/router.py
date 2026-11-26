@@ -3,13 +3,14 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core import audit
 from app.core.config import get_settings
 from app.core.deps import CurrentUser, DbSession
+from app.core.legal import LEGAL_VERSION
 from app.core.rate_limit import login_limiter
 from app.core.security import (
     create_access_token,
@@ -130,6 +131,16 @@ class RegisterIn(BaseModel):
     last_name: str = Field(min_length=1, max_length=150)
     # gym = se unirá a un gimnasio (pago online) · independent = entrena por su cuenta, sin gimnasio
     account_type: Literal["gym", "independent"] = "gym"
+    # Obligatorio: términos y condiciones + política de privacidad (se guarda fecha y versión)
+    accept_terms: bool = Field(False, validate_default=True)   # sin aceptar (o sin enviar) = 422
+    terms_version: str | None = Field(None, max_length=20)
+
+    @field_validator("accept_terms")
+    @classmethod
+    def _accepted(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError("Debes aceptar los términos y condiciones y la política de privacidad")
+        return v
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
@@ -141,7 +152,8 @@ def register(body: RegisterIn, db: DbSession) -> UserOut:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "El registro público no está disponible")
     role_id = db.scalar(select(RoleModel.id).where(RoleModel.name == "MEMBER"))
     user = User(gym_id=None, role_id=role_id, email=body.email.lower(), password_hash=hash_password(body.password),
-                first_name=body.first_name.strip(), last_name=body.last_name.strip())
+                first_name=body.first_name.strip(), last_name=body.last_name.strip(),
+                terms_accepted_at=datetime.now(UTC), terms_version=body.terms_version or LEGAL_VERSION)
     db.add(user)
     try:
         db.flush()
@@ -270,6 +282,8 @@ def accept_invitation(body: InvitationAcceptIn, request: Request, db: DbSession)
     user.password_hash = hash_password(body.password)
     user.is_active = True
     user.invitation_accepted_at = datetime.now(UTC)
+    user.terms_accepted_at = datetime.now(UTC)
+    user.terms_version = body.terms_version or LEGAL_VERSION
     user.last_login_at = datetime.now(UTC)
     user.password_changed_at = datetime.now(UTC)
 

@@ -11,7 +11,7 @@ PW = "clave-larga-segura-1"
 
 
 def register(client, auth, email="yo@example.com", account_type="independent"):
-    r = client.post("/auth/register", json={"email": email, "password": PW, "first_name": "Yo", "last_name": "Solo",
+    r = client.post("/auth/register", json={"accept_terms": True, "email": email, "password": PW, "first_name": "Yo", "last_name": "Solo",
                                             "account_type": account_type})
     assert r.status_code == 201, r.text
     return r.json(), auth(email, PW)

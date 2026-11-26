@@ -24,7 +24,7 @@ def _joined_member(client, make_gym, make_user, auth, tier):
     make_user(f"admin-{tier}@example.com", Role.ADMIN, gym)
     ha = auth(f"admin-{tier}@example.com")
     plan = client.post("/plans", json={"name": "Mensual", "price_cents": 3000, "duration_days": 30}, headers=ha).json()
-    client.post("/auth/register", json={"email": "socio@example.com", "password": "clave-larga-segura-1",
+    client.post("/auth/register", json={"accept_terms": True, "email": "socio@example.com", "password": "clave-larga-segura-1",
                                         "first_name": "So", "last_name": "Cio"})
     h = auth("socio@example.com", "clave-larga-segura-1")
     co = client.post("/onboarding/join", json={"gym_id": str(gym.id), "plan_id": plan["id"]}, headers=h).json()
