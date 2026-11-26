@@ -12,6 +12,7 @@ import {
   Heading,
   Input,
   Loading,
+  ModalDialog,
   Muted,
   ProgressBar,
   SegmentedNav,
@@ -130,7 +131,7 @@ function ProfileForm({ profile, onSaved, onCancel }: { profile: SportProfile | n
       <Input label="Peso (kg, opcional)" keyboardType="decimal-pad" value={f.weight_kg} onChangeText={(v) => setF({ ...f, weight_kg: v })} />
       <Field label="Material disponible"><Chips options={EQUIPMENT} value={f.equipment} onToggle={(k) => toggle("equipment", k)} /></Field>
       <Field label="Zonas con molestias o limitaciones"><Chips options={JOINTS} value={f.limitations} onToggle={(k) => toggle("limitations", k)} /></Field>
-      <Input label="Notas sobre limitaciones" value={f.limitations_note} onChangeText={(v) => setF({ ...f, limitations_note: v })} />
+      <Input label="Notas sobre limitaciones" hint="TranIA las lee: rodilla, hombro, lumbar, codo, muñeca, cadera, cuello…" maxLength={500} value={f.limitations_note} onChangeText={(v) => setF({ ...f, limitations_note: v })} />
       <Input label="Historial deportivo" multiline value={f.sports_history} onChangeText={(v) => setF({ ...f, sports_history: v })} />
       <Pressable
         accessibilityRole="checkbox"
@@ -183,7 +184,7 @@ function SessionCard({ s, onStart, onEdit }: { s: PlanSession; onStart?: () => v
         <View key={`${e.exercise_name}-${i}`} style={{ gap: 2 }} accessible accessibilityLabel={`${e.exercise_name}, ${e.sets} series de ${range(e.reps_min, e.reps_max)} repeticiones`}>
           {/* El nombre puede ocupar dos líneas; la etiqueta de rol queda siempre a la derecha y en la primera */}
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[2], alignItems: "flex-start" }}>
-            <Text style={{ flex: 1, color: colors.text, fontFamily: fontFamily.bodyBold, fontSize: 15 }}>{e.exercise_name}</Text>
+            <Text style={{ flex: 1, minWidth: 0, color: colors.text, fontFamily: fontFamily.bodyBold, fontSize: 15 }}>{e.exercise_name}</Text>
             <View style={{ flexShrink: 0 }}>
               <Badge tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>{ROLE[e.role] ?? e.role}</Badge>
             </View>
@@ -202,6 +203,26 @@ function SessionCard({ s, onStart, onEdit }: { s: PlanSession; onStart?: () => v
   );
 }
 
+/** Genera la rutina; si ya hay una activa, pide confirmación antes de reemplazarla. */
+export function RegenerateButton({ hasPlan, busy, onConfirm }: { hasPlan: boolean; busy?: boolean; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Button icon="activity" busy={busy} onPress={() => (hasPlan ? setAsking(true) : onConfirm())}>
+        {hasPlan ? "Regenerar mi rutina" : "Generar mi rutina"}
+      </Button>
+      <ModalDialog visible={asking} title="¿Seguro que quieres regenerar tu rutina?" onClose={() => setAsking(false)}>
+        <Muted>
+          Se reemplazará tu rutina actual por una nueva y la actual quedará archivada. Tus registros de entrenamiento no se borran:
+          el historial, las marcas y tus medidas se conservan.
+        </Muted>
+        <Button onPress={() => { setAsking(false); onConfirm(); }}>Sí, regenerar</Button>
+        <Button variant="ghost" onPress={() => setAsking(false)}>Cancelar</Button>
+      </ModalDialog>
+    </>
+  );
+}
+
 export function PlanView({ plan, onStartSession, onEditSession }: { plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void; onEditSession?: (s: PlanSession) => void }) {
   const { colors } = useBrand();
 
@@ -216,7 +237,7 @@ export function PlanView({ plan, onStartSession, onEditSession }: { plan: Workou
       </View>
       {plan.sessions.map((s) => (
         <SessionCard
-          key={s.day_index}
+          key={s.id ?? s.day_index}
           s={s}
           onStart={onStartSession ? () => onStartSession(s) : undefined}
           onEdit={onEditSession && plan.status === "active" && s.id ? () => onEditSession(s) : undefined}
@@ -328,11 +349,21 @@ export function TrainScreen() {
   const act = useAction();
   const nav = useNavigation<any>();
   let startFreeParam = false;
+  let routeTab: string | undefined;
   try {
-    startFreeParam = Boolean(useRoute<any>().params?.startFree);
+    const params = useRoute<any>().params;
+    startFreeParam = Boolean(params?.startFree);
+    routeTab = params?.tab;
   } catch {
     /* fuera de un navegador (tests): sin parámetros */
   }
+
+  useEffect(() => {
+    if (routeTab === "routine" || routeTab === "classes" || routeTab === "catalog") {
+      setSubTab(routeTab);
+      try { nav.setParams({ tab: undefined }); } catch { /* sin navegador */ }
+    }
+  }, [nav, routeTab]);
 
   const generate = async () => {
     if (await act.run(() => api.generatePlan())) {
@@ -362,6 +393,10 @@ export function TrainScreen() {
       await currentWorkout.reload();
       setActiveWorkoutId((created as WorkoutLog).id);
     }
+  };
+
+  const reorder = async (ids: string[]) => {
+    if (plan && (await act.run(() => api.reorderPlanSessions(plan.id, ids)))) await full.reload();
   };
 
   /** Entrenamiento libre (ad-hoc): sin rutina ni mesociclo; las series y los PRs se guardan igual. */
@@ -457,9 +492,7 @@ export function TrainScreen() {
                     <StatCard label="Limitaciones" value={p.limitations.length || "—"} hint={p.limitations.map((l) => label(JOINTS, l)).join(", ") || undefined} />
                   </View>
 
-                  <Button icon="activity" busy={act.busy} onPress={() => void generate()}>
-                    {plan ? "Regenerar mi rutina" : "Generar mi rutina"}
-                  </Button>
+                  <RegenerateButton hasPlan={Boolean(plan)} busy={act.busy} onConfirm={() => void generate()} />
                   <Button variant="secondary" icon="edit-2" onPress={() => setEditing(true)}>
                     Editar perfil
                   </Button>

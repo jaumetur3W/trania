@@ -150,7 +150,7 @@ describe("Reorganización de la Navegación y Responsive Web del Socio", () => {
     expect(onChange).toHaveBeenCalledWith("two");
   });
 
-  it("MemberHome renderiza los accesos rápidos a las 4 áreas principales y el código QR", () => {
+  it("MemberHome renderiza accesos directos únicos sin destinos duplicados y el código QR", () => {
     render(
       <MemoryRouter>
         <MemberHome />
@@ -159,10 +159,14 @@ describe("Reorganización de la Navegación y Responsive Web del Socio", () => {
 
     expect(screen.getByText("Hola, Ana")).toBeInTheDocument();
     const quickGrid = screen.getByLabelText("Accesos directos del socio");
-    expect(within(quickGrid).getByRole("link", { name: /entrenar/i })).toBeInTheDocument();
-    expect(within(quickGrid).getByRole("link", { name: /progreso/i })).toBeInTheDocument();
-    expect(within(quickGrid).getByRole("link", { name: /mi análisis/i })).toBeInTheDocument();
-    expect(within(quickGrid).getByRole("link", { name: /mi perfil/i })).toBeInTheDocument();
+    const links = within(quickGrid).getAllByRole("link");
+    expect(links).toHaveLength(4);
+    const hrefs = links.map((l) => l.getAttribute("href"));
+    expect(new Set(hrefs).size).toBe(4);
+    expect(within(quickGrid).getByRole("link", { name: /clases/i })).toHaveAttribute("href", "/training?tab=classes");
+    expect(within(quickGrid).getByRole("link", { name: /medidas/i })).toHaveAttribute("href", "/progress?tab=body");
+    expect(within(quickGrid).getByRole("link", { name: /recuperación/i })).toHaveAttribute("href", "/progress?tab=recovery");
+    expect(within(quickGrid).getByRole("link", { name: /ejercicios/i })).toHaveAttribute("href", "/training?tab=catalog");
     // El código de acceso no se muestra si no se pulsa sobre el QR
     expect(screen.queryByText("TRN-9988")).not.toBeInTheDocument();
 
@@ -170,6 +174,16 @@ describe("Reorganización de la Navegación y Responsive Web del Socio", () => {
     const qrButton = screen.getByRole("button", { name: /tu código qr de acceso/i });
     fireEvent.click(qrButton);
     expect(screen.getByText("TRN-9988")).toBeInTheDocument();
+  });
+
+  it("ProgressPage abre directamente la subpestaña indicada en ?tab=recovery", () => {
+    render(
+      <MemoryRouter initialEntries={["/progress?tab=recovery"]}>
+        <ProgressPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("tab", { name: /recuperación y wellness/i })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Cuestionario de recuperación de hoy")).toBeInTheDocument();
   });
 
   it("MyTraining organiza la pantalla en 3 sub-apartados (Mi rutina, Clases, Catálogo)", () => {

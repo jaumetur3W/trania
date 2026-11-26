@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import {
   Alert,
@@ -22,6 +23,7 @@ import { PrivacyCard } from "./PrivacyCard";
 import { useBrand } from "../brand";
 import { color, space } from "../theme/tokens";
 import { SubscriptionsView } from "./Subscriptions";
+import { HealthSyncCard } from "./HealthSync";
 
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
@@ -50,6 +52,19 @@ export function ProfileScreen() {
   const user = state.status === "in" ? state.user : null;
   const { colors } = useBrand();
   const [subTab, setSubTab] = useState<ProfileSubTab>("account");
+  const nav = useNavigation<any>();
+  let routeTab: string | undefined;
+  try {
+    routeTab = useRoute<any>().params?.tab;
+  } catch {
+    /* fuera de un navegador (tests) */
+  }
+  useEffect(() => {
+    if (routeTab === "account" || routeTab === "subscription" || routeTab === "sport") {
+      setSubTab(routeTab);
+      try { nav.setParams({ tab: undefined }); } catch { /* sin navegador */ }
+    }
+  }, [nav, routeTab]);
 
   const member = useLoad(() => api.member(), [api]);
   const photo = useLoad(() => api.photo(), [api]);
@@ -170,6 +185,7 @@ export function ProfileScreen() {
               </Muted>
             </Card>
           )}
+          {sp && <HealthSyncCard />}
         </View>
       )}
     </Screen>

@@ -40,7 +40,11 @@ export default function JoinGym() {
         title={personal ? "Gimnasios cercanos" : "Únete a un gimnasio"}
         subtitle="Elige tu gimnasio y tu tarifa. Serás socio en cuanto se confirme el pago."
       />
-      {personal && <Alert tone="info">Si te unes a un gimnasio conservas todo tu historial de entrenamientos, rutinas y marcas.</Alert>}
+      {personal && (
+        <Alert tone="info">
+          Tu historial se viene contigo: si te unes a un gimnasio conservas todo tu historial de entrenamientos, rutinas, marcas, medidas y datos de salud; pasarán al gimnasio cuando se confirme el pago y tu espacio personal se cerrará. Hasta entonces sigues entrenando como hasta ahora.
+        </Alert>
+      )}
       {!personal && <>
       <Card title="¿No tienes gimnasio?">
         <div className="row between" style={{ alignItems: "center", flexWrap: "wrap", gap: "var(--space-3)" }}>

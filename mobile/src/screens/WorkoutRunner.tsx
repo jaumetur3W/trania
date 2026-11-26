@@ -19,7 +19,7 @@ import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
 import { kg, mmss } from "../lib/format";
 import { buildRows, parseDraft, pendingDraft, type Draft, type LoadHint, type TableRow } from "../lib/setTable";
-import { restSecondsFor, useRestPrefs, useRestTimer, type RestPrefs } from "../lib/restTimer";
+import { REST_PRESETS, restSecondsFor, useRestPrefs, useRestTimer, type RestPrefs } from "../lib/restTimer";
 import { AddExerciseModal } from "./AddExerciseModal";
 import { PlateCalculatorModal } from "./PlateCalculatorModal";
 import { SmartSwapModal } from "./SmartSwapModal";
@@ -302,7 +302,7 @@ function ExerciseRunnerCard({
         <View style={{ gap: space[2] }}>
           <Button
             variant={equipmentIssue ? "primary" : "secondary"}
-            size="md"
+            size="sm"
             icon="zap"
             onPress={() => setShowSwap(true)}
             accessibilityLabel="Smart Swap: cambiar ejercicio"
@@ -310,7 +310,7 @@ function ExerciseRunnerCard({
             Smart Swap
           </Button>
           {canRemove ? (
-            <Button variant="ghost" size="sm" icon="trash-2" onPress={() => void removeExercise()}>
+            <Button variant="ghost" size="xs" icon="trash-2" onPress={() => void removeExercise()}>
               Quitar ejercicio
             </Button>
           ) : null}
@@ -385,7 +385,7 @@ function FinishModal({
 
         {act.error ? <Alert tone="danger">{act.error}</Alert> : null}
 
-        <Button size="lg" icon="check" busy={act.busy} onPress={() => void submit()}>
+        <Button size="md" icon="check" busy={act.busy} onPress={() => void submit()}>
           Guardar y finalizar
         </Button>
         <Button variant="ghost" onPress={onClose}>
@@ -457,7 +457,7 @@ export function WorkoutRunner({
             {totalCompletedSets} de {totalTargetSets} series completadas
           </Muted>
         </View>
-        <Button size="sm" variant="secondary" icon="check-circle" onPress={() => setShowFinishModal(true)}>
+        <Button size="xs" variant="secondary" icon="check-circle" onPress={() => setShowFinishModal(true)}>
           Terminar
         </Button>
       </View>
@@ -476,10 +476,13 @@ export function WorkoutRunner({
               <Text style={runStyle.timerText} accessibilityLiveRegion="polite">{mmss(rest.secondsLeft)}</Text>
             </View>
             <View style={runStyle.timerButtons}>
-              <Button size="sm" variant="secondary" onPress={() => rest.add(30)}>
+              <Button size="xs" variant="secondary" onPress={() => rest.add(-15)}>
+                -15s
+              </Button>
+              <Button size="xs" variant="secondary" onPress={() => rest.add(30)}>
                 +30s
               </Button>
-              <Button size="sm" variant="ghost" onPress={rest.stop}>
+              <Button size="xs" variant="ghost" onPress={rest.stop}>
                 Omitir
               </Button>
             </View>
@@ -500,20 +503,20 @@ export function WorkoutRunner({
       ))}
 
       {log.source === "free" ? (
-        <Button variant="secondary" size="md" icon="plus" onPress={() => setShowAdd(true)}>
+        <Button variant="secondary" size="sm" icon="plus" onPress={() => setShowAdd(true)}>
           Añadir ejercicio
         </Button>
       ) : null}
       <AddExerciseModal visible={showAdd} workoutId={workoutId} onDone={() => void workout.reload()} onClose={() => setShowAdd(false)} />
 
       <View style={runStyle.bottomActions}>
-        <Button size="lg" icon="check" onPress={() => setShowFinishModal(true)}>
+        <Button size="md" icon="check" onPress={() => setShowFinishModal(true)}>
           Terminar sesión
         </Button>
-        <Button variant="danger" size="md" icon="x-circle" busy={act.busy} onPress={() => void abandon()}>
+        <Button variant="danger" size="sm" icon="x-circle" busy={act.busy} onPress={() => void abandon()}>
           Abandonar entrenamiento
         </Button>
-        <Button variant="ghost" size="md" onPress={onExit}>
+        <Button variant="ghost" size="sm" onPress={onExit}>
           Minimizar y volver a la rutina
         </Button>
       </View>
@@ -536,13 +539,13 @@ function RestSettings({ prefs, onChange }: { prefs: RestPrefs; onChange: (p: Res
   const label = prefs.auto ? (prefs.fixedSeconds ? `Descanso automático: ${mmss(prefs.fixedSeconds)}` : "Descanso automático: el de cada ejercicio") : "Descanso manual";
   return (
     <View style={{ gap: space[2] }}>
-      <Button variant="ghost" size="sm" icon="clock" onPress={() => setOpen(!open)} accessibilityLabel="Configurar descanso">
+      <Button variant="ghost" size="xs" icon="clock" onPress={() => setOpen(!open)} accessibilityLabel="Configurar descanso">
         {label}
       </Button>
       {open ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
           <Chip label="Automático" selected={prefs.auto} onPress={() => onChange({ ...prefs, auto: !prefs.auto })} />
-          {[null, 60, 90, 120, 180].map((sec) => (
+          {[null, ...REST_PRESETS].map((sec) => (
             <Chip key={String(sec)} label={sec ? mmss(sec) : "Del ejercicio"} radio selected={prefs.fixedSeconds === sec} onPress={() => onChange({ ...prefs, fixedSeconds: sec })} />
           ))}
         </View>

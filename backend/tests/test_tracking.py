@@ -250,3 +250,18 @@ def test_progress_history_and_staff_views(client, me, world):
     assert client.get(f"/members/{mid}/workouts", headers=world.h["admin_b"]).status_code == 404
     assert client.get(f"/members/{mid}/workouts", headers=world.h["trainer"]).status_code == 404     # no es su cliente
     assert client.get(f"/members/{mid}/workouts", headers=me.hm).status_code == 403
+
+
+def test_history_reports_which_plan_session_each_workout_was(client, world):
+    """La app usa session_id para saber qué sesión del plan toca después."""
+    import uuid as _uuid
+    from tests.test_training import PROFILE, link_member
+    h, hm = world.h["admin"], world.h["member"]
+    m = link_member(client, h, world.users["member"])
+    client.put(f"/members/{m['id']}/sport-profile", json=PROFILE, headers=h)
+    plan = client.post(f"/members/{m['id']}/workout-plans/generate", headers=h).json()
+    sid = plan["sessions"][0]["id"]
+    log = client.post("/me/workouts/start", json={"session_id": sid}, headers=hm).json()
+    client.post(f"/me/workouts/{log['id']}/abandon", headers=hm)
+    row = client.get("/me/workouts", headers=hm).json()[0]
+    assert row["session_id"] == sid and _uuid.UUID(row["id"]) == _uuid.UUID(log["id"])

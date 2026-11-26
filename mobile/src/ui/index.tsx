@@ -30,7 +30,7 @@ const t = StyleSheet.create({
 /* ---------- Button ---------- */
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 export function Button({ children, onPress, variant = "primary", size = "md", icon, disabled, busy, accessibilityLabel, style }: {
-  children?: ReactNode; onPress?: () => void; variant?: Variant; size?: "sm" | "md" | "lg"; icon?: IconName;
+  children?: ReactNode; onPress?: () => void; variant?: Variant; size?: "xs" | "sm" | "md" | "lg"; icon?: IconName;
   disabled?: boolean; busy?: boolean; accessibilityLabel?: string; style?: StyleProp<ViewStyle>;
 }) {
   const off = Boolean(disabled || busy);
@@ -42,16 +42,17 @@ export function Button({ children, onPress, variant = "primary", size = "md", ic
   return (
     <Pressable
       accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled: off, busy: Boolean(busy) }}
-      disabled={off} onPress={onPress} hitSlop={size === "sm" ? 4 : 0}
+      disabled={off} onPress={onPress} hitSlop={size === "xs" ? 6 : size === "sm" ? 4 : 0}
       style={({ pressed }) => [b.base, b[size], b[variant], dynamicBg, pressed && b.pressed, off && b.off, style]}
     >
-      {busy ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={18} tint={fg} /> : null}
-      {children != null && <Text style={[b.label, { color: fg }]}>{children}</Text>}
+      {busy ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={size === "xs" ? 15 : 18} tint={fg} /> : null}
+      {children != null && <Text style={[b.label, size === "xs" && b.labelXs, { color: fg }]}>{children}</Text>}
     </Pressable>
   );
 }
 const b = StyleSheet.create({
   base: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space[2], borderRadius: radius.md, borderWidth: 1, borderColor: "transparent", paddingHorizontal: space[4] },
+  xs: { minHeight: 34, paddingHorizontal: space[3], gap: space[1] }, // el área táctil real es ≥44 px gracias a hitSlop
   sm: { minHeight: 44 }, md: { minHeight: 48 }, lg: { minHeight: 56, borderRadius: radius.lg },
   primary: { backgroundColor: color.primary },
   secondary: { backgroundColor: "transparent", borderColor: color.border },
@@ -60,6 +61,7 @@ const b = StyleSheet.create({
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   off: { opacity: 0.5 },
   label: { fontFamily: fontFamily.bodyBold, fontSize: 15 },
+  labelXs: { fontSize: 13 },
 });
 
 /* ---------- Card / StatCard ---------- */
@@ -143,12 +145,12 @@ export function Badge({ tone = "neutral", children }: { tone?: Tone; children: s
   const tint = toneColor[tone];
   return (
     <View style={[bd.base, { backgroundColor: tone === "neutral" ? color["surface-raised"] : alpha(tint, 0.14) }]} accessible accessibilityLabel={children}>
-      <View style={[bd.dot, { backgroundColor: tint }]} /><Text style={[bd.text, { color: tint }]}>{children}</Text>
+      <View style={[bd.dot, { backgroundColor: tint }]} /><Text numberOfLines={1} style={[bd.text, { color: tint }]}>{children}</Text>
     </View>
   );
 }
 const bd = StyleSheet.create({
-  base: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill, alignSelf: "flex-start" },
+  base: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill, alignSelf: "flex-start", flexShrink: 0 },
   dot: { width: 6, height: 6, borderRadius: 3 },
   text: { fontFamily: fontFamily.bodyBold, fontSize: 12 },
 });

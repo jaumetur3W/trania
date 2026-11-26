@@ -73,13 +73,13 @@ describe("Reorganización de la Navegación y Responsive Móvil", () => {
     expect(onChange).toHaveBeenCalledWith("tab2");
   });
 
-  test("HomeScreen renderiza accesos rápidos a las 4 áreas principales y QR", async () => {
+  test("HomeScreen renderiza accesos directos únicos a subapartados y entrenamiento libre", async () => {
     const { getByText, findByText } = renderWithProviders(<HomeScreen />);
     expect(await findByText(/Hola, Carlos/i)).toBeTruthy();
-    expect(getByText("Entrenar")).toBeTruthy();
+    expect(getByText("Clases")).toBeTruthy();
+    expect(getByText("Medidas")).toBeTruthy();
     expect(getByText("Recuperación")).toBeTruthy();
-    expect(getByText("Progreso")).toBeTruthy();
-    expect(getByText("Mi perfil")).toBeTruthy();
+    expect(getByText("Ejercicios")).toBeTruthy();
     expect(getByText("Iniciar Entrenamiento Libre")).toBeTruthy();
   });
 

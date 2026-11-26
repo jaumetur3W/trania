@@ -10,7 +10,17 @@ from app.core.config import get_settings
 from app.core.deps import DbSession, require
 from app.core.permissions import Permission
 from app.core.tenancy import member_of
-from app.models import CheckoutSession, Gym, GymPlanHistory, GymSaaSInvoice, Member, Membership, MembershipPlan, Payment, User
+from app.models import (
+    CheckoutSession,
+    Gym,
+    GymPlanHistory,
+    GymSaaSInvoice,
+    Member,
+    Membership,
+    MembershipPlan,
+    Payment,
+    User,
+)
 from app.modules.checkout.providers import CheckoutProvider, get_provider, verify_stripe_signature
 from app.modules.memberships.logic import end_date_for, has_overlap, latest_end
 from app.modules.personal.service import is_personal_space, move_personal_space_to_gym
@@ -60,6 +70,8 @@ def fulfill(db, c: CheckoutSession, *, reference: str | None, amount_cents: int 
         owner = db.get(User, member.user_id)
         if owner.gym_id is None:
             owner.gym_id, member.status, member.joined_at = c.gym_id, "active", date.today()
+            db.flush()
+            db.refresh(owner)
             audit.record(db, action="member.self_joined", entity_type="member", entity_id=member.id,
                          actor_user_id=owner.id, gym_id=c.gym_id)
     elif member.user_id is not None and member.gym_id != c.gym_id:  # alta de quien entrenaba en su espacio personal
@@ -175,9 +187,11 @@ def start_checkout(body: CheckoutIn, db: DbSession, user: User = Depends(require
 
 
 def _mine(db, user: User, checkout_id: uuid.UUID) -> CheckoutSession:
-    member = member_of(db, user)
     c = db.get(CheckoutSession, checkout_id)
-    if member is None or c is None or c.member_id != member.id:
+    # La ficha del pago puede ser la de OTRO gimnasio (quien entrena por su cuenta se está uniendo a uno): se comprueba
+    # que la ficha es suya, no que sea la de su gimnasio actual.
+    member = db.get(Member, c.member_id) if c is not None else None
+    if member is None or member.user_id != user.id or member.deleted_at is not None:
         raise HTTPException(404, "Compra no encontrada")
     return c
 

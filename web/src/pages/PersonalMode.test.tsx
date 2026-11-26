@@ -6,13 +6,13 @@ import { LEGAL_VERSION } from "../legal/entity";
 import Login from "./Login";
 import { MemberHome, MemberProfile } from "./MemberViews";
 
-const h = vi.hoisted(() => ({ urls: [] as (string | null)[], post: vi.fn(async () => ({})), refreshMe: vi.fn(async () => undefined), unaffiliated: false }));
+const h = vi.hoisted(() => ({ accountType: "personal" as string | null, urls: [] as (string | null)[], post: vi.fn(async () => ({})), refreshMe: vi.fn(async () => undefined), unaffiliated: false }));
 
 vi.mock("../auth", () => ({
   useAuth: () => ({
     me: {
       id: "u1", email: "yo@trania.app", first_name: "Ana", last_name: "López", role: "MEMBER", gym_id: "g-personal",
-      gym_name: "Espacio personal", gym_plan_tier: "personal", account_type: "personal",
+      gym_name: "Espacio personal", gym_plan_tier: "personal", account_type: h.accountType,
       gym_plan_features: ["tracking", "intelligence", "explainability", "wellness"], has_photo: false,
       // usuario recién registrado que todavía no tiene ni gimnasio ni espacio personal
       ...(h.unaffiliated ? { gym_id: null, gym_name: null, gym_plan_tier: null, account_type: null, gym_plan_features: undefined } : {}),
@@ -33,7 +33,7 @@ vi.mock("../api", async (orig) => {
   return { ...mod, http: { ...mod.http, post: h.post } };
 });
 
-beforeEach(() => { h.urls.length = 0; h.post.mockClear(); h.refreshMe.mockClear(); h.unaffiliated = false; });
+beforeEach(() => { h.accountType = "personal"; h.urls.length = 0; h.post.mockClear(); h.refreshMe.mockClear(); h.unaffiliated = false; });
 
 describe("Entrenar sin gimnasio (cuenta personal)", () => {
   it("el inicio no pide ni muestra nada de gimnasio: membresía, QR, clases ni suscripción", () => {
@@ -46,6 +46,15 @@ describe("Entrenar sin gimnasio (cuenta personal)", () => {
     const asked = h.urls.filter(Boolean) as string[];
     expect(asked.some((u) => u.includes("/me/memberships") || u.includes("/me/qr") || u.includes("/me/bookings"))).toBe(false);
     expect(asked.some((u) => u.includes("/me/workouts"))).toBe(true); // el entrenamiento sí
+    // en lugar del QR, la puerta para unirse a un gimnasio
+    expect(screen.getByRole("link", { name: "Unirme a un gimnasio" })).toHaveAttribute("href", "/join");
+  });
+
+  it("la pantalla de unirse a un gimnasio avisa de que el historial se lleva y no ofrece 'entrenar sin gimnasio'", () => {
+    render(<MemoryRouter><JoinGym /></MemoryRouter>);
+    expect(screen.getByText(/Tu historial se viene contigo/)).toBeInTheDocument();
+    expect(screen.queryByText("Entrenar sin gimnasio")).not.toBeInTheDocument();
+    expect(screen.queryByText("Asistente de configuración inicial")).not.toBeInTheDocument();
   });
 
   it("el perfil oculta la pestaña de membresía y pagos", () => {
@@ -72,6 +81,7 @@ describe("Entrenar sin gimnasio (cuenta personal)", () => {
 
   it("quien aún no tiene gimnasio puede empezar a entrenar sin él", async () => {
     h.unaffiliated = true;
+    h.accountType = "gym";
     render(<MemoryRouter><JoinGym /></MemoryRouter>);
     fireEvent.click(screen.getByRole("button", { name: "Entrenar sin gimnasio" }));
     await waitFor(() => expect(h.post).toHaveBeenCalledWith("/me/personal/activate"));

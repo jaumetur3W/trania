@@ -7,7 +7,7 @@ import { Alert, Button, Field, Input } from "../ui";
 
 const devSuperadminEmail = "admin@trania.local";
 
-export default function Login({ onBack }: { onBack?: () => void } = {}) {
+export default function Login({ onBack, allowRegister = true, audience = "app" }: { onBack?: () => void; allowRegister?: boolean; audience?: "app" | "admin" } = {}) {
   const devSuperadminPassword = import.meta.env.DEV ? import.meta.env.VITE_DEV_SUPERADMIN_PASSWORD : undefined;
   const { login } = useAuth();
   const [email, setEmail] = useState("");
@@ -33,7 +33,7 @@ export default function Login({ onBack }: { onBack?: () => void } = {}) {
   return (
     <main className="center">
       <form className="card auth-card" onSubmit={onSubmit} aria-label="Iniciar sesión">
-        <div><h1 className="brand" style={{ padding: 0, fontSize: "2.2rem" }}>Tran<span>IA</span></h1><p className="muted">Gestión de gimnasios y entrenamiento inteligente</p></div>
+        <div><h1 className="brand" style={{ padding: 0, fontSize: "2.2rem" }}>Tran<span>IA</span></h1><p className="muted">{audience === "admin" ? "Panel de administración" : "Gestión de gimnasios y entrenamiento inteligente"}</p></div>
         {registering && <div className="grid two" style={{ gap: "var(--space-3)" }}>
           <Field label="Nombre"><Input required value={names.first_name} onChange={(e) => setNames({ ...names, first_name: e.target.value })} /></Field>
           <Field label="Apellidos"><Input required value={names.last_name} onChange={(e) => setNames({ ...names, last_name: e.target.value })} /></Field>
@@ -74,7 +74,7 @@ export default function Login({ onBack }: { onBack?: () => void } = {}) {
         )}
         {error && <Alert tone="danger">{error}</Alert>}
         <Button type="submit" size="lg" disabled={busy || (registering && !accepted)}>{busy ? "Un momento…" : registering ? "Crear cuenta" : "Entrar"}</Button>
-        <Button type="button" variant="ghost" onClick={() => { setRegistering(!registering); setError(null); }}>{registering ? "Ya tengo cuenta" : "Crear una cuenta nueva"}</Button>
+        {allowRegister && <Button type="button" variant="ghost" onClick={() => { setRegistering(!registering); setError(null); }}>{registering ? "Ya tengo cuenta" : "Crear una cuenta nueva"}</Button>}
         {onBack && <Button type="button" variant="secondary" onClick={onBack}>Volver a la portada</Button>}
         <p className="muted" style={{ fontSize: ".8rem", textAlign: "center", margin: 0 }}><Link to="/terminos">Términos</Link> · <Link to="/privacidad">Privacidad</Link> · <Link to="/seguridad-datos">Seguridad</Link></p>
       </form>

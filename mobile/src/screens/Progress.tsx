@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   Alert,
@@ -44,6 +45,19 @@ export function ProgressScreen() {
   const { api } = useSession();
   const { colors } = useBrand();
   const [tab, setTab] = useState<ProgressTab>("records");
+  const nav = useNavigation<any>();
+  let routeTab: string | undefined;
+  try {
+    routeTab = useRoute<any>().params?.tab;
+  } catch {
+    /* fuera de un navegador (tests) */
+  }
+  useEffect(() => {
+    if (routeTab === "records" || routeTab === "body" || routeTab === "recovery") {
+      setTab(routeTab);
+      try { nav.setParams({ tab: undefined }); } catch { /* sin navegador */ }
+    }
+  }, [nav, routeTab]);
 
   // Datos
   const records = useLoad(() => api.records(), [api]);

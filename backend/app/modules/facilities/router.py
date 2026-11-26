@@ -76,7 +76,7 @@ def deactivate_room(room_id: uuid.UUID, db: DbSession,
 
 @router.post("/equipment", response_model=EquipmentOut, status_code=201)
 def create_equipment(body: EquipmentIn, db: DbSession, gym_id: GymId,
-                     actor: User = Depends(require(Permission.FACILITIES_MANAGE))) -> Equipment:
+                     actor: User = Depends(require(Permission.EQUIPMENT_MANAGE))) -> Equipment:
     if body.room_id:
         get_in_gym(db, Room, body.room_id, gym_id, "Sala")
     e = Equipment(gym_id=gym_id, **body.model_dump())
@@ -104,7 +104,7 @@ def list_equipment(db: DbSession, gym_id: GymId, status: str | None = None,
 
 @router.patch("/equipment/{equipment_id}", response_model=EquipmentOut)
 def update_equipment(equipment_id: uuid.UUID, body: EquipmentUpdate, db: DbSession,
-                     actor: User = Depends(require(Permission.FACILITIES_MANAGE))) -> Equipment:
+                     actor: User = Depends(require(Permission.EQUIPMENT_MANAGE))) -> Equipment:
     e = get_scoped(db, Equipment, equipment_id, actor, "Equipo")
     changes = body.model_dump(exclude_unset=True)
     if changes.get("room_id"):
@@ -120,7 +120,7 @@ def update_equipment(equipment_id: uuid.UUID, body: EquipmentUpdate, db: DbSessi
 
 @router.delete("/equipment/{equipment_id}", status_code=204)
 def retire_equipment(equipment_id: uuid.UUID, db: DbSession,
-                     actor: User = Depends(require(Permission.FACILITIES_MANAGE))) -> Response:
+                     actor: User = Depends(require(Permission.EQUIPMENT_MANAGE))) -> Response:
     e = get_scoped(db, Equipment, equipment_id, actor, "Equipo")
     e.is_active = False
     audit.record(db, action="equipment.retire", entity_type="equipment", entity_id=e.id,
@@ -131,7 +131,7 @@ def retire_equipment(equipment_id: uuid.UUID, db: DbSession,
 
 @router.post("/equipment/{equipment_id}/events", response_model=EventOut, status_code=201)
 def add_event(equipment_id: uuid.UUID, body: EventIn, db: DbSession,
-              actor: User = Depends(require(Permission.FACILITIES_MANAGE))) -> EquipmentEvent:
+              actor: User = Depends(require(Permission.EQUIPMENT_MANAGE))) -> EquipmentEvent:
     """Registra avería/mantenimiento/reparación y actualiza la disponibilidad del equipo."""
     e = get_scoped(db, Equipment, equipment_id, actor, "Equipo")
     ev = EquipmentEvent(gym_id=e.gym_id, equipment_id=e.id, kind=body.kind,

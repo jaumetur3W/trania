@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from trania_engines import swap as sw
+from trania_engines.notes import effective_limitations
 
 from app.models import Exercise, ExerciseLog, Member, SetLog, SportProfile, WorkoutLog
 from app.modules.facilities.availability import operational_equipment
@@ -30,7 +31,7 @@ def swap_options(db: Session, member: Member, exercise_log_id: uuid.UUID) -> Swa
     limitations: set[str] = set()
     if prof:  # misma restricción que `substitute`: lo que se sugiere debe poder aceptarse después
         available &= set(prof.equipment) | {"bodyweight"}
-        limitations = set(prof.limitations)
+        limitations = set(effective_limitations(prof.limitations, prof.limitations_note))
     # La sustitución debe conservar el músculo principal (regla del endpoint `substitute`).
     candidates = [to_spec(e) for e in db.scalars(visible_exercises(member.gym_id)) if e.primary_muscle == current.primary_muscle]
 

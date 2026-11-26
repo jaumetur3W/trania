@@ -136,3 +136,4 @@ def test_personal_user_can_browse_and_join_a_gym_afterwards(client, auth, make_g
     assert [g["id"] for g in client.get("/onboarding/gyms", headers=h).json()] == [str(gym.id)]
     r = client.post("/onboarding/join", json={"gym_id": str(gym.id), "plan_id": plan["id"]}, headers=h)
     assert r.status_code == 201
+    assert client.post("/onboarding/join", json={"gym_id": str(gym.id), "plan_id": plan["id"]}, headers=ha).status_code == 403

@@ -22,7 +22,7 @@
 | `navy_body_fat` | Estimación del % graso (fórmula de la Marina) | Error típico de varios puntos; solo con medidas coherentes |
 | `trend_per_week` | Pendiente semanal por mínimos cuadrados | Exige ≥3 medidas repartidas en ≥14 días; confianza según nº de puntos |
 | `weight_goal_feedback` | Compara la tendencia con el objetivo | Avisa si el ritmo es muy rápido; no prescribe dietas |
-| `readiness` | Puntuación 0–100 (sueño 30 %, calidad 15 %, agujetas 20 %, estrés 15 %, energía 20 %, −10 si el pulso sube ≥7 ppm sobre su media) | Banda buena ≥70, intermedia ≥45, baja <45. En «baja» remite a un profesional si hay dolor o persiste |
+| `readiness` | Puntuación 0–100 (sueño 30 %, calidad 15 %, agujetas 20 %, estrés 15 %, energía 20 %, −10 si el pulso sube ≥7 ppm sobre su media; −5 / −10 si la HRV baja a ≤90 % / ≤80 % de su mediana de 14 días, solo con ≥5 días de base) | Banda buena ≥70, intermedia ≥45, baja <45. En «baja» remite a un profesional si hay dolor o persiste |
 | `adaptation` | Estado: `adapting`, `plateau`, `accumulating_fatigue`, `deload_due` o `insufficient_data` | Necesita ≥3 semanas con entrenos; sin datos de fuerza dice «datos insuficientes» |
 
 Reglas de `adaptation`: fatiga acumulada si (fuerza −2 % o peor) y (sensación media ≤2,5 o recuperación <50), o ambas bajas;

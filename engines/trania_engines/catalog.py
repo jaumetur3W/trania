@@ -114,6 +114,7 @@ class AthleteProfile:
     disliked: frozenset[str] = frozenset()  # ids de ejercicios a evitar
     preferred: frozenset[str] = frozenset()  # ids de ejercicios preferidos
     age: int | None = None
+    limitations_note: str | None = None  # texto libre del usuario; el motor lo interpreta (ver notes.py)
 
 
 @dataclass(frozen=True)

@@ -65,6 +65,7 @@ def provision_personal_space(db: Session, user: User) -> Member:
 MOVED_TABLES = frozenset({
     "members", "sport_profiles", "workout_plans", "workout_sessions", "workout_exercises", "workout_logs",
     "exercise_logs", "sets", "personal_records", "recommendations", "body_measurements", "recovery_checkins",
+    "health_samples", "health_sync_consents", "nutrition_targets",
 })
 # El resto de tablas con `gym_id` no se traspasan: son del tenant (catálogo propio, marca, facturación, auditoría…)
 # o no se usan en un espacio personal (clases, reservas, pagos, accesos…). Un test obliga a clasificar cada tabla nueva.
@@ -99,4 +100,3 @@ def move_personal_space_to_gym(db: Session, user: User, member: Member, target_g
     db.flush()
     audit.record(db, action="personal_space.joined_gym", entity_type="member", entity_id=member.id, actor_user_id=user.id,
                  gym_id=target_gym_id, details={"from_personal_gym_id": str(personal.id)})
-

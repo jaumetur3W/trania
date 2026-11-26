@@ -64,7 +64,7 @@ def generate_for_member(db: Session, member: Member, profile: SportProfile, acto
     athlete = AthleteProfile(
         goal=profile.goal, level=profile.experience_level, days_per_week=profile.days_per_week,
         session_minutes=profile.session_minutes, equipment=frozenset(profile.equipment),
-        limitations=frozenset(profile.limitations),
+        limitations=frozenset(profile.limitations), limitations_note=profile.limitations_note,
         disliked=frozenset(str(i) for i in profile.disliked_exercise_ids),
         preferred=frozenset(str(i) for i in profile.preferred_exercise_ids), age=age_of(member),
     )

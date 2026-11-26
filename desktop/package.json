@@ -1,0 +1,35 @@
+{
+  "name": "trania-admin-desktop",
+  "productName": "TranIA Admin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Panel de administración de TranIA como aplicación de escritorio (Windows .exe, Linux, macOS).",
+  "author": "TranIA",
+  "main": "main.js",
+  "scripts": {
+    "build:web": "npm --prefix ../web ci && npm --prefix ../web run build:admin",
+    "start": "electron .",
+    "dist:win": "npm run build:web && electron-builder --win",
+    "dist:linux": "npm run build:web && electron-builder --linux",
+    "dist:mac": "npm run build:web && electron-builder --mac",
+    "test": "node --test test/protocol.test.js"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.trania.admin",
+    "productName": "TranIA Admin",
+    "directories": { "output": "release" },
+    "files": ["main.js", "preload.js", "protocol.js", "package.json"],
+    "extraResources": [{ "from": "../web/dist/admin", "to": "renderer" }],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "icon": "../web/public-admin/icon-512.png"
+    },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "perMachine": false },
+    "linux": { "target": ["AppImage"], "category": "Office", "icon": "../web/public-admin/icon-512.png" },
+    "mac": { "target": ["dmg"], "category": "public.app-category.business", "icon": "../web/public-admin/icon-512.png" }
+  }
+}

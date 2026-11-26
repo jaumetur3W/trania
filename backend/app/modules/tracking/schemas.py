@@ -110,6 +110,7 @@ class WorkoutLogOut(BaseModel):
 
 class WorkoutLogSummary(BaseModel):
     id: uuid.UUID
+    session_id: uuid.UUID | None = None
     session_name: str
     status: str
     started_at: datetime

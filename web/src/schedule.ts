@@ -2,8 +2,8 @@
 
 export const WEEKDAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] as const;
 
-export interface ScheduledSession { name: string; day_index: number; weekday?: number | null }
-export interface DoneWorkout { status: string; session_name: string; started_at: string; finished_at: string | null }
+export interface ScheduledSession { id?: string; name: string; day_index: number; weekday?: number | null }
+export interface DoneWorkout { status: string; session_id?: string | null; session_name: string; started_at: string; finished_at: string | null }
 
 export interface HomePick<S> {
   /** "today": hoy no ha entrenado y toca `session`. "next": ya ha entrenado hoy (o hoy no toca nada) y la siguiente es `session`. */
@@ -47,7 +47,7 @@ export function pickHomeSession<S extends ScheduledSession>(sessions: S[], histo
 
   // Sin días enlazados (rutinas anteriores): se rota por orden a partir de la última sesión completada.
   const last = [...done].sort((a, b) => stamp(b).getTime() - stamp(a).getTime())[0];
-  const idx = last ? list.findIndex((s) => s.name === last.session_name) : -1;
+  const idx = last ? list.findIndex((s) => (s.id && last.session_id ? s.id === last.session_id : false) || s.name === last.session_name) : -1;
   return { mode: trainedToday ? "next" : "today", session: list[(idx + 1) % list.length], daysAway: null, restDay: false, trainedToday };
 }
 

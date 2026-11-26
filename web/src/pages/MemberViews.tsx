@@ -43,6 +43,11 @@ import { ProfileForm } from "./Training";
 
 const daysLeft = (end: string) => Math.max(0, Math.ceil((new Date(`${end}T23:59:59`).getTime() - Date.now()) / 86400000));
 
+/** Perfil completo = nombre y apellidos + al menos una medida de peso registrada. Entonces ya no se sugiere el asistente guiado. */
+export function isProfileComplete(me: { first_name?: string; last_name?: string } | null | undefined, measurements: Pick<Measurement, "weight_kg">[] | null | undefined): boolean {
+  return Boolean(me?.first_name?.trim() && me?.last_name?.trim() && (measurements ?? []).some((x) => x.weight_kg !== null && x.weight_kg !== undefined));
+}
+
 const BOOKING_WINDOW_DAYS = 5; // debe coincidir con TRANIA_BOOKING_WINDOW_DAYS del backend
 
 export function MemberHome() {
@@ -98,38 +103,32 @@ export function MemberHome() {
     }
   };
 
+  const subtitle = currentWorkout.data
+    ? "Tienes una sesión iniciada lista para continuar"
+    : pick
+    ? (pick.mode === "next" ? "Ya entrenaste hoy · siguiente sesión lista" : "Tu sesión de hoy está lista")
+    : "Tu resumen de entrenamiento y progreso";
+
+  const quickItems = personal
+    ? [
+        { to: "/training", icon: "dumbbell" as const, title: "Mi rutina", sub: "Plan y sesiones" },
+        { to: "/progress?tab=body", icon: "activity" as const, title: "Medidas", sub: "Peso y perímetros" },
+        { to: "/progress?tab=recovery", icon: "sparkles" as const, title: "Recuperación", sub: "Check-in diario" },
+        { to: "/training?tab=catalog", icon: "chart" as const, title: "Ejercicios", sub: "Técnica y catálogo" },
+      ]
+    : [
+        { to: "/training?tab=classes", icon: "calendar" as const, title: "Clases", sub: "Reservar plaza" },
+        { to: "/progress?tab=body", icon: "activity" as const, title: "Medidas", sub: "Peso y perímetros" },
+        { to: "/progress?tab=recovery", icon: "sparkles" as const, title: "Recuperación", sub: "Check-in diario" },
+        { to: "/training?tab=catalog", icon: "dumbbell" as const, title: "Ejercicios", sub: "Técnica y catálogo" },
+      ];
+
   return (
     <>
       <PageHead
         title={`Hola, ${me?.first_name}`}
-        subtitle="Tu entrenamiento y progreso hoy"
-        action={
-          <div className="row" style={{ gap: "var(--space-2)" }}>
-            <Link className="btn secondary" to="/progress?tab=body">Registrar medidas</Link>
-            <Link className="btn primary" to="/training">Ir a entrenar</Link>
-          </div>
-        }
+        subtitle={subtitle}
       />
-
-      {/* --- ACCESOS RÁPIDOS A LAS 4 ÁREAS PRINCIPALES --- */}
-      <div className="quick-grid" aria-label="Accesos directos del socio">
-        <Link to="/training" className="quick-card">
-          <div className="quick-icon-wrap"><Icon name="dumbbell" size={18} /></div>
-          <span className="quick-title">Entrenar</span>
-        </Link>
-        <Link to="/progress" className="quick-card">
-          <div className="quick-icon-wrap"><Icon name="activity" size={18} /></div>
-          <span className="quick-title">Progreso</span>
-        </Link>
-        <Link to="/progress" className="quick-card">
-          <div className="quick-icon-wrap"><Icon name="sparkles" size={18} /></div>
-          <span className="quick-title">Mi análisis</span>
-        </Link>
-        <Link to="/profile" className="quick-card">
-          <div className="quick-icon-wrap"><Icon name="user" size={18} /></div>
-          <span className="quick-title">Mi Perfil</span>
-        </Link>
-      </div>
 
       <Loading error={ms.error} loading={ms.loading} />
 
@@ -148,7 +147,7 @@ export function MemberHome() {
 
       {/* --- PRIORIDAD 1: RUTINA DE HOY / SESIÓN ACTIVA --- */}
       {currentWorkout.data ? (
-        <Card>
+        <Card className="hero-workout-card">
           <div className="row between" style={{ alignItems: "center", flexWrap: "wrap", gap: "var(--space-3)" }}>
             <div>
               <Badge tone="primary">En curso</Badge>
@@ -162,8 +161,9 @@ export function MemberHome() {
         </Card>
       ) : planLoading ? null : pick ? (
         <Card
+          className="hero-workout-card"
           title={pick.mode === "today" ? "Tu entrenamiento de hoy" : "Tu siguiente sesión"}
-          action={<Link className="btn ghost" to="/training">Ver rutina completa</Link>}
+          action={<Link className="btn ghost sm" to="/training">Ver rutina completa</Link>}
         >
           <div className="row between" style={{ alignItems: "center", marginBottom: "var(--space-3)", flexWrap: "wrap", gap: "var(--space-3)" }}>
             <div>
@@ -191,8 +191,14 @@ export function MemberHome() {
             ))}
           </div>
         </Card>
+      ) : activePlanId ? (
+        // Hay rutina activa pero no se pudo leer (o aún carga): no decir que no existe
+        <Card title="Tu entrenamiento de hoy" action={<Link className="btn ghost sm" to="/training">Ver rutina</Link>}>
+          <Loading error={fullPlan.error} loading={fullPlan.loading} />
+        </Card>
       ) : (
         <Card
+          className="hero-workout-card"
           title="Tu entrenamiento de hoy"
           action={<Link className="btn primary" to="/training">Configurar rutina</Link>}
         >
@@ -201,6 +207,17 @@ export function MemberHome() {
           </p>
         </Card>
       )}
+
+      {/* --- ACCESOS DIRECTOS ÚNICOS (SIN DUPLICADOS) --- */}
+      <div className="quick-grid" aria-label="Accesos directos del socio">
+        {quickItems.map((item) => (
+          <Link key={item.to} to={item.to} className="quick-card">
+            <div className="quick-icon-wrap"><Icon name={item.icon} size={18} /></div>
+            <span className="quick-title">{item.title}</span>
+            <span className="quick-sub">{item.sub}</span>
+          </Link>
+        ))}
+      </div>
 
       {/* --- PRIORIDAD 2: ESTADÍSTICAS Y SEGUIMIENTO DE PESO --- */}
       <div className="grid kpis">
@@ -262,6 +279,18 @@ export function MemberHome() {
         </Card>
       )}
 
+      {/* Quien entrena por su cuenta no tiene QR de acceso: en su lugar, la puerta para unirse a un gimnasio */}
+      {personal && (
+        <Card title="Entrenas por tu cuenta">
+          <div className="row between" style={{ alignItems: "center", flexWrap: "wrap", gap: "var(--space-3)" }}>
+            <p className="muted" style={{ margin: 0, flex: 1, minWidth: 200 }}>
+              Entrenas por tu cuenta. Si te apuntas a un gimnasio tendrás tu código QR de acceso, clases y tu historial se viene contigo.
+            </p>
+            <Link className="btn primary" to="/join">Unirme a un gimnasio</Link>
+          </div>
+        </Card>
+      )}
+
       {/* --- SECCIÓN SECUNDARIA: ACCESO Y MEMBRESÍA (Tiene su propio apartado) --- */}
       {!personal && <div className="grid two">
         <Card title="Acceso al gimnasio">
@@ -290,7 +319,6 @@ export function MemberHome() {
 
         <Card
           title="Tu suscripción"
-          action={<Link className="btn ghost" to="/profile?tab=subscription">Ver detalles</Link>}
         >
           <div className="stack" style={{ gap: "var(--space-3)" }}>
             <div className="row between">
@@ -378,17 +406,17 @@ const PROFILE_TABS: SegmentItem<ProfileSubTab>[] = [
 export function MemberProfile() {
   const { me, refreshMe, logout } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initial = searchParams.get("tab") as ProfileSubTab;
-  const [subTab, setSubTab] = useState<ProfileSubTab>(
-    initial === "subscription" || initial === "sport" ? initial : "account"
-  );
+  const rawTab = searchParams.get("tab");
+  const subTab: ProfileSubTab = rawTab === "subscription" || rawTab === "sport" ? rawTab : "account";
   const handleTabChange = (t: ProfileSubTab) => {
-    setSubTab(t);
     setSearchParams(t === "account" ? {} : { tab: t }, { replace: true });
   };
 
   const m = useApi<Member>("/me/member");
   const sp = useApi<SportProfile>("/me/sport-profile");
+  const weights = useApi<Measurement[]>("/me/measurements?limit=100");
+  // Mientras carga no se muestra la sugerencia (evita que parpadee y desaparezca)
+  const showAssistant = !weights.loading && !weights.error && !isProfileComplete(me, weights.data);
   const [editingSport, setEditingSport] = useState(false);
   const tabs = me?.account_type === "personal" ? PROFILE_TABS.filter((t) => t.key !== "subscription") : PROFILE_TABS;
 
@@ -415,18 +443,20 @@ export function MemberProfile() {
       {subTab === "account" && (
         <div className="stack" style={{ gap: "var(--space-4)" }}>
           <Loading error={m.error} loading={m.loading} />
-          <Card title="Asistente de configuración guiada">
-            <div className="row between" style={{ alignItems: "center" }}>
-              <div>
-                <p className="muted" style={{ margin: 0 }}>
-                  Configura o actualiza tu membresía, foto de perfil, medidas corporales y objetivos deportivos de forma guiada.
-                </p>
+          {showAssistant && (
+            <Card title="Asistente de configuración guiada">
+              <div className="row between" style={{ alignItems: "center" }}>
+                <div>
+                  <p className="muted" style={{ margin: 0 }}>
+                    Completa tu perfil con tu nombre y tu peso para empezar a ver tu evolución. El asistente te guía paso a paso.
+                  </p>
+                </div>
+                <Button onClick={() => window.dispatchEvent(new CustomEvent("trania:open-user-wizard"))}>
+                  Abrir asistente guiado
+                </Button>
               </div>
-              <Button onClick={() => window.dispatchEvent(new CustomEvent("trania:open-user-wizard"))}>
-                Abrir asistente guiado
-              </Button>
-            </div>
-          </Card>
+            </Card>
+          )}
           <Card title="Foto de perfil">
             <PhotoUploader path="/me/photo" name={`${me?.first_name} ${me?.last_name}`} hasPhoto={Boolean(me?.has_photo)} onChanged={() => void refreshMe()} />
           </Card>

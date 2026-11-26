@@ -17,13 +17,13 @@ MAX_REST = 240
 HEAVY_REPS = 5  # a partir de aquí (≤) la serie es pesada
 LIGHT_REPS = 12  # a partir de aquí (≥) la serie es ligera
 
-# Descanso de partida por objetivo y papel (s).
+# Descanso de partida por objetivo y papel (s) basado en NSCA/ACSM y Singer et al. (2024).
 BASE_REST = {
-    "strength": {"main": 180, "secondary": 150, "isolation": 90},
-    "hypertrophy": {"main": 150, "secondary": 105, "isolation": 75},
+    "strength": {"main": 210, "secondary": 180, "isolation": 105},
+    "hypertrophy": {"main": 150, "secondary": 120, "isolation": 90},
     "fat_loss": {"main": 90, "secondary": 75, "isolation": 60},
     "reconditioning": {"main": 90, "secondary": 75, "isolation": 60},
-    "maintenance": {"main": 150, "secondary": 105, "isolation": 75},
+    "maintenance": {"main": 150, "secondary": 120, "isolation": 90},
 }
 # Límite superior por objetivo: en los metabólicos el descanso corto es parte del estímulo.
 CAP_BY_GOAL = {"fat_loss": 90, "reconditioning": 90}

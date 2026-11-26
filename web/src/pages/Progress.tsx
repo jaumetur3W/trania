@@ -260,13 +260,10 @@ const PROGRESS_TABS: SegmentItem<ProgressSubTab>[] = [
 /** Pantalla unificada «Progreso» del área de socio. */
 export default function ProgressPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initial = searchParams.get("tab") as ProgressSubTab;
-  const [subTab, setSubTab] = useState<ProgressSubTab>(
-    initial === "body" || initial === "recovery" ? initial : "records"
-  );
+  const rawTab = searchParams.get("tab");
+  const subTab: ProgressSubTab = rawTab === "body" || rawTab === "recovery" ? rawTab : "records";
 
   const handleTabChange = (t: ProgressSubTab) => {
-    setSubTab(t);
     setSearchParams(t === "records" ? {} : { tab: t }, { replace: true });
   };
 

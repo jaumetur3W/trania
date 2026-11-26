@@ -9,6 +9,9 @@ import { cancelRestNotification, scheduleRestNotification } from "./notification
 import { restAfterSet } from "./setTable";
 
 export const REST_PREFS_KEY = "trania_rest_prefs";
+export const DEFAULT_REST_SECONDS = 150;
+export const REST_PRESETS = [60, 90, 120, 150, 180] as const;
+
 export interface RestPrefs {
   /** Arrancar solo al registrar una serie. */
   auto: boolean;
@@ -24,7 +27,8 @@ export const remainingSeconds = (endsAt: number | null, now: number): number =>
  *  (al fallo +30 s; con mucho margen −15 s; calentamiento: corto). */
 export function restSecondsFor(exerciseRest: number, warmup: boolean, prefs: RestPrefs, rir?: number | null): number {
   if (prefs.fixedSeconds) return warmup ? Math.min(prefs.fixedSeconds, 60) : prefs.fixedSeconds;
-  return restAfterSet(exerciseRest, { warmup, rir });
+  const base = exerciseRest > 0 ? exerciseRest : DEFAULT_REST_SECONDS;
+  return restAfterSet(base, { warmup, rir });
 }
 
 export function parseRestPrefs(raw: string | null): RestPrefs {
@@ -73,8 +77,13 @@ export function useRestTimer() {
   }, [clearNotification]);
 
   const start = useCallback((seconds: number) => arm(Date.now() + seconds * 1000), [arm]);
-  const add = useCallback((seconds: number) => { if (endsAt !== null) arm(endsAt + seconds * 1000); }, [arm, endsAt]);
   const stop = useCallback(() => { clearNotification(); setEndsAt(null); }, [clearNotification]);
+  const add = useCallback((seconds: number) => {
+    if (endsAt === null) return;
+    const nextEnd = endsAt + seconds * 1000;
+    if (nextEnd <= Date.now()) stop();
+    else arm(nextEnd);
+  }, [arm, endsAt, stop]);
 
   useEffect(() => {
     if (endsAt === null) return;

@@ -49,6 +49,11 @@ def migrated_db():
     ini_path = backend_dir / "alembic.ini"
     cfg = Config(str(ini_path))
     cfg.set_main_option("script_location", str(backend_dir / "alembic"))
+    # Los datos que dejó la ejecución anterior pueden impedir bajar el esquema (p. ej. un usuario con fichas en dos
+    # gimnasios choca con el índice único global que recrea el downgrade de 0016): se vacía antes de migrar.
+    with get_engine().begin() as conn:
+        if conn.execute(text("SELECT to_regclass('public.users') IS NOT NULL")).scalar():
+            conn.execute(text("TRUNCATE audit_logs, users, gyms CASCADE"))
     command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")
     yield

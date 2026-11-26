@@ -4,6 +4,7 @@ from trania_engines.analytics import (
     CheckIn,
     WeekLoad,
     adaptation,
+    baseline_hrv,
     baseline_resting_hr,
     bmi,
     navy_body_fat,
@@ -160,3 +161,16 @@ def test_volume_vs_plan_bands():
 
 def test_volume_vs_plan_is_empty_safe():
     assert all(r.band == "none" for r in volume_vs_plan({}, {}))
+
+
+def test_hrv_needs_baseline_and_only_penalises_drops():
+    base = baseline_hrv([62, 60, 64, 61, 63, 200])  # un día raro no mueve la mediana
+    assert base == 62.5
+    assert baseline_hrv([60, 61, 62, 63]) is None and baseline_hrv([0, None, 60, 61, 62, 63]) is None
+    ok = CheckIn(8, 4, 2, 2, 4)
+    ref = readiness(ok, None, base).score
+    assert readiness(CheckIn(8, 4, 2, 2, 4, hrv_ms=70), None, base).score == ref  # por encima: sin bonus
+    assert readiness(CheckIn(8, 4, 2, 2, 4, hrv_ms=base * 0.88), None, base).score in (ref - 5, ref - 4)  # ±1 por redondeo
+    low = readiness(CheckIn(8, 4, 2, 2, 4, hrv_ms=base * 0.7), None, base)
+    assert low.score in (ref - 10, ref - 9) and any("HRV" in f for f in low.factors)
+    assert readiness(CheckIn(8, 4, 2, 2, 4, hrv_ms=30), None, None).score == ref  # sin base no penaliza

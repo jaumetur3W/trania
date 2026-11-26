@@ -26,6 +26,9 @@ import UserOnboardingWizard from "./pages/UserOnboardingWizard";
 import ActivateAccount from "./pages/ActivateAccount";
 import ProgressPage from "./pages/Progress";
 import { LEGAL_ROUTES } from "./pages/legal";
+import Login from "./pages/Login";
+import { StaffProfile, WrongSurface } from "./pages/StaffViews";
+import { currentSurface, surfaceForRole } from "./surface";
 
 const ADMIN_NAV: NavItem[] = [
   { to: "/", label: "Panel", icon: "dashboard", permission: "dashboard:read" },
@@ -46,6 +49,13 @@ const MEMBER_NAV: NavItem[] = [
   { to: "/", label: "Inicio", icon: "home" },
   { to: "/training", label: "Entrenar", icon: "dumbbell" },
   { to: "/progress", label: "Progreso", icon: "activity" },
+  { to: "/profile", label: "Perfil", icon: "user" },
+];
+// Trabajadores (entrenadores): su día a día en la app móvil, filtrado por permisos
+const STAFF_NAV: NavItem[] = [
+  { to: "/", label: "Clientes", icon: "users", permission: "members:read" },
+  { to: "/classes", label: "Clases", icon: "calendar", permission: "classes:read" },
+  { to: "/access", label: "Acceso", icon: "scan", permission: "access:scan" },
   { to: "/profile", label: "Perfil", icon: "user" },
 ];
 
@@ -89,7 +99,25 @@ export default function App() {
   if (LegalPage) return <LegalPage />;
   if (pathname.startsWith("/activate")) return <ActivateAccount />;
   if (loading) return <p className="center muted" role="status">Cargando…</p>;
-  if (!me) return <PublicEntry />;
+  // Panel de administración: sin portada comercial ni registro de socios, directo al acceso
+  if (!me) return currentSurface() === "admin" ? <Login allowRegister={false} audience="admin" /> : <PublicEntry />;
+  const surface = currentSurface();
+  const roleSurface = surfaceForRole(me.role);
+  if (surface !== "all" && roleSurface !== surface) return <WrongSurface target={roleSurface} />;
+  if (me.role === "TRAINER") {
+    return (
+      <MemberShell items={STAFF_NAV.filter((i) => !i.permission || can(i.permission))}>
+        <Routes>
+          <Route path="/" element={<Members />} />
+          <Route path="/members/:id" element={<MemberTraining />} />
+          <Route path="/classes" element={<Classes />} />
+          <Route path="/access" element={<Access />} />
+          <Route path="/profile" element={<StaffProfile />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </MemberShell>
+    );
+  }
   if (me.role === "MEMBER" && me.gym_id === null) {
     return (
       <MemberShell items={[{ to: "/", label: "Unirme", icon: "dumbbell" }, { to: "/profile", label: "Perfil", icon: "user" }]}>
