@@ -18,6 +18,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 
 from trania_engines.catalog import GeneratedPlan, PlannedSession
+from trania_engines.timing import estimate_minutes
 
 VERSION = "periodization-1.0"
 
@@ -141,12 +142,9 @@ def generate_mesocycle(
                     ex.sets += 1
 
             # Recalcular minutos estimados
-            total_time = 0.0
-            for ex in sess_copy.exercises:
-                reps_mid = (ex.reps_min + ex.reps_max) / 2
-                set_duration = reps_mid * 4.0
-                total_time += ex.sets * (set_duration + ex.rest_seconds)
-            sess_copy.est_minutes = max(10, round((total_time + 300) / 60))
+            sess_copy.est_minutes = estimate_minutes(
+                (ex.sets, ex.reps_min, ex.reps_max, ex.rest_seconds) for ex in sess_copy.exercises
+            )
             week_sessions.append(sess_copy)
 
         weeks.append(

@@ -21,12 +21,11 @@ from .catalog import (
     PlannedExercise,
     PlannedSession,
 )
+from .timing import estimate_minutes
 
 VERSION = "rules-1.0"
 MAX_SETS_PER_EXERCISE, MIN_SETS_PER_EXERCISE = 5, 2
 MAX_EXERCISES_PER_SESSION, MIN_EXERCISES_PER_SESSION = 8, 3
-WORK_SECONDS_PER_SET = 45
-WARMUP_MINUTES = 5
 MAX_DIFFICULTY = {"beginner": 1, "intermediate": 2, "advanced": 3}
 DISCLAIMER = (
     "Rutina orientativa generada con reglas deportivas. No sustituye la valoración de un profesional "
@@ -250,10 +249,9 @@ def _eligible(ex: ExerciseSpec, p: AthleteProfile) -> bool:
     )
 
 
-def _est_minutes(exs: list[PlannedExercise]) -> float:
-    return WARMUP_MINUTES + sum(
-        e.sets * (WORK_SECONDS_PER_SET + e.rest_seconds) / 60 for e in exs
-    )
+def _est_minutes(exs: list[PlannedExercise]) -> int:
+    """Duración que verá el usuario (4 s/rep + descansos + calentamiento, múltiplo de 5). Es también la que se ajusta al tiempo disponible."""
+    return estimate_minutes((e.sets, e.reps_min, e.reps_max, e.rest_seconds) for e in exs)
 
 
 def _credit(ex: ExerciseSpec, sets: int) -> dict[str, float]:
@@ -375,7 +373,7 @@ def generate_plan(
 
     weekly: dict[str, float] = defaultdict(float)
     for s in sessions:
-        s.est_minutes = round(_est_minutes(s.exercises))
+        s.est_minutes = _est_minutes(s.exercises)
         for pe in s.exercises:
             for m, v in _credit(by_id[pe.exercise_id], pe.sets).items():
                 weekly[m] += v
@@ -514,7 +512,7 @@ def _fit_time(
                 max(reducible, key=lambda e: (e.sets, _ROLE_ORDER[e.role])).sets -= 1
                 continue
             warnings.append(
-                f"«{s.name}» dura ~{round(_est_minutes(s.exercises))} min, más de los {p.session_minutes} min disponibles (mínimo seguro alcanzado)."
+                f"«{s.name}» dura ~{_est_minutes(s.exercises)} min, más de los {p.session_minutes} min disponibles (mínimo seguro alcanzado)."
             )
             break
 

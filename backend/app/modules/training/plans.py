@@ -8,9 +8,9 @@ from app.core.deps import CurrentUser, DbSession, can_access_gym, has_permission
 from app.core.permissions import Permission
 from app.core.plans_guard import ensure_plan_feature
 from app.core.tenancy import member_of
-from app.models import SportProfile, User, WorkoutPlan
+from app.models import SportProfile, User, WorkoutPlan, WorkoutSession
 from app.modules.members.router import _visible as visible_member
-from app.modules.training.schemas import GenerateIn, PlanOut, PlanSummary
+from app.modules.training.schemas import GenerateIn, PlanOut, PlanSummary, ScheduleIn
 from app.modules.training.service import generate_for_member, plan_out
 
 router = APIRouter(tags=["workout-plans"])
@@ -65,6 +65,28 @@ def _plan_for(db, actor: User, plan_id: uuid.UUID) -> WorkoutPlan:
 @router.get("/workout-plans/{plan_id}", response_model=PlanOut)
 def get_plan(plan_id: uuid.UUID, db: DbSession, actor: CurrentUser) -> PlanOut:
     return plan_out(db, _plan_for(db, actor, plan_id))
+
+
+@router.put("/workout-plans/{plan_id}/schedule", response_model=PlanOut)
+def set_schedule(plan_id: uuid.UUID, body: ScheduleIn, db: DbSession, actor: CurrentUser) -> PlanOut:
+    """Enlaza cada sesión de la rutina con un día de la semana (0 = lunes … 6 = domingo; null = sin día fijo).
+    Lo puede hacer el socio con su propia rutina o el personal que genera rutinas."""
+    plan = _plan_for(db, actor, plan_id)
+    if not (has_permission(actor, Permission.WORKOUTS_GENERATE) or has_permission(actor, Permission.WORKOUTS_SELF)):
+        raise HTTPException(403, "Permiso insuficiente")
+    rows = {s.id: s for s in db.scalars(select(WorkoutSession).where(WorkoutSession.plan_id == plan.id))}
+    ids = [s.id for s in body.sessions]
+    if len(set(ids)) != len(ids) or not set(ids) <= rows.keys():
+        raise HTTPException(422, "Alguna sesión no pertenece a esta rutina")
+    days = [s.weekday for s in body.sessions if s.weekday is not None]
+    if len(days) != len(set(days)):
+        raise HTTPException(422, "Dos sesiones no pueden ir el mismo día de la semana")
+    for item in body.sessions:
+        rows[item.id].weekday = item.weekday
+    audit.record(db, action="workout.schedule", entity_type="workout_plan", entity_id=plan.id, actor_user_id=actor.id,
+                 gym_id=plan.gym_id)
+    db.commit()
+    return plan_out(db, plan)
 
 
 @router.get("/workout-plans/{plan_id}/mesocycle")

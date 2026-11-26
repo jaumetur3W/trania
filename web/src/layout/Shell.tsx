@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useBrand } from "../brand";
 import { useApi } from "../hooks";
@@ -130,7 +130,28 @@ function GymPlanBadge() {
 }
 
 function MyQrModal({ onClose }: { onClose: () => void }) {
-  const qr = useApi<{ access_code: string }>("/me/qr");
+  const { me } = useAuth();
+  const nav = useNavigate();
+  // Sin gimnasio no hay QR de acceso: ni quien entrena por su cuenta (espacio personal) ni quien aún no se ha unido a uno.
+  // En su lugar se le ofrece unirse a un gimnasio.
+  const noGym = me?.role === "MEMBER" && (me.account_type === "personal" || me.gym_id == null);
+  const qr = useApi<{ access_code: string }>(noGym ? null : "/me/qr");
+  if (noGym) {
+    return (
+      <Modal title="Mi código QR" onClose={onClose}>
+        <div className="stack" style={{ alignItems: "center", textAlign: "center" }}>
+          <Icon name="scan" size={40} />
+          <h3>Aún no tienes gimnasio</h3>
+          <p className="muted">
+            El código QR de acceso se genera cuando eres socio de un gimnasio. Ahora entrenas por tu cuenta; si te unes a uno,
+            conservarás todo tu historial de entrenamientos.
+          </p>
+          <Button onClick={() => { onClose(); nav("/join"); }}>Ver gimnasios cercanos</Button>
+          <Button variant="ghost" onClick={onClose}>Ahora no</Button>
+        </div>
+      </Modal>
+    );
+  }
   return (
     <Modal title="Mi código QR" onClose={onClose}>
       <div className="stack" style={{ alignItems: "center", textAlign: "center" }}>

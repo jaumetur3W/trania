@@ -20,6 +20,7 @@ import {
 } from "../api";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
+import { pickBadge, pickHomeSession } from "../schedule";
 import {
   Alert,
   Badge,
@@ -53,7 +54,7 @@ export function MemberHome() {
   const currentWorkout = useApi<WorkoutLogData | null>("/me/workouts/current");
   const plans = useApi<PlanSummary[]>("/me/workout-plans");
   const activePlanId = plans.data?.find((p) => p.status === "active")?.id;
-  const fullPlan = useApi<WorkoutPlan | null>(activePlanId ? `/me/workout-plans/${activePlanId}` : null);
+  const fullPlan = useApi<WorkoutPlan | null>(activePlanId ? `/workout-plans/${activePlanId}` : null);
   const history = useApi<WorkoutSummary[]>("/me/workouts");
   const records = useApi<RecordRow[]>("/me/records");
 
@@ -72,7 +73,10 @@ export function MemberHome() {
   const activeMembership = ms.data?.find((m) => m.status === "active" || m.status === "cancelling");
   const planTarifa = planTarifas.data?.find((p) => p.id === activeMembership?.plan_id);
 
-  const nextSession: PlanSession | undefined = fullPlan.data?.sessions[0];
+  // Si hoy ya ha registrado un entrenamiento se muestra «Tu siguiente sesión»; si no, «Tu entrenamiento de hoy».
+  // Con rutina activa pero sin su detalle todavía (también el render previo a que empiece la petición) sigue cargando
+  const planLoading = plans.loading || history.loading || (Boolean(activePlanId) && !fullPlan.data && !fullPlan.error);
+  const pick = fullPlan.data ? pickHomeSession(fullPlan.data.sessions, history.data ?? []) : null;
   const completedSessions = (history.data ?? []).filter((w) => w.status === "completed");
 
   const weightPoints = [...(measurements.data ?? [])]
@@ -154,25 +158,31 @@ export function MemberHome() {
             </Button>
           </div>
         </Card>
-      ) : nextSession ? (
+      ) : planLoading ? null : pick ? (
         <Card
-          title="Tu entrenamiento de hoy"
+          title={pick.mode === "today" ? "Tu entrenamiento de hoy" : "Tu siguiente sesión"}
           action={<Link className="btn ghost" to="/training">Ver rutina completa</Link>}
         >
           <div className="row between" style={{ alignItems: "center", marginBottom: "var(--space-3)", flexWrap: "wrap", gap: "var(--space-3)" }}>
             <div>
-              <h3 style={{ margin: "0 0 4px" }}>{nextSession.name}</h3>
+              {pickBadge(pick) && <Badge tone={pick.mode === "today" ? "primary" : "neutral"}>{pickBadge(pick)}</Badge>}
+              <h3 style={{ margin: "var(--space-1) 0 4px" }}>{pick.session.name}</h3>
               <span className="muted" style={{ fontSize: "0.85rem" }}>
-                {nextSession.exercises.length} ejercicios · ~{nextSession.est_minutes} min estimados
+                {pick.session.exercises.length} ejercicios · ~{pick.session.est_minutes} min estimados
               </span>
+              {pick.mode === "next" && (
+                <p className="muted" style={{ fontSize: "0.85rem", margin: "4px 0 0" }}>
+                  {pick.restDay ? "Hoy no tienes sesión programada." : "Hoy ya has entrenado. ¡Buen trabajo!"}
+                </p>
+              )}
             </div>
-            <Button size="lg" onClick={() => startSession(nextSession)} disabled={startAct.busy}>
+            <Button size="lg" variant={pick.mode === "today" ? "primary" : "secondary"} onClick={() => startSession(pick.session)} disabled={startAct.busy}>
               Empezar sesión
             </Button>
           </div>
           {startAct.error && <Alert tone="danger">{startAct.error}</Alert>}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
-            {nextSession.exercises.map((e, idx) => (
+            {pick.session.exercises.map((e, idx) => (
               <Badge key={idx} tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>
                 {e.exercise_name} ({e.sets}×{e.reps_min}{e.reps_min !== e.reps_max ? `–${e.reps_max}` : ""})
               </Badge>

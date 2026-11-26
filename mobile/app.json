@@ -6,12 +6,17 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#101418",
+    "icon": "./assets/icon.png",
+    "web": { "favicon": "./assets/favicon.png" },
     "plugins": [
       "expo-secure-store",
       "expo-font",
       ["expo-image-picker", { "photosPermission": "TranIA necesita acceso a tus fotos para elegir tu foto de perfil." }]
     ],
-    "android": { "package": "tech.trania.app" },
+    "android": {
+      "package": "tech.trania.app",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#B7F529" }
+    },
     "ios": { "bundleIdentifier": "tech.trania.app" }
   }
 }

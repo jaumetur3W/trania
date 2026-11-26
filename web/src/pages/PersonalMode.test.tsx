@@ -5,7 +5,7 @@ import JoinGym from "./JoinGym";
 import Login from "./Login";
 import { MemberHome, MemberProfile } from "./MemberViews";
 
-const h = vi.hoisted(() => ({ urls: [] as (string | null)[], post: vi.fn(async () => ({})), refreshMe: vi.fn(async () => undefined) }));
+const h = vi.hoisted(() => ({ urls: [] as (string | null)[], post: vi.fn(async () => ({})), refreshMe: vi.fn(async () => undefined), unaffiliated: false }));
 
 vi.mock("../auth", () => ({
   useAuth: () => ({
@@ -13,6 +13,8 @@ vi.mock("../auth", () => ({
       id: "u1", email: "yo@trania.app", first_name: "Ana", last_name: "López", role: "MEMBER", gym_id: "g-personal",
       gym_name: "Espacio personal", gym_plan_tier: "personal", account_type: "personal",
       gym_plan_features: ["tracking", "intelligence", "explainability", "wellness"], has_photo: false,
+      // usuario recién registrado que todavía no tiene ni gimnasio ni espacio personal
+      ...(h.unaffiliated ? { gym_id: null, gym_name: null, gym_plan_tier: null, account_type: null, gym_plan_features: undefined } : {}),
     },
     login: vi.fn(async () => undefined), logout: vi.fn(), refreshMe: h.refreshMe, can: () => false,
   }),
@@ -30,7 +32,7 @@ vi.mock("../api", async (orig) => {
   return { ...mod, http: { ...mod.http, post: h.post } };
 });
 
-beforeEach(() => { h.urls.length = 0; h.post.mockClear(); h.refreshMe.mockClear(); });
+beforeEach(() => { h.urls.length = 0; h.post.mockClear(); h.refreshMe.mockClear(); h.unaffiliated = false; });
 
 describe("Entrenar sin gimnasio (cuenta personal)", () => {
   it("el inicio no pide ni muestra nada de gimnasio: membresía, QR, clases ni suscripción", () => {
@@ -64,6 +66,7 @@ describe("Entrenar sin gimnasio (cuenta personal)", () => {
   });
 
   it("quien aún no tiene gimnasio puede empezar a entrenar sin él", async () => {
+    h.unaffiliated = true;
     render(<MemoryRouter><JoinGym /></MemoryRouter>);
     fireEvent.click(screen.getByRole("button", { name: "Entrenar sin gimnasio" }));
     await waitFor(() => expect(h.post).toHaveBeenCalledWith("/me/personal/activate"));

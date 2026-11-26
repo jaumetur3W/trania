@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
+import * as WebBrowser from "expo-web-browser";
 import {
   Alert,
   Badge,
@@ -19,6 +20,8 @@ import {
 import { Screen } from "../ui/Screen";
 import { useSession, useUser } from "../session";
 import { useLoad } from "../lib/useLoad";
+import { pickBadge, pickHomeSession } from "../lib/schedule";
+import { WEB_URL } from "../config";
 import { currentMembership, daysLeft, elapsedDays, totalDays } from "../lib/membership";
 import { dateFmt, dateTimeFmt } from "../lib/format";
 import { CATEGORY } from "../lib/labels";
@@ -52,6 +55,10 @@ export function HomeScreen() {
   const recovery = useLoad(() => api.dailyCheckin(), [api]);
   const currentWorkout = useLoad(() => api.currentWorkout(), [api]);
   const workoutPlans = useLoad(() => api.workoutPlans(), [api]);
+  // Con rutina activa se carga su detalle y el historial para decidir si toca «hoy» o «siguiente sesión»
+  const activePlanId = workoutPlans.data?.find((p) => p.status === "active")?.id;
+  const fullPlan = useLoad(() => (activePlanId ? api.workoutPlan(activePlanId) : Promise.resolve(null)), [api, activePlanId]);
+  const history = useLoad(() => (activePlanId ? api.workoutHistory(60) : Promise.resolve([])), [api, activePlanId]);
 
   const [showRecoveryModal, setShowRecoveryModal] = useState(false);
 
@@ -67,6 +74,9 @@ export function HomeScreen() {
   const planName = cur ? plans.data?.find((p) => p.id === cur.plan_id)?.name ?? "Suscripción" : null;
   const activeBookings = (bookings.data ?? []).filter((b) => b.status === "booked" || b.status === "waitlist");
   const activePlan = workoutPlans.data?.find((p) => p.status === "active");
+  // Si hoy ya ha registrado un entrenamiento: «Tu siguiente sesión»; si no: «Tu entrenamiento de hoy»
+  const pick = fullPlan.data ? pickHomeSession(fullPlan.data.sessions, history.data ?? []) : null;
+  const openGyms = () => { void WebBrowser.openBrowserAsync(`${WEB_URL}/join`).catch(() => undefined); };
 
   const rows = activeBookings
     .map((b) => {
@@ -86,6 +96,8 @@ export function HomeScreen() {
       recovery.reload(),
       currentWorkout.reload(),
       workoutPlans.reload(),
+      fullPlan.reload(),
+      history.reload(),
     ]);
   };
 
@@ -145,22 +157,47 @@ export function HomeScreen() {
           </View>
         </Card>
       ) : activePlan ? (
-        <Card
-          title="Tu próximo entrenamiento"
-          action={
-            <Button size="sm" variant="ghost" onPress={() => nav.navigate("Entrenar")}>
-              Ver rutina
-            </Button>
-          }
-        >
-          <View style={{ gap: space[2] }}>
-            <Heading level={3}>{activePlan.name}</Heading>
-            <Muted>Generada con TranIA Intelligence. Lista para entrenar.</Muted>
-            <Button size="md" icon="play" onPress={() => nav.navigate("Entrenar")}>
-              Ir al entrenamiento
-            </Button>
-          </View>
-        </Card>
+        (Boolean(activePlanId) && !fullPlan.data && !fullPlan.error) || (history.loading && !history.data) ? (
+          <Loading />
+        ) : pick ? (
+          <Card
+            title={pick.mode === "today" ? "Tu entrenamiento de hoy" : "Tu siguiente sesión"}
+            action={
+              <Button size="sm" variant="ghost" onPress={() => nav.navigate("Entrenar")}>
+                Ver rutina
+              </Button>
+            }
+          >
+            <View style={{ gap: space[2] }}>
+              {pickBadge(pick) ? <View style={{ flexDirection: "row" }}><Badge tone={pick.mode === "today" ? "primary" : "neutral"}>{pickBadge(pick)}</Badge></View> : null}
+              <Heading level={3}>{pick.session.name}</Heading>
+              <Muted>{pick.session.exercises.length} ejercicios · ~{pick.session.est_minutes} min estimados</Muted>
+              {pick.mode === "next" ? (
+                <Muted>{pick.restDay ? "Hoy no tienes sesión programada." : "Hoy ya has entrenado. ¡Buen trabajo!"}</Muted>
+              ) : null}
+              <Button size="md" icon="play" variant={pick.mode === "today" ? "primary" : "secondary"} onPress={() => nav.navigate("Entrenar")}>
+                Ir al entrenamiento
+              </Button>
+            </View>
+          </Card>
+        ) : (
+          <Card
+            title="Tu entrenamiento de hoy"
+            action={
+              <Button size="sm" variant="ghost" onPress={() => nav.navigate("Entrenar")}>
+                Ver rutina
+              </Button>
+            }
+          >
+            <View style={{ gap: space[2] }}>
+              <Heading level={3}>{activePlan.name}</Heading>
+              <Muted>Generada con TranIA Intelligence. Lista para entrenar.</Muted>
+              <Button size="md" icon="play" onPress={() => nav.navigate("Entrenar")}>
+                Ir al entrenamiento
+              </Button>
+            </View>
+          </Card>
+        )
       ) : null}
 
       {/* 3. ESTADO DE MEMBRESÍA (solo con gimnasio) */}
@@ -214,6 +251,18 @@ export function HomeScreen() {
         onClose={() => setShowRecoveryModal(false)}
         onSaved={() => { void recovery.reload(); }}
       />
+
+      {personal && (
+        // Quien entrena por su cuenta no tiene gimnasio, así que no hay QR: se le ofrece unirse a uno
+        <Card title="Tu código de acceso">
+          <Empty icon="map-pin">
+            Aún no tienes gimnasio. El código QR de acceso se genera cuando eres socio de un gimnasio; si te unes a uno conservarás todo tu historial.
+          </Empty>
+          <Button size="md" variant="secondary" icon="map-pin" onPress={openGyms} accessibilityLabel="Ver gimnasios cercanos">
+            Ver gimnasios cercanos
+          </Button>
+        </Card>
+      )}
 
       {!personal && (<>
       {/* 5. CÓDIGO QR DE ACCESO AL CENTRO */}
