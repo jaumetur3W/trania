@@ -18,6 +18,7 @@ import { useSession, useUser } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
 import { dateFmt, initials } from "../lib/format";
 import { GOALS, JOINTS, LEVELS, label } from "../lib/labels";
+import { PrivacyCard } from "./PrivacyCard";
 import { useBrand } from "../brand";
 import { color, space } from "../theme/tokens";
 import { SubscriptionsView } from "./Subscriptions";
@@ -129,6 +130,8 @@ export function ProfileScreen() {
             <Row k="Teléfono" v={m?.phone ?? "No indicado"} highlightColor={colors.text} />
             <Row k="Rol en la plataforma" v={user.account_type === "personal" ? "Entrenamiento personal" : "Socio"} highlightColor={colors.text} />
           </Card>
+
+          <PrivacyCard />
 
           <Button variant="danger" size="lg" icon="log-out" onPress={() => void logout()}>
             Cerrar sesión

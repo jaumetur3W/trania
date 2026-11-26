@@ -11,10 +11,10 @@ def test_register_join_by_payment_and_isolation(client, make_gym, make_user, aut
     ha = auth("admin@example.com")
     plan = _plan(client, ha)
 
-    r = client.post("/auth/register", json={"email": "Nuevo@Example.com", "password": "clave-larga-segura-1",
+    r = client.post("/auth/register", json={"accept_terms": True, "email": "Nuevo@Example.com", "password": "clave-larga-segura-1",
                                             "first_name": "Nu", "last_name": "Evo"})
     assert r.status_code == 201 and r.json()["gym_id"] is None and r.json()["role"] == "MEMBER"
-    assert client.post("/auth/register", json={"email": "nuevo@example.com", "password": "clave-larga-segura-1",
+    assert client.post("/auth/register", json={"accept_terms": True, "email": "nuevo@example.com", "password": "clave-larga-segura-1",
                                                "first_name": "A", "last_name": "B"}).status_code == 409
     h = auth("nuevo@example.com", "clave-larga-segura-1")
 
@@ -46,7 +46,7 @@ def test_rejected_payment_does_not_join(client, make_gym, make_user, auth):
     gym = make_gym()
     make_user("admin@example.com", Role.ADMIN, gym)
     plan = _plan(client, auth("admin@example.com"))
-    client.post("/auth/register", json={"email": "x@example.com", "password": "clave-larga-segura-1",
+    client.post("/auth/register", json={"accept_terms": True, "email": "x@example.com", "password": "clave-larga-segura-1",
                                         "first_name": "X", "last_name": "Y"})
     h = auth("x@example.com", "clave-larga-segura-1")
     co = client.post("/onboarding/join", json={"gym_id": str(gym.id), "plan_id": plan["id"]}, headers=h).json()
@@ -59,7 +59,7 @@ def test_superadmin_lists_everyone_including_unaffiliated(client, make_gym, make
     make_user("root@example.com", Role.SUPERADMIN)
     make_user("m@example.com", Role.MEMBER, gym)
     make_user("t@example.com", Role.TRAINER, gym)
-    client.post("/auth/register", json={"email": "libre@example.com", "password": "clave-larga-segura-1",
+    client.post("/auth/register", json={"accept_terms": True, "email": "libre@example.com", "password": "clave-larga-segura-1",
                                         "first_name": "L", "last_name": "B"})
     h = auth("root@example.com")
     emails = {u["email"] for u in client.get("/users", headers=h).json()}

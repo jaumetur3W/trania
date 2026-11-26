@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import JoinGym from "./JoinGym";
+import { LEGAL_VERSION } from "../legal/entity";
 import Login from "./Login";
 import { MemberHome, MemberProfile } from "./MemberViews";
 
@@ -54,15 +55,19 @@ describe("Entrenar sin gimnasio (cuenta personal)", () => {
   });
 
   it("al registrarse se puede elegir entrenar por cuenta propia (opción por defecto)", async () => {
-    render(<Login />);
+    render(<MemoryRouter><Login /></MemoryRouter>);
     fireEvent.click(screen.getByText("Crear una cuenta nueva"));
     expect(screen.getByLabelText(/Entrenar por mi cuenta/)).toBeChecked();
+    // sin aceptar los términos y la política de privacidad no se puede crear la cuenta
+    expect(screen.getByRole("button", { name: "Crear cuenta" })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/He leído y acepto los términos y condiciones/));
+    expect(screen.getByRole("button", { name: "Crear cuenta" })).toBeEnabled();
     fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Ana" } });
     fireEvent.change(screen.getByLabelText("Apellidos"), { target: { value: "López" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ana@example.com" } });
     fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "clave-larga-segura-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
-    await waitFor(() => expect(h.post).toHaveBeenCalledWith("/auth/register", expect.objectContaining({ account_type: "independent" })));
+    await waitFor(() => expect(h.post).toHaveBeenCalledWith("/auth/register", expect.objectContaining({ account_type: "independent", accept_terms: true, terms_version: LEGAL_VERSION })));
   });
 
   it("quien aún no tiene gimnasio puede empezar a entrenar sin él", async () => {

@@ -50,6 +50,10 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    # Aceptación de los términos y la política de privacidad vigentes en ese momento
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    terms_version: Mapped[str | None] = mapped_column(String(20))
+
     invitation_token: Mapped[str | None] = mapped_column(String(100))
     invitation_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     invitation_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

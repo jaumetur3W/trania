@@ -14,7 +14,7 @@ def _member(client, make_gym, make_user, auth, email="socio@example.com", slug="
     make_user(f"admin-{slug}@example.com", Role.ADMIN, gym)
     ha = auth(f"admin-{slug}@example.com")
     plan = client.post("/plans", json={"name": "Mensual", "price_cents": 3000, "duration_days": 30}, headers=ha).json()
-    client.post("/auth/register", json={"email": email, "password": "clave-larga-segura-1", "first_name": "So", "last_name": "Cio"})
+    client.post("/auth/register", json={"accept_terms": True, "email": email, "password": "clave-larga-segura-1", "first_name": "So", "last_name": "Cio"})
     h = auth(email, "clave-larga-segura-1")
     co = client.post("/onboarding/join", json={"gym_id": str(gym.id), "plan_id": plan["id"]}, headers=h).json()
     client.post(f"/me/checkout/{co['id']}/simulate", headers=h)
@@ -60,7 +60,7 @@ def test_horario_invalido_se_rechaza(client, make_gym, make_user, auth):
 def test_otro_socio_no_puede_cambiar_mi_horario(client, make_gym, make_user, auth):
     h = _member(client, make_gym, make_user, auth)
     plan = client.post("/me/workout-plans/generate", headers=h).json()
-    client.post("/auth/register", json={"email": "otro@example.com", "password": "clave-larga-segura-1", "first_name": "O", "last_name": "Tro"})
+    client.post("/auth/register", json={"accept_terms": True, "email": "otro@example.com", "password": "clave-larga-segura-1", "first_name": "O", "last_name": "Tro"})
     ho = auth("otro@example.com", "clave-larga-segura-1")
     r = client.put(f"/workout-plans/{plan['id']}/schedule", headers=ho, json={"sessions": [{"id": plan["sessions"][0]["id"], "weekday": 5}]})
     assert r.status_code in (403, 404)

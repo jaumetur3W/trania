@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useBrand } from "../brand";
 import { useApi } from "../hooks";
 import { http, type Gym, type PlanUsage } from "../api";
-import { Avatar, Button, ChangePassword, Icon, Modal, PhotoUploader, QrCode, Select, type IconName } from "../ui";
+import { Alert, Avatar, Button, ChangePassword, Icon, Input, Modal, PhotoUploader, QrCode, Select, type IconName } from "../ui";
 
 export interface NavItem { to: string; label: string; icon: IconName; permission?: string }
 
@@ -73,9 +73,50 @@ function MyPhotoModal({ onClose }: { onClose: () => void }) {
           <Button variant="secondary" icon="download" onClick={handleExport} disabled={downloading}>
             {downloading ? "Generando exportación…" : "Descargar mis datos (JSON)"}
           </Button>
+          <DeleteAccount />
         </div>
       )}
+      <p className="muted" style={{ fontSize: ".8rem", marginTop: 16 }}>
+        <Link to="/terminos" target="_blank" rel="noopener noreferrer">Términos y condiciones</Link> · <Link to="/privacidad" target="_blank" rel="noopener noreferrer">Política de privacidad</Link> · <Link to="/seguridad-datos" target="_blank" rel="noopener noreferrer">Seguridad y tratamiento de datos</Link>
+      </p>
     </Modal>
+  );
+}
+
+/** Derecho de supresión (art. 17 RGPD) desde la propia aplicación: pide confirmación escrita y cierra la sesión. */
+export const DELETE_WORD = "ELIMINAR";
+function DeleteAccount() {
+  const { logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [word, setWord] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const confirm = async () => {
+    setBusy(true); setError(null);
+    try {
+      await http.post("/me/anonymize");
+      logout();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo eliminar la cuenta. Inténtalo de nuevo o escríbenos.");
+    } finally { setBusy(false); }
+  };
+  if (!open) {
+    return <div style={{ marginTop: 12 }}><Button variant="danger" icon="trash" onClick={() => setOpen(true)}>Eliminar mi cuenta</Button></div>;
+  }
+  return (
+    <div className="stack" style={{ marginTop: 12, gap: "var(--space-3)" }} role="group" aria-label="Eliminar mi cuenta">
+      <Alert tone="danger">
+        Se anonimizarán tus datos personales, se eliminarán tus medidas corporales, registros de bienestar y limitaciones, y se cerrará tu cuenta. <strong>No se puede deshacer.</strong> Las facturas se conservan, sin tus datos de contacto, por obligación legal. Si eres socio de un gimnasio, perderás el acceso a él.
+      </Alert>
+      <label className="field"><span>Escribe {DELETE_WORD} para confirmar</span>
+        <Input aria-label="Confirmación para eliminar la cuenta" value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" />
+      </label>
+      {error && <Alert tone="danger">{error}</Alert>}
+      <div className="row" style={{ gap: "var(--space-2)" }}>
+        <Button variant="danger" disabled={word.trim().toUpperCase() !== DELETE_WORD || busy} onClick={() => void confirm()}>{busy ? "Eliminando…" : "Eliminar definitivamente"}</Button>
+        <Button variant="ghost" onClick={() => { setOpen(false); setWord(""); setError(null); }}>Cancelar</Button>
+      </div>
+    </div>
   );
 }
 

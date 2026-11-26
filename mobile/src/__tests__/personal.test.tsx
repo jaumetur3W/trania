@@ -87,6 +87,7 @@ describe("Registro en la app", () => {
     fireEvent.changeText(screen.getByLabelText("Apellidos"), "López");
     fireEvent.changeText(screen.getByLabelText("Correo electrónico"), "ana@example.com");
     fireEvent.changeText(screen.getByLabelText("Contraseña"), "clave-larga-segura-1");
+    fireEvent.press(screen.getByRole("checkbox", { name: /Acepto los términos y condiciones/ }));
     await act(async () => { fireEvent.press(screen.getByText("Crear cuenta")); });
     await waitFor(() => expect(register).toHaveBeenCalledWith({ email: "ana@example.com", password: "clave-larga-segura-1", first_name: "Ana", last_name: "López" }));
     await waitFor(() => expect(login).toHaveBeenCalledWith("ana@example.com", "clave-larga-segura-1"));

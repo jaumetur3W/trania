@@ -338,7 +338,7 @@ def test_13_invitation_and_activation_flow(client, world, db):
 
     # 2. Aceptar invitación y fijar contraseña
     new_pw = "Mi-Nueva-Contraseña-123"
-    r_accept = client.post("/auth/invitations/accept", json={"token": token, "password": new_pw})
+    r_accept = client.post("/auth/invitations/accept", json={"token": token, "password": new_pw, "accept_terms": True})
     assert r_accept.status_code == 200
     tokens = r_accept.json()
     assert "access_token" in tokens
@@ -356,7 +356,7 @@ def test_13_invitation_and_activation_flow(client, world, db):
     assert user.account_status == "active"
 
     # 5. Intentar reutilizar la invitación falla con 400
-    r_reuse = client.post("/auth/invitations/accept", json={"token": token, "password": "Otra-Password-123"})
+    r_reuse = client.post("/auth/invitations/accept", json={"token": token, "password": "Otra-Password-123", "accept_terms": True})
     assert r_reuse.status_code == 400
 
 

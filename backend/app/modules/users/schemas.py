@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.core.permissions import Role
 from app.models import User
@@ -72,6 +72,15 @@ class UserLookupOut(BaseModel):
 class InvitationAcceptIn(BaseModel):
     token: str = Field(min_length=8, max_length=120)
     password: str = Field(min_length=PASSWORD_MIN, max_length=128)
+    accept_terms: bool = Field(False, validate_default=True)   # sin aceptar (o sin enviar) = 422
+    terms_version: str | None = Field(None, max_length=20)
+
+    @field_validator("accept_terms")
+    @classmethod
+    def _accepted(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError("Debes aceptar los términos y condiciones y la política de privacidad")
+        return v
 
 
 class InvitationValidateOut(BaseModel):

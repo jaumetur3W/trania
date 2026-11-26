@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Badge, Button, Card, StatCard } from "../ui";
 import Login from "./Login";
 
@@ -59,6 +60,9 @@ export default function PublicEntry() {
           </Card>
         </section>
       )}
+      <footer className="legal-footer muted">
+        <Link to="/terminos">Términos y condiciones</Link> · <Link to="/privacidad">Política de privacidad</Link> · <Link to="/seguridad-datos">Seguridad y tratamiento de datos</Link>
+      </footer>
     </main>
   );
 }
