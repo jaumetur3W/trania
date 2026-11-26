@@ -254,7 +254,7 @@ export interface ContrastCheckResult {
 export interface BrandingExtraSettings {
   border_radius?: "sharp" | "rounded" | "pill";
   logo_size?: "sm" | "md" | "lg";
-  font_family?: "space_grotesk" | "inter" | "system";
+  font_family?: "archivo" | "space_grotesk" | "inter" | "system";   // space_grotesk: valor antiguo, equivale a archivo
   button_style?: "solid" | "rounded" | "pill";
   preset_name?: string;
   [key: string]: unknown;

@@ -1,7 +1,8 @@
-/** Familias cargadas con @expo-google-fonts (ver App.tsx). Titulares/números: Space Grotesk; texto: Inter. */
+/** Familias cargadas con @expo-google-fonts (ver App.tsx). Titulares, números y marca: Archivo (gruesa, sin serifa); texto: Inter. */
 export const fontFamily = {
-  heading: "SpaceGrotesk_700Bold",
-  headingMedium: "SpaceGrotesk_500Medium",
+  display: "Archivo_900Black",
+  heading: "Archivo_800ExtraBold",
+  headingMedium: "Archivo_700Bold",
   body: "Inter_400Regular",
   bodyMedium: "Inter_500Medium",
   bodyBold: "Inter_600SemiBold",

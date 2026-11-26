@@ -13,7 +13,7 @@
 | `--color-danger` (extensión) | #FF6B6B | errores y acciones destructivas (la paleta original no definía rojo) |
 | `--color-border` (extensión) | #2A3A47 | bordes |
 
-Tipografía: **Space Grotesk** (titulares y números destacados, clase `.num`) e **Inter** (texto y formularios), autoalojadas con `@fontsource-variable` (sin CDN).
+Tipografía: **Archivo** (gruesa, sin serifa: titulares en peso 800, marca «TranIA» y cifras destacadas, clase `.num`) e **Inter** (texto y formularios), autoalojadas con `@fontsource-variable` (sin CDN). En el móvil, `@expo-google-fonts/archivo` (Black, ExtraBold, Bold) e Inter. Cada gimnasio puede elegir la de cabecera (Archivo, Inter o la del sistema); el valor antiguo `space_grotesk` equivale a Archivo.
 
 Componentes (`web/src/ui/`): Button, Card, StatCard, Field/Input/Select/Textarea, Badge, ProgressBar, Alert, Table, Modal (role=dialog, Esc, retorno de foco), BarChart/LineChart (SVG accesibles), QrCode, WorkoutCard, Icon (set lineal propio), AdminShell/MemberShell (sidebar + topbar / navegación inferior).
 

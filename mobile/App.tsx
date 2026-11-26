@@ -6,7 +6,7 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-google-fonts/inter";
-import { SpaceGrotesk_500Medium, SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk";
+import { Archivo_700Bold, Archivo_800ExtraBold, Archivo_900Black } from "@expo-google-fonts/archivo";
 import { SessionProvider, useSession } from "./src/session";
 import { BrandProvider, useBrand } from "./src/brand";
 import { LoginScreen } from "./src/screens/Login";
@@ -81,7 +81,7 @@ function Root() {
 }
 
 export default function App() {
-  const [loaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, SpaceGrotesk_500Medium, SpaceGrotesk_700Bold });
+  const [loaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Archivo_700Bold, Archivo_800ExtraBold, Archivo_900Black });
   if (!loaded) return <View style={{ flex: 1, backgroundColor: color.background }} />;
   return (
     <SafeAreaProvider>

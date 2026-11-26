@@ -12,11 +12,11 @@ const items = [{ to: "/", label: "Inicio", icon: "home" as const }];
 const renderShell = () => render(<MemoryRouter><MemberShell items={items}><p>contenido</p></MemberShell></MemoryRouter>);
 
 describe("Barra superior de la app del socio", () => {
-  it("no muestra el logo de TranIA", () => {
+  it("muestra el nombre «TranIA» en texto y ninguna imagen (una imagen con la base «/trania» salía rota)", () => {
     brand = { name: "TranIA", is_custom: false, logo_url: null };
     const { container } = renderShell();
-    expect(container.querySelector(".member-topbar .brand")).toBeNull();
-    expect(container.querySelector(".member-topbar img[src*='logo-mark']")).toBeNull();
+    expect(container.querySelector(".member-topbar .brand")).toHaveTextContent("TranIA");
+    expect(container.querySelector(".member-topbar img")).toBeNull();
     expect(screen.getByRole("button", { name: "Mi cuenta y privacidad" })).toBeInTheDocument();   // el resto de la barra sigue
   });
 
