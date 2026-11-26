@@ -24,6 +24,10 @@ Cada recomendación incluye **motivos** y **confianza** (1 sesión baja, 2 media
 ## Aceptar o descartar
 `POST /recommendations/{id}/apply|dismiss` (el socio o su entrenador). Aceptar un cambio de carga lo propone como peso inicial en la siguiente sesión; queda en auditoría con motivo y cifras. Una recomendación nueva sustituye (`superseded`) a la pendiente anterior del mismo ejercicio.
 
+**Sugerencia inmediata de peso.** Al registrar (`POST .../sets`) o corregir (`PATCH .../sets/{id}`) una serie de trabajo con carga que llega al tope del rango de repeticiones del ejercicio, sin que el RIR quede más de 1 por debajo del objetivo, la respuesta incluye `next_load_hint` (`from_kg`, `to_kg`, `reps_min`, `reps_max`, `message`) con la subida de carga de `progression.evaluate_set` (2,5 % tren superior, 5 % inferior, redondeada al salto de carga). Es solo una pista: no se guarda nada; las apps la muestran con «Subir a X kg» / «Ahora no» y, si se acepta, rellenan las series siguientes con el peso nuevo y el mínimo del rango. La evaluación al terminar la sesión (dos sesiones seguidas al tope) no cambia.
+
+**Tabla de series.** El runner (web y móvil) muestra una fila por serie, estilo Hevy: `# · Anterior · Kg · Reps · RIR · ✓`. El ✓ registra la serie; pulsarlo en una serie hecha la deshace; lo escrito en una serie hecha se corrige con `PATCH` al salir del campo; «Añadir serie» y «Calentamiento» añaden filas. La lógica de filas y valores por defecto es la misma en `web/src/setTable.ts` y `mobile/src/lib/setTable.ts`.
+
 ## Datos
 `workout_logs`, `exercise_logs`, `sets`, `personal_records` (historial de marcas), `recommendations` (migración 0007). El personal consulta sesiones, marcas, recomendaciones y progreso de sus socios (un TRAINER, solo sus clientes).
 

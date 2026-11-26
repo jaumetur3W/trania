@@ -2,28 +2,14 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { http, type Exercise, type ExerciseLog, type LoggedSet, type WorkoutLogData } from "../api";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, Field, Input, Modal, ProgressBar } from "../ui";
-import { defaultWeight, kg, mmss, useCountdown } from "../lib";
+import { Alert, Badge, Button, Card, Field, Icon, Input, Modal, ProgressBar } from "../ui";
+import { kg, mmss, useCountdown } from "../lib";
+import { buildRows, parseDraft, pendingDraft, type Draft, type LoadHint, type TableRow } from "../setTable";
 import { Loading, PageHead, useAction } from "./common";
 import { RecommendationCard } from "./Progress";
 import { MUSCLE } from "./labels";
 
 const FEELING = ["Fatal", "Mal", "Normal", "Bien", "Genial"];
-
-function Stepper({ label, value, onChange, step, min = 0, max = 1000, unit }: { label: string; value: string; onChange: (v: string) => void; step: number; min?: number; max?: number; unit?: string }) {
-  const bump = (d: number) => { const n = Math.min(max, Math.max(min, (Number(value) || 0) + d)); onChange(String(Math.round(n * 100) / 100)); };
-  return (
-    <div className="stepper" role="group" aria-label={`Ajuste de ${label.toLowerCase()}`}>
-      <span className="muted" style={{ fontSize: ".78rem" }}>{label}</span>
-      <div className="row" style={{ flexWrap: "nowrap", gap: "var(--space-2)" }}>
-        <Button variant="secondary" size="lg" aria-label={`Menos ${label}`} onClick={() => bump(-step)}>−</Button>
-        <Input inputMode="decimal" aria-label={label} className="num stepper-input" value={value} onChange={(e) => onChange(e.target.value.replace(",", "."))} />
-        <Button variant="secondary" size="lg" aria-label={`Más ${label}`} onClick={() => bump(step)}>+</Button>
-      </div>
-      {unit && <span className="muted" style={{ fontSize: ".72rem", textAlign: "center" }}>{unit}</span>}
-    </div>
-  );
-}
 
 function SubstituteModal({ el, logId, onDone, onClose }: { el: ExerciseLog; logId: string; onDone: () => void; onClose: () => void }) {
   const alts = useApi<Exercise[]>(`/exercises/${el.exercise_id}/alternatives`);
@@ -40,23 +26,78 @@ function SubstituteModal({ el, logId, onDone, onClose }: { el: ExerciseLog; logI
   );
 }
 
+interface RowProps {
+  row: TableRow; defaults: Draft; busy: boolean; invalid: boolean;
+  /** Fila pendiente: registra la serie. Fila hecha: guarda la corrección. Devuelve si se guardó. */
+  onCommit: (row: TableRow, draft: Draft) => Promise<boolean>;
+  onUndo: (row: TableRow) => void;
+}
+
+/** Una fila de la tabla: SERIE · ANTERIOR · KG · REPS · RIR · ✓. Lo escrito se conserva aunque cambien los valores por defecto. */
+function SetRow({ row, defaults, busy, invalid, onCommit, onUndo }: RowProps) {
+  const [touched, setTouched] = useState<Partial<Draft>>({});
+  const logged = row.kind === "logged";
+  const what = row.warmup ? "calentamiento" : `serie ${row.label}`;
+  const value = (f: keyof Draft) => touched[f] ?? defaults[f];
+  const draft = (): Draft => ({ weight: value("weight"), reps: value("reps"), rir: value("rir") });
+  const edit = (f: keyof Draft, v: string) => setTouched((t) => ({ ...t, [f]: f === "weight" ? v.replace(",", ".") : v }));
+  const submit = async () => { if (await onCommit(row, draft())) setTouched({}); };
+  // En las series ya hechas, lo escrito se guarda al salir del campo
+  const saveEdit = () => { if (logged && Object.keys(touched).length) void submit(); };
+  const field = (f: keyof Draft, label: string, mode: "decimal" | "numeric") => (
+    <input className="num settable-input" inputMode={mode} aria-label={`${label} ${what}`} aria-invalid={invalid || undefined} value={value(f)}
+      disabled={f === "rir" && row.warmup} placeholder={f === "rir" && row.warmup ? "—" : undefined}
+      onChange={(e) => edit(f, e.target.value)} onBlur={saveEdit}
+      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (logged) (e.target as HTMLInputElement).blur(); else void submit(); } }} />
+  );
+  return (
+    <div className={`settable-row${logged ? " done" : ""}${row.warmup ? " warm" : ""}`} role="group" aria-label={logged ? `${what} ${row.warmup ? "hecho" : "hecha"}` : `${what} pendiente`}>
+      <span className="settable-n num" title={row.warmup ? "Calentamiento" : undefined}>{row.label}</span>
+      <span className="settable-prev muted num">{row.previous ?? "—"}</span>
+      {field("weight", "Peso", "decimal")}
+      {field("reps", "Repeticiones", "numeric")}
+      {field("rir", "RIR", "numeric")}
+      <button type="button" className={`settable-check${logged ? " on" : ""}`} aria-pressed={logged} disabled={busy}
+        aria-label={logged ? `Deshacer ${what}` : `Registrar ${what}`} onClick={() => (logged ? onUndo(row) : void submit())}>
+        <Icon name="check" size={18} />
+      </button>
+    </div>
+  );
+}
+
 function ExerciseCard({ el, logId, onChange, onLogged }: { el: ExerciseLog; logId: string; onChange: () => void; onLogged: (rest: number) => void }) {
-  const lastTop = el.last_session ? Math.max(0, ...el.last_session.sets.map((s) => s.weight_kg)) : null;
-  const [weight, setWeight] = useState(String(defaultWeight(el.sets, el.suggested_weight_kg, lastTop)));
-  const [reps, setReps] = useState(String(el.sets.filter((s) => !s.is_warmup).slice(-1)[0]?.reps ?? el.reps_max));
-  const [rir, setRir] = useState<number | null>(el.rir_target);
-  const [warm, setWarm] = useState(false);
+  const [extra, setExtra] = useState(0);            // series de trabajo añadidas por encima del objetivo
+  const [pendingWarm, setPendingWarm] = useState(0);  // filas de calentamiento añadidas y aún sin registrar
+  const [hint, setHint] = useState<LoadHint | null>(null);       // «has llegado al objetivo → prueba más peso» (a la espera)
+  const [applied, setApplied] = useState<LoadHint | null>(null); // la subida aceptada: manda en los valores de las filas pendientes
+  const [badRow, setBadRow] = useState<string | null>(null);
   const [sub, setSub] = useState(false);
   const [flash, setFlash] = useState<string[]>([]);
   const act = useAction();
   const work = el.sets.filter((s) => !s.is_warmup).length;
-  const log = async () => {
-    let created: LoggedSet | null = null;
-    const ok = await act.run(async () => { created = await http.post<LoggedSet>(`/me/workouts/${logId}/exercises/${el.id}/sets`, { reps: Number(reps), weight_kg: Number(weight) || 0, rir: warm ? null : rir, is_warmup: warm }); });
-    if (ok && created) { setFlash((created as LoggedSet).new_records); onLogged(warm ? Math.min(el.rest_seconds, 60) : el.rest_seconds); onChange(); }
-  };
-  const del = async (s: LoggedSet) => { if (await act.run(() => http.del(`/me/workouts/${logId}/sets/${s.id}`))) onChange(); };
+  const rows = buildRows(el, extra, pendingWarm);
   const done = work >= el.target_sets;
+
+  const commit = async (row: TableRow, d: Draft): Promise<boolean> => {
+    const body = parseDraft(d, row.warmup);
+    if (!body) { setBadRow(row.key); return false; }
+    setBadRow(null);
+    if (row.kind === "logged") return act.run(async () => { await http.patch(`/me/workouts/${logId}/sets/${row.set!.id}`, body); onChange(); });
+    let created: LoggedSet | null = null;
+    const ok = await act.run(async () => { created = await http.post<LoggedSet>(`/me/workouts/${logId}/exercises/${el.id}/sets`, body); });
+    if (!ok || !created) return false;
+    const c = created as LoggedSet;
+    setFlash(c.new_records);
+    setApplied(null);
+    setHint(c.next_load_hint ?? null);
+    if (row.warmup) setPendingWarm((n) => Math.max(0, n - 1));
+    else if (work >= el.target_sets) setExtra((n) => Math.max(0, n - 1));
+    onLogged(row.warmup ? Math.min(el.rest_seconds, 60) : el.rest_seconds);
+    onChange();
+    return true;
+  };
+  const undo = async (row: TableRow) => { if (await act.run(() => http.del(`/me/workouts/${logId}/sets/${row.set!.id}`))) { setHint(null); onChange(); } };
+
   return (
     <Card>
       <div className="row between">
@@ -64,26 +105,36 @@ function ExerciseCard({ el, logId, onChange, onLogged }: { el: ExerciseLog; logI
         <Badge tone={done ? "success" : "info"}>{work}/{el.target_sets}</Badge>
       </div>
       <ProgressBar label={`Series de ${el.exercise_name}`} value={work} max={el.target_sets} />
-      {(el.last_session || el.best.est_1rm || el.suggestion_note) && (
+      {(el.best.est_1rm || el.suggestion_note) && (
         <div className="stack" style={{ gap: "var(--space-1)", margin: "var(--space-3) 0", fontSize: ".85rem" }}>
-          {el.last_session && <span className="muted">Última vez ({new Date(el.last_session.on).toLocaleDateString("es-ES")}): {el.last_session.sets.map((s) => `${s.weight_kg}×${s.reps}`).join(" · ")}</span>}
           {el.best.est_1rm && <span className="muted">Mejor 1RM estimado: <span className="num">{kg(el.best.est_1rm)}</span></span>}
           {el.suggestion_note && <Alert tone="success">{el.suggestion_note}{el.suggested_weight_kg ? ` → ${kg(el.suggested_weight_kg)}` : ""}</Alert>}
         </div>)}
-      {el.sets.length > 0 && <ol className="setlist">{el.sets.map((s) => (
-        <li key={s.id}><span className="num">{s.is_warmup ? "Cal." : `#${s.set_number}`}</span><span className="num">{kg(s.weight_kg)} × {s.reps}</span><span className="muted">{s.rir !== null ? `RIR ${s.rir}` : ""}</span>
-          <Button variant="ghost" size="sm" icon="x" aria-label={`Borrar serie ${s.set_number}`} onClick={() => del(s)} /></li>))}</ol>}
-      {flash.length > 0 && <Alert tone="success">¡Nueva marca! {flash.map((f) => ({ max_weight: "peso máximo", est_1rm: "1RM estimado", max_reps: "repeticiones máximas" }[f] ?? f)).join(", ")}</Alert>}
-      <div className="runner-inputs">
-        <Stepper label="Peso" value={weight} onChange={setWeight} step={2.5} unit="kg" />
-        <Stepper label="Reps" value={reps} onChange={setReps} step={1} min={1} max={100} />
+      <div className="settable" role="group" aria-label={`Series de ${el.exercise_name}`}>
+        <div className="settable-head" aria-hidden="true"><span>#</span><span>Anterior</span><span>Kg</span><span>Reps</span><span>RIR</span><span /></div>
+        {rows.map((row) => (
+          <SetRow key={row.key} row={row} busy={act.busy} invalid={badRow === row.key} onCommit={commit} onUndo={undo}
+            defaults={row.kind === "logged" ? { weight: String(row.set!.weight_kg), reps: String(row.set!.reps), rir: row.set!.rir === null ? "" : String(row.set!.rir) } : pendingDraft(el, row, applied)} />))}
       </div>
-      {!warm && <div className="row" role="group" aria-label="Repeticiones en reserva">
-        <span className="muted">RIR</span>{[0, 1, 2, 3, 4].map((n) => <button type="button" key={n} aria-pressed={rir === n} className={`chip${rir === n ? " on" : ""}`} onClick={() => setRir(rir === n ? null : n)}>{n}</button>)}</div>}
-      <label className="row"><input type="checkbox" checked={warm} onChange={(e) => setWarm(e.target.checked)} /> Serie de calentamiento</label>
+      {hint && (
+        <Alert tone="success">
+          <div className="stack" style={{ gap: "var(--space-2)" }}>
+            <span><strong>¡Objetivo alcanzado!</strong> {hint.message}</span>
+            <div className="row">
+              <Button size="sm" onClick={() => { setApplied(hint); setHint(null); }}>Subir a {kg(hint.to_kg)}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setHint(null)}>Ahora no</Button>
+            </div>
+          </div>
+        </Alert>)}
+      {applied && <p className="muted" style={{ fontSize: ".85rem" }}>Las próximas series están a {kg(applied.to_kg)} · {applied.reps_min}–{applied.reps_max} reps.</p>}
+      {flash.length > 0 && <Alert tone="success">¡Nueva marca! {flash.map((f) => ({ max_weight: "peso máximo", est_1rm: "1RM estimado", max_reps: "repeticiones máximas" }[f] ?? f)).join(", ")}</Alert>}
+      {badRow && <Alert tone="danger">Revisa los valores: peso de 0 a 1000 kg, 1 a 100 repeticiones y RIR de 0 a 10.</Alert>}
       {act.error && <Alert tone="danger">{act.error}</Alert>}
-      <Button size="lg" disabled={act.busy || !Number(reps)} onClick={log}>{act.busy ? "Guardando…" : "Registrar serie"}</Button>
-      {el.sets.length === 0 && <Button variant="ghost" size="sm" onClick={() => setSub(true)}>Sustituir ejercicio</Button>}
+      <div className="row">
+        <Button variant="secondary" size="sm" icon="plus" onClick={() => setExtra((n) => n + 1)}>Añadir serie</Button>
+        <Button variant="ghost" size="sm" icon="plus" onClick={() => setPendingWarm((n) => n + 1)}>Calentamiento</Button>
+        {el.sets.length === 0 && <Button variant="ghost" size="sm" onClick={() => setSub(true)}>Sustituir ejercicio</Button>}
+      </div>
       {sub && <SubstituteModal el={el} logId={logId} onDone={onChange} onClose={() => setSub(false)} />}
     </Card>
   );

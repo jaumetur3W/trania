@@ -531,7 +531,9 @@ export interface InvitationResendOut {
   sent_at: string;
 }
 
-export interface LoggedSet { id: string; set_number: number; reps: number; weight_kg: number; rir: number | null; rpe: number | null; is_warmup: boolean; new_records: string[] }
+export interface LoggedSet { id: string; set_number: number; reps: number; weight_kg: number; rir: number | null; rpe: number | null; is_warmup: boolean; new_records: string[];
+  /** Has llegado al objetivo de repeticiones: prueba más peso en la siguiente serie (solo una sugerencia). */
+  next_load_hint?: { from_kg: number; to_kg: number; reps_min: number; reps_max: number; message: string } | null }
 export interface ExerciseLog {
   id: string; exercise_id: string; exercise_name: string; primary_muscle: string; position: number; target_sets: number;
   reps_min: number; reps_max: number; rest_seconds: number; rir_target: number; sets: LoggedSet[];

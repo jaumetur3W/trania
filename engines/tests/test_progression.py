@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 import pytest
+
 from trania_engines.progression import (
     ExerciseContext,
     Prescription,
@@ -9,6 +10,7 @@ from trania_engines.progression import (
     epley_1rm,
     evaluate_adherence,
     evaluate_exercise,
+    evaluate_set,
     fatigue_signals,
     set_records,
 )
@@ -182,3 +184,43 @@ def test_invariants_never_increase_without_confirmation_or_with_misses(hist_len)
             assert r.to_kg > r.from_kg
         if reps < 6 and hist:
             assert r.kind != "increase_load"
+
+
+# ------------------------------------------------------------------ pista inmediata tras una serie
+P_SET = Prescription(sets=3, reps_min=8, reps_max=10, rir_target=2)
+
+
+def test_set_hint_sube_la_carga_al_llegar_al_tope_del_rango():
+    r = evaluate_set(SetRecord(reps=10, weight_kg=40, rir=2), P_SET)
+    assert r is not None and r.kind == "increase_load"
+    assert r.from_kg == 40 and r.to_kg == 42.5            # +2,5 % redondeado al salto, mínimo un salto de carga
+    assert r.target_reps == (8, 10) and "42.5" in r.message
+
+
+def test_set_hint_tren_inferior_sube_mas_y_mancuernas_usan_su_salto():
+    low = evaluate_set(SetRecord(reps=10, weight_kg=100, rir=2), P_SET, ExerciseContext(lower_body=True))
+    assert low.to_kg == 105                                # 5 %
+    dumb = evaluate_set(SetRecord(reps=10, weight_kg=20, rir=2), P_SET, ExerciseContext(load_step_kg=2.0))
+    assert dumb.to_kg == 22                                # al menos un salto de 2 kg
+
+
+def test_set_hint_no_se_da_si_no_llega_al_tope_ni_en_calentamiento_ni_sin_carga():
+    assert evaluate_set(SetRecord(reps=9, weight_kg=40, rir=2), P_SET) is None
+    assert evaluate_set(SetRecord(reps=10, weight_kg=40, rir=2, is_warmup=True), P_SET) is None
+    assert evaluate_set(SetRecord(reps=10, weight_kg=0, rir=2), P_SET) is None
+    assert evaluate_set(SetRecord(reps=15, weight_kg=0), P_SET, ExerciseContext(bodyweight=True)) is None
+
+
+def test_set_hint_respeta_el_esfuerzo_real():
+    # RIR 1 con objetivo 2: aún dentro del margen -> sugiere; RIR 0 (al fallo): consolidar antes de subir
+    assert evaluate_set(SetRecord(reps=10, weight_kg=40, rir=1), P_SET) is not None
+    assert evaluate_set(SetRecord(reps=10, weight_kg=40, rir=0), P_SET) is None
+    # sin RIR registrado no se bloquea; el RPE se convierte (RPE 9 = RIR 1 sí; RPE 9,5 = RIR 0,5 y RPE 10 = RIR 0 no)
+    assert evaluate_set(SetRecord(reps=10, weight_kg=40), P_SET) is not None
+    assert evaluate_set(SetRecord(reps=10, weight_kg=40, rpe=9), P_SET) is not None
+    assert evaluate_set(SetRecord(reps=10, weight_kg=40, rpe=9.5), P_SET) is None
+    assert evaluate_set(SetRecord(reps=10, weight_kg=40, rpe=10), P_SET) is None
+
+
+def test_set_hint_con_mas_repeticiones_que_el_tope_tambien_sugiere():
+    assert evaluate_set(SetRecord(reps=12, weight_kg=40, rir=3), P_SET).to_kg == 42.5

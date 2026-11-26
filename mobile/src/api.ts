@@ -46,6 +46,8 @@ export interface LoggedSet {
   is_warmup: boolean;
   completed_at: string;
   new_records: string[];
+  /** Has llegado al objetivo de repeticiones: prueba más peso en la siguiente serie (solo una sugerencia). */
+  next_load_hint?: { from_kg: number; to_kg: number; reps_min: number; reps_max: number; message: string } | null;
 }
 export interface PastSet { reps: number; weight_kg: number; rir: number | null }
 export interface LastSession { on: string; sets: PastSet[] }
@@ -423,6 +425,9 @@ export function createClient(opts: ClientOptions = {}) {
     workoutLog: (id: string) => request<WorkoutLog>(`/me/workouts/${id}`),
     addSet: (logId: string, elId: string, set: { reps: number; weight_kg: number; rir?: number | null; is_warmup?: boolean }) =>
       request<LoggedSet>(`/me/workouts/${logId}/exercises/${elId}/sets`, send("POST", set)),
+    /** Corrige una serie ya registrada (peso, repeticiones o RIR). */
+    updateSet: (logId: string, setId: string, patch: { reps?: number; weight_kg?: number; rir?: number | null }) =>
+      request<LoggedSet>(`/me/workouts/${logId}/sets/${setId}`, send("PATCH", patch)),
     deleteSet: (logId: string, setId: string) => request<void>(`/me/workouts/${logId}/sets/${setId}`, { method: "DELETE" }),
     substituteExercise: (logId: string, elId: string, exerciseId: string) =>
       request<WorkoutLog>(`/me/workouts/${logId}/exercises/${elId}/substitute`, send("POST", { exercise_id: exerciseId })),

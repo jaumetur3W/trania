@@ -172,15 +172,31 @@ button.avatar:hover { border-color: var(--color-primary); }
 }
 
 /* ---------- Sesión de entrenamiento (controles grandes, alto contraste) ---------- */
-.runner-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin: var(--space-3) 0; }
-.stepper { display: grid; gap: 4px; }
-.stepper-input { text-align: center; font-size: 1.5rem; min-height: 56px; min-width: 0; }
-.stepper .btn.lg { min-width: 56px; padding: 0; font-size: 1.6rem; }
 .chip { min-height: 44px; min-width: 44px; padding: 0 var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--color-border); background: transparent; color: var(--color-text-primary); font: 600 1rem var(--font-body); cursor: pointer; transition: background var(--motion-fast), border-color var(--motion-fast); }
 .chip:hover { border-color: var(--color-secondary); }
 .chip.on { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-contrast); }
-.setlist { list-style: none; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-2); }
-.setlist li { display: grid; grid-template-columns: 3rem 1fr auto auto; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); background: var(--color-surface-raised); border-radius: var(--radius-md); }
+/* Tabla de series (estilo Hevy): SERIE · ANTERIOR · KG · REPS · RIR · ✓ */
+.settable { display: grid; gap: 6px; margin: var(--space-3) 0; min-width: 0; }
+.settable-head, .settable-row { display: grid; grid-template-columns: 1.7rem minmax(2.6rem, 1fr) minmax(3.4rem, 4.8rem) minmax(2.8rem, 3.8rem) minmax(2.2rem, 3rem) 2.4rem; align-items: center; gap: 4px; }
+.settable-head { padding: 0 var(--space-2); font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-secondary); text-align: center; }
+.settable-head span:nth-child(2) { text-align: left; }
+.settable-row { min-width: 0; padding: 6px var(--space-2); border-radius: var(--radius-md); background: var(--color-surface-raised); border: 1px solid transparent; transition: background var(--motion-fast), border-color var(--motion-fast); }
+.settable-row.done { background: color-mix(in srgb, var(--color-success) 14%, var(--color-surface-raised)); border-color: color-mix(in srgb, var(--color-success) 40%, transparent); }
+.settable-n { font-weight: 700; text-align: center; }
+.settable-row.warm .settable-n { color: var(--color-warning); }
+.settable-prev { font-size: .82rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settable-input { width: 100%; min-width: 0; min-height: 40px; padding: 0 2px; text-align: center; font-size: 1rem; background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm, 8px); }
+.settable-row.done .settable-input { background: transparent; border-color: transparent; }
+.settable-input:disabled { opacity: .5; }
+.settable-input[aria-invalid="true"] { border-color: var(--color-danger); }
+.settable-check { width: 100%; height: 40px; display: grid; place-items: center; padding: 0; border-radius: var(--radius-sm, 8px); border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-secondary); cursor: pointer; }
+.settable-check:hover:not(:disabled) { border-color: var(--color-success); color: var(--color-success); }
+.settable-check.on { background: var(--color-success); border-color: var(--color-success); color: var(--color-primary-contrast); }
+.settable-check:disabled { opacity: .6; cursor: default; }
+/* Nombre del ejercicio a la izquierda y su etiqueta (Principal / Complementario / Accesorio) SIEMPRE a la derecha, nunca debajo */
+.exercise-line { display: flex; flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); min-width: 0; }
+.exercise-line > strong { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.exercise-tag { flex: none; white-space: nowrap; }
 .rest-bar { position: sticky; top: 64px; z-index: 15; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); border: 2px solid var(--color-primary); }
 .rest-bar .timer { font: 700 2.4rem var(--font-heading); font-variant-numeric: tabular-nums; color: var(--color-primary); }
 @media (max-width: 860px) { .rest-bar { top: 56px; } }
