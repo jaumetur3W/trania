@@ -15,6 +15,7 @@ import httpx
 from sqlalchemy import text
 
 from app.core.db import _session_factory
+from app.core.legal import LEGAL_VERSION
 
 WEEKDAYS = (0, 1, 3, 4)  # lunes, martes, jueves, viernes
 WEEKS = 6
@@ -57,8 +58,15 @@ class Demo:
 
     # ------------------------------------------------------------------ cuenta
     def account(self) -> None:
-        r = self.http.post("/auth/register", json={"email": self.email, "password": self.password, "first_name": "Prueba",
-                                                   "last_name": "Demo", "account_type": "independent"})
+        r = self.http.post("/auth/register", json={
+            "email": self.email,
+            "password": self.password,
+            "first_name": "Prueba",
+            "last_name": "Demo",
+            "account_type": "independent",
+            "accept_terms": True,
+            "terms_version": LEGAL_VERSION,
+        })
         if r.status_code == 409:
             sys.exit(f"Ya existe {self.email}. Bórrala antes si quieres regenerar los datos.")
         if r.status_code != 201:

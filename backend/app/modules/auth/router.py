@@ -1,17 +1,20 @@
-from datetime import UTC, datetime
+import hashlib
+import secrets
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.core import audit
 from app.core.config import get_settings
 from app.core.deps import CurrentUser, DbSession
+from app.core.email import is_smtp_configured, send_password_changed_email, send_password_reset_email
 from app.core.legal import LEGAL_VERSION
-from app.core.rate_limit import login_limiter
+from app.core.rate_limit import LoginRateLimiter, login_limiter
 from app.core.security import (
     create_access_token,
     decode_access_token_claims,
@@ -25,8 +28,8 @@ from app.core.sessions import (
     revoke_user_session,
     rotate_user_session,
 )
+from app.models import PasswordResetToken, User
 from app.models import Role as RoleModel
-from app.models import User
 from app.modules.users.schemas import (
     PASSWORD_MIN,
     InvitationAcceptIn,
@@ -36,6 +39,11 @@ from app.modules.users.schemas import (
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+reset_limiter = LoginRateLimiter()
+
+
+def _hash_reset_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 class Token(BaseModel):
@@ -232,6 +240,8 @@ def change_password(body: ChangePasswordIn, db: DbSession, user: CurrentUser, re
 
     audit.record(db, action="auth.change_password", entity_type="user", entity_id=user.id, actor_user_id=user.id, gym_id=user.gym_id)
     db.commit()
+    if is_smtp_configured():
+        send_password_changed_email(user.email, user.first_name)
     s = get_settings()
     return Token(
         access_token=create_access_token(user.id),
@@ -310,3 +320,122 @@ def accept_invitation(body: InvitationAcceptIn, request: Request, db: DbSession)
         refresh_token=raw_refresh,
         expires_in=s.access_token_minutes * 60,
     )
+
+
+class PasswordResetRequestIn(BaseModel):
+    email: str = Field(min_length=5, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class PasswordResetConfirmIn(BaseModel):
+    token: str = Field(min_length=16, max_length=256)
+    new_password: str = Field(min_length=PASSWORD_MIN, max_length=128)
+
+
+@router.post("/password-reset/request")
+def request_password_reset(body: PasswordResetRequestIn, request: Request, db: DbSession) -> dict[str, str]:
+    """Envía por SMTP un enlace de un solo uso para restablecer la contraseña.
+
+    Responde siempre de forma genérica para no revelar si el correo existe.
+    """
+    settings = get_settings()
+    if settings.auth_provider != "local":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Las contraseñas se gestionan en el proveedor de autenticación externo")
+    if not is_smtp_configured(settings):
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "El servidor SMTP no está configurado. Contacta con el administrador.",
+        )
+
+    email = body.email.strip().lower()
+    blocked_for = reset_limiter.check_blocked(request, email)
+    if blocked_for is not None:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Demasiadas solicitudes de recuperación. Inténtalo más tarde.",
+            headers={"Retry-After": blocked_for},
+        )
+    reset_limiter.record_failure(request, email)
+
+    user = db.scalar(select(User).where(func.lower(User.email) == email, User.deleted_at.is_(None)))
+    if user and user.is_active and (user.gym is None or user.gym.is_active):
+        now = datetime.now(UTC)
+        db.execute(
+            update(PasswordResetToken)
+            .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
+            .values(used_at=now)
+        )
+        raw_token = secrets.token_urlsafe(32)
+        db.add(
+            PasswordResetToken(
+                user_id=user.id,
+                token_hash=_hash_reset_token(raw_token),
+                expires_at=now + timedelta(minutes=settings.password_reset_ttl_minutes),
+            )
+        )
+        audit.record(
+            db,
+            action="auth.password_reset_requested",
+            entity_type="user",
+            entity_id=user.id,
+            actor_user_id=user.id,
+            gym_id=user.gym_id,
+        )
+        db.commit()
+        reset_url = f"{settings.app_base_url.rstrip('/')}/reset-password?token={raw_token}"
+        send_password_reset_email(user.email, user.first_name, reset_url, settings.password_reset_ttl_minutes)
+
+    return {
+        "status": "ok",
+        "message": "Si existe una cuenta asociada a ese correo, recibirás un enlace para cambiar la contraseña.",
+    }
+
+
+def _load_valid_reset_token(db: DbSession, raw_token: str) -> PasswordResetToken:
+    row = db.scalar(
+        select(PasswordResetToken).where(PasswordResetToken.token_hash == _hash_reset_token(raw_token))
+    )
+    now = datetime.now(UTC)
+    if (
+        row is None
+        or row.used_at is not None
+        or row.expires_at.replace(tzinfo=UTC) <= now
+        or row.user is None
+        or row.user.deleted_at is not None
+        or not row.user.is_active
+        or (row.user.gym is not None and not row.user.gym.is_active)
+    ):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "El enlace de recuperación no es válido o ha caducado")
+    return row
+
+
+@router.get("/password-reset/validate")
+def validate_password_reset(token: str, db: DbSession) -> dict[str, object]:
+    """Comprueba que un token de recuperación sigue activo sin revelarlo ni consumirlo."""
+    row = _load_valid_reset_token(db, token)
+    return {"valid": True, "first_name": row.user.first_name}
+
+
+@router.post("/password-reset/confirm")
+def confirm_password_reset(body: PasswordResetConfirmIn, db: DbSession) -> dict[str, str]:
+    """Aplica la nueva contraseña, consume el token y cierra sesiones previas."""
+    if get_settings().auth_provider != "local":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Las contraseñas se gestionan en el proveedor de autenticación externo")
+    row = _load_valid_reset_token(db, body.token)
+    now = datetime.now(UTC)
+    user = row.user
+    user.password_hash = hash_password(body.new_password)
+    user.password_changed_at = now
+    row.used_at = now
+    revoke_all_user_sessions(db, user.id)
+    audit.record(
+        db,
+        action="auth.password_reset_completed",
+        entity_type="user",
+        entity_id=user.id,
+        actor_user_id=user.id,
+        gym_id=user.gym_id,
+    )
+    db.commit()
+    if is_smtp_configured():
+        send_password_changed_email(user.email, user.first_name)
+    return {"status": "ok"}

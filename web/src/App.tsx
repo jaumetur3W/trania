@@ -24,6 +24,7 @@ import GymSubscription from "./pages/GymSubscription";
 import { CheckoutResult, DevCheckout, MemberSubscriptions } from "./pages/Subscriptions";
 import UserOnboardingWizard from "./pages/UserOnboardingWizard";
 import ActivateAccount from "./pages/ActivateAccount";
+import ResetPassword from "./pages/ResetPassword";
 import ProgressPage from "./pages/Progress";
 import { LEGAL_ROUTES } from "./pages/legal";
 import Login from "./pages/Login";
@@ -98,6 +99,7 @@ export default function App() {
   const LegalPage = LEGAL_ROUTES[pathname.replace(/\/+$/, "")];
   if (LegalPage) return <LegalPage />;
   if (pathname.startsWith("/activate")) return <ActivateAccount />;
+  if (pathname.startsWith("/reset-password")) return <ResetPassword />;
   if (loading) return <p className="center muted" role="status">Cargando…</p>;
   // Panel de administración: sin portada comercial ni registro de socios, directo al acceso
   if (!me) return currentSurface() === "admin" ? <Login allowRegister={false} audience="admin" /> : <PublicEntry />;

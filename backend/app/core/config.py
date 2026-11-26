@@ -35,6 +35,19 @@ class Settings(BaseSettings):
     stripe_webhook_secret: str = ""
     app_base_url: str = "http://localhost:5173"  # a donde vuelve el usuario tras pagar
 
+    # Correo saliente SMTP (recuperación y avisos de cambio de contraseña).
+    # Si smtp_host está vacío, el envío por SMTP queda deshabilitado.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_from_name: str = "TranIA"
+    smtp_tls: bool = True
+    smtp_ssl: bool = False
+    smtp_timeout_seconds: int = 10
+    password_reset_ttl_minutes: int = 30
+
     # Fotos de perfil: carpeta fuera del repositorio y NO servida de forma pública.
     media_dir: str = "~/.local/share/trania/media"
     max_photo_bytes: int = 2 * 1024 * 1024
