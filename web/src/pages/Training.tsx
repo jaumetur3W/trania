@@ -287,7 +287,7 @@ export function PlanView({ plan, onStart, onScheduleChanged }: { plan: WorkoutPl
             <ol style={{ margin: 0, paddingLeft: "1.1rem", display: "grid", gap: "var(--space-3)" }}>
               {s.exercises.map((e) => (
                 <li key={e.id}>
-                  <div className="row between"><strong>{e.exercise_name}</strong><Badge tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>{ROLE[e.role]}</Badge></div>
+                  <div className="exercise-line"><strong>{e.exercise_name}</strong><span className="exercise-tag"><Badge tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>{ROLE[e.role]}</Badge></span></div>
                   <div className="muted" style={{ fontSize: ".85rem" }}><span className="num" style={{ color: "var(--color-text-primary)" }}>{e.sets} × {e.reps_min === e.reps_max ? e.reps_min : `${e.reps_min}–${e.reps_max}`}</span> · descanso {e.rest_seconds}s · RIR {e.rir_target}</div>
                 </li>))}
             </ol>

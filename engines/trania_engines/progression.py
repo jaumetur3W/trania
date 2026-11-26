@@ -171,6 +171,41 @@ def fatigue_signals(history: list[SessionPerformance], p: Prescription) -> list[
 
 
 # ------------------------------------------------------------------ evaluación por ejercicio
+def evaluate_set(
+    s: SetRecord, p: Prescription, ctx: ExerciseContext | None = None
+) -> Recommendation | None:
+    """Pista inmediata tras registrar UNA serie: si llega al tope del rango de repeticiones con margen de esfuerzo,
+    sugiere subir la carga para la siguiente serie y volver al principio del rango.
+
+    No sugiere nada con calentamientos, ejercicios sin carga externa, ni cuando la serie fue mucho más dura de lo
+    previsto (RIR más de 1 por debajo del objetivo): ahí se consolida antes de subir. Es solo una sugerencia; la
+    evaluación al terminar la sesión (`evaluate_exercise`) no cambia."""
+    ctx = ctx or ExerciseContext()
+    if s.is_warmup or ctx.bodyweight or s.weight_kg <= 0 or s.reps < p.reps_max:
+        return None
+    rir = _rir(s)
+    if rir is not None and rir < p.rir_target - 1:
+        return None
+    pct = INCREASE_PCT_LOWER if ctx.lower_body else INCREASE_PCT_UPPER
+    to = max(
+        _round_to_step(s.weight_kg * (1 + pct), ctx.load_step_kg),
+        s.weight_kg + ctx.load_step_kg,
+    )
+    return Recommendation(
+        "increase_load",
+        f"Has llegado a {p.reps_max} repeticiones: prueba {to:g} kg en la siguiente serie "
+        f"y vuelve a {p.reps_min}–{p.reps_max}.",
+        [
+            f"{s.reps} repeticiones con {s.weight_kg:g} kg (tope del rango: {p.reps_max})"
+            + ("" if rir is None else f"; RIR {rir:g} (objetivo {p.rir_target})")
+        ],
+        "medium",
+        s.weight_kg,
+        to,
+        target_reps=(p.reps_min, p.reps_max),
+    )
+
+
 def evaluate_exercise(
     history: list[SessionPerformance],
     p: Prescription,

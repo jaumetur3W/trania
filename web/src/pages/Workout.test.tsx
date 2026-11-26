@@ -23,31 +23,131 @@ function renderRunner() {
   </Routes></MemoryRouter>);
 }
 
+/** API simulada del runner: guarda las series que se registran/corrigen/borran para que se vean tras recargar. */
+function mockRunner(opts: { hint?: object | null } = {}) {
+  const calls: { method: string; url: string; body?: Record<string, any> }[] = [];
+  let sets: any[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
+    const u = String(url), method = init?.method ?? "GET";
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    if (method !== "GET") calls.push({ method, url: u, body });
+    if (method === "POST" && u.includes("/sets")) {
+      const s = { id: `s${sets.length + 1}`, set_number: sets.length + 1, reps: body.reps, weight_kg: body.weight_kg, rir: body.rir, rpe: null, is_warmup: body.is_warmup, new_records: ["est_1rm"] };
+      sets = [...sets, s];
+      return json({ ...s, next_load_hint: opts.hint ?? null }, 201);
+    }
+    if (method === "PATCH" && u.includes("/sets/")) {
+      sets = sets.map((s) => (u.endsWith(s.id) ? { ...s, ...body } : s));
+      return json(sets.find((s) => u.endsWith(s.id)));
+    }
+    if (method === "DELETE" && u.includes("/sets/")) { sets = sets.filter((s) => !u.endsWith(s.id)); return Promise.resolve(new Response(null, { status: 204 })); }
+    return json({ ...base, exercises: [exLog(sets)] });
+  });
+  return calls;
+}
+
 describe("Sesión de entrenamiento", () => {
-  it("muestra objetivos, última vez y la carga aceptada, y registra una serie con el peso precargado", async () => {
-    const posts: { url: string; body: Record<string, unknown> }[] = [];
-    let sets: unknown[] = [];
-    vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
-      const u = String(url);
-      if (init?.method === "POST" && u.includes("/sets")) {
-        const body = JSON.parse(String(init.body)); posts.push({ url: u, body });
-        sets = [{ id: "s1", set_number: 1, reps: body.reps, weight_kg: body.weight_kg, rir: body.rir, rpe: null, is_warmup: false, new_records: [] }];
-        return json({ ...(sets[0] as object), new_records: ["est_1rm"] }, 201);
-      }
-      return json({ ...base, exercises: [exLog(sets)] });
-    });
+  it("muestra una fila por serie objetivo con lo de la última vez y la carga aceptada precargada, y registra con ✓", async () => {
+    const calls = mockRunner();
     renderRunner();
     expect(await screen.findByText("Press de banca con barra")).toBeInTheDocument();
-    expect(screen.getByText(/Última vez/)).toHaveTextContent("40×10");
     expect(screen.getByText(/Recomendación aceptada/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Peso")).toHaveValue("42.5");                      // la carga sugerida
-    await userEvent.click(screen.getByRole("button", { name: "Más Peso" }));
-    expect(screen.getByLabelText("Peso")).toHaveValue("45");
-    await userEvent.click(screen.getByRole("button", { name: /registrar serie/i }));
-    await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0].body).toMatchObject({ reps: 10, weight_kg: 45, rir: 2, is_warmup: false });
+    // tres filas pendientes (objetivo 3 series) con la columna «Anterior»
+    expect(screen.getAllByRole("group", { name: /serie \d pendiente/ })).toHaveLength(3);
+    expect(screen.getAllByText("40×10")).toHaveLength(1);                                    // la serie 1 de la última vez
+    expect(screen.getByLabelText("Peso serie 1")).toHaveValue("42.5");                       // la carga sugerida
+    await userEvent.clear(screen.getByLabelText("Peso serie 1"));
+    await userEvent.type(screen.getByLabelText("Peso serie 1"), "45");
+    await userEvent.click(screen.getByRole("button", { name: "Registrar serie 1" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
+    expect(calls[0].body).toMatchObject({ reps: 10, weight_kg: 45, rir: 2, is_warmup: false });
+    expect(await screen.findByRole("group", { name: "serie 1 hecha" })).toBeInTheDocument();
     expect(await screen.findByText(/nueva marca/i)).toBeInTheDocument();
-    expect(await screen.findByRole("timer")).toHaveTextContent("1:30");              // descanso visible tras la serie
+    expect(await screen.findByRole("timer")).toHaveTextContent("1:30");                       // descanso visible tras la serie
+    // las siguientes series siguen el peso de la última de hoy
+    expect(screen.getByLabelText("Peso serie 2")).toHaveValue("45");
+  });
+
+  it("Enter en una fila pendiente la registra, y lo escrito en una fila hecha se guarda al salir del campo", async () => {
+    const calls = mockRunner();
+    renderRunner();
+    await screen.findByText("Press de banca con barra");
+    await userEvent.type(screen.getByLabelText("Repeticiones serie 1"), "{Enter}");
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
+    await screen.findByRole("group", { name: "serie 1 hecha" });
+    await userEvent.clear(screen.getByLabelText("Repeticiones serie 1"));
+    await userEvent.type(screen.getByLabelText("Repeticiones serie 1"), "8");
+    await userEvent.tab();
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ reps: 8 });
+  });
+
+  it("pulsar el ✓ de una serie hecha la deshace", async () => {
+    const calls = mockRunner();
+    renderRunner();
+    await screen.findByText("Press de banca con barra");
+    await userEvent.click(screen.getByRole("button", { name: "Registrar serie 1" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Deshacer serie 1" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+    expect(await screen.findByRole("group", { name: "serie 1 pendiente" })).toBeInTheDocument();
+  });
+
+  it("al llegar al objetivo ofrece subir el peso: «Subir a…» cambia las series siguientes, «Ahora no» no cambia nada", async () => {
+    const hint = { from_kg: 45, to_kg: 47.5, reps_min: 6, reps_max: 10, message: "Has llegado a 10 repeticiones: prueba 47.5 kg en la siguiente serie y vuelve a 6–10." };
+    mockRunner({ hint });
+    renderRunner();
+    await screen.findByText("Press de banca con barra");
+    await userEvent.clear(screen.getByLabelText("Peso serie 1"));
+    await userEvent.type(screen.getByLabelText("Peso serie 1"), "45");
+    await userEvent.click(screen.getByRole("button", { name: "Registrar serie 1" }));
+    expect(await screen.findByText(/¡Objetivo alcanzado!/)).toBeInTheDocument();
+    expect(screen.getByText(/prueba 47\.5 kg/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Peso serie 2")).toHaveValue("45");                       // nada cambia solo
+
+    await userEvent.click(screen.getByRole("button", { name: "Subir a 47.5 kg" }));
+    expect(screen.queryByText(/¡Objetivo alcanzado!/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Peso serie 2")).toHaveValue("47.5");
+    expect(screen.getByLabelText("Repeticiones serie 2")).toHaveValue("6");               // vuelve al principio del rango
+    expect(screen.getByLabelText("Peso serie 3")).toHaveValue("47.5");
+    expect(screen.getByText(/Las próximas series están a 47\.5 kg/)).toBeInTheDocument();
+  });
+
+  it("«Ahora no» descarta la pista y deja los valores como estaban", async () => {
+    mockRunner({ hint: { from_kg: 45, to_kg: 47.5, reps_min: 6, reps_max: 10, message: "Has llegado a 10 repeticiones: prueba 47.5 kg." } });
+    renderRunner();
+    await screen.findByText("Press de banca con barra");
+    await userEvent.click(screen.getByRole("button", { name: "Registrar serie 1" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Ahora no" }));
+    expect(screen.queryByText(/¡Objetivo alcanzado!/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Peso serie 2")).toHaveValue("42.5");
+  });
+
+  it("permite añadir series extra y un calentamiento, que se registra sin RIR", async () => {
+    const calls = mockRunner();
+    renderRunner();
+    await screen.findByText("Press de banca con barra");
+    await userEvent.click(screen.getByRole("button", { name: "Añadir serie" }));
+    expect(screen.getAllByRole("group", { name: /serie \d pendiente/ })).toHaveLength(4);
+    await userEvent.click(screen.getByRole("button", { name: "Calentamiento" }));
+    const warm = screen.getByRole("group", { name: "calentamiento pendiente" });
+    expect(warm).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("Peso calentamiento"));
+    await userEvent.type(screen.getByLabelText("Peso calentamiento"), "20");
+    await userEvent.click(screen.getByRole("button", { name: "Registrar calentamiento" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
+    expect(calls[0].body).toMatchObject({ weight_kg: 20, rir: null, is_warmup: true });
+    expect(await screen.findByRole("group", { name: "calentamiento hecho" })).toBeInTheDocument();
+    expect(screen.getByRole("timer")).toHaveTextContent("1:00");                            // el descanso tras calentar es más corto
+  });
+
+  it("no registra valores inválidos y lo explica", async () => {
+    const calls = mockRunner();
+    renderRunner();
+    await screen.findByText("Press de banca con barra");
+    await userEvent.clear(screen.getByLabelText("Repeticiones serie 1"));
+    await userEvent.click(screen.getByRole("button", { name: "Registrar serie 1" }));
+    expect(await screen.findByText(/Revisa los valores/)).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 
   it("termina la sesión y muestra marcas y recomendaciones explicadas", async () => {
@@ -73,7 +173,7 @@ describe("Sesión de entrenamiento", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((_u, init) => init?.method === "POST" ? json({ detail: "La sesión ya está cerrada" }, 409) : json({ ...base, exercises: [exLog()] }));
     renderRunner();
     await screen.findByText("Press de banca con barra");
-    await userEvent.click(screen.getByRole("button", { name: /registrar serie/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Registrar serie 1" }));
     expect(await screen.findByText("La sesión ya está cerrada")).toBeInTheDocument();
   });
 });

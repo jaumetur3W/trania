@@ -21,6 +21,15 @@ class SetUpdate(BaseModel):
     is_warmup: bool | None = None
 
 
+class LoadHint(BaseModel):
+    """Sugerencia inmediata tras una serie: has llegado al objetivo de repeticiones, prueba más peso en la siguiente."""
+    from_kg: float
+    to_kg: float
+    reps_min: int
+    reps_max: int
+    message: str
+
+
 class SetOut(BaseModel):
     id: uuid.UUID
     set_number: int
@@ -31,6 +40,7 @@ class SetOut(BaseModel):
     is_warmup: bool
     completed_at: datetime
     new_records: list[str] = []
+    next_load_hint: LoadHint | None = None
 
 
 class PastSet(BaseModel):

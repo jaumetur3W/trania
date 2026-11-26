@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   Alert,
   Badge,
@@ -8,6 +8,7 @@ import {
   Chip,
   Field,
   Heading,
+  Icon,
   Input,
   Loading,
   ModalDialog,
@@ -17,7 +18,7 @@ import {
 import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
 import { kg, mmss } from "../lib/format";
-import { nextSetDefaults } from "../lib/liveWorkout";
+import { buildRows, parseDraft, pendingDraft, type Draft, type LoadHint, type TableRow } from "../lib/setTable";
 import { restSecondsFor, useRestPrefs, useRestTimer, type RestPrefs } from "../lib/restTimer";
 import { AddExerciseModal } from "./AddExerciseModal";
 import { PlateCalculatorModal } from "./PlateCalculatorModal";
@@ -36,67 +37,86 @@ const FEELINGS: { score: number; label: string }[] = [
   { score: 5, label: "Genial" },
 ];
 
-function Stepper({
-  label,
-  value,
-  onChange,
-  step,
-  min = 0,
-  max = 1000,
-  unit,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  step: number;
-  min?: number;
-  max?: number;
-  unit?: string;
-}) {
-  const bump = (d: number) => {
-    const n = Math.min(max, Math.max(min, (Number(value) || 0) + d));
-    onChange(String(Math.round(n * 100) / 100));
-  };
+interface RowProps {
+  row: TableRow;
+  defaults: Draft;
+  busy: boolean;
+  invalid: boolean;
+  /** Fila pendiente: registra la serie. Fila hecha: guarda la corrección. Devuelve si se guardó. */
+  onCommit: (row: TableRow, draft: Draft) => Promise<boolean>;
+  onUndo: (row: TableRow) => void;
+}
 
+/** Una fila de la tabla: SERIE · ANTERIOR · KG · REPS · RIR · ✓. Lo escrito se conserva aunque cambien los valores por defecto. */
+function SetRow({ row, defaults, busy, invalid, onCommit, onUndo }: RowProps) {
+  const [touched, setTouched] = useState<Partial<Draft>>({});
+  const logged = row.kind === "logged";
+  const what = row.warmup ? "calentamiento" : `serie ${row.label}`;
+  const value = (f: keyof Draft) => touched[f] ?? defaults[f];
+  const draft = (): Draft => ({ weight: value("weight"), reps: value("reps"), rir: value("rir") });
+  const edit = (f: keyof Draft, v: string) => setTouched((t) => ({ ...t, [f]: f === "weight" ? v.replace(",", ".") : v }));
+  const submit = async () => {
+    if (await onCommit(row, draft())) setTouched({});
+  };
+  // En las series ya hechas, lo escrito se guarda al salir del campo
+  const saveEdit = () => {
+    if (logged && Object.keys(touched).length) void submit();
+  };
+  const cell = (f: keyof Draft, label: string, width: number, keyboard: "decimal-pad" | "number-pad") => (
+    <TextInput
+      style={[tbl.input, { width }, logged && tbl.inputDone, invalid && tbl.inputInvalid, f === "rir" && row.warmup && tbl.inputOff]}
+      accessibilityLabel={`${label} ${what}`}
+      keyboardType={keyboard}
+      value={value(f)}
+      editable={!(f === "rir" && row.warmup)}
+      placeholder={f === "rir" && row.warmup ? "—" : undefined}
+      placeholderTextColor={color["text-secondary"]}
+      selectTextOnFocus
+      selectionColor={color.primary}
+      onChangeText={(v) => edit(f, v)}
+      onBlur={saveEdit}
+      onSubmitEditing={() => (logged ? saveEdit() : void submit())}
+    />
+  );
   return (
-    <View style={stepStyle.container}>
-      <Muted style={stepStyle.label}>{label}</Muted>
-      <View style={stepStyle.row}>
-        <Button
-          variant="secondary"
-          size="sm"
-          onPress={() => bump(-step)}
-          accessibilityLabel={`Disminuir ${label}`}
-        >
-          −
-        </Button>
-        <View style={stepStyle.inputWrapper}>
-          <Input
-            value={value}
-            keyboardType="decimal-pad"
-            onChangeText={(t) => onChange(t.replace(",", "."))}
-          />
-        </View>
-        <Button
-          variant="secondary"
-          size="sm"
-          onPress={() => bump(step)}
-          accessibilityLabel={`Aumentar ${label}`}
-        >
-          +
-        </Button>
-      </View>
-      {unit ? <Muted style={stepStyle.unit}>{unit}</Muted> : null}
+    <View
+      style={[tbl.row, logged && tbl.rowDone]}
+      accessible={false}
+      accessibilityLabel={logged ? `${what} ${row.warmup ? "hecho" : "hecha"}` : `${what} pendiente`}
+    >
+      <Text style={[tbl.n, row.warmup && tbl.nWarm]}>{row.label}</Text>
+      <Text style={tbl.prev} numberOfLines={1}>{row.previous ?? "—"}</Text>
+      {cell("weight", "Peso", 62, "decimal-pad")}
+      {cell("reps", "Repeticiones", 50, "number-pad")}
+      {cell("rir", "RIR", 40, "number-pad")}
+      <Pressable
+        style={[tbl.check, logged && tbl.checkOn]}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityLabel={logged ? `Deshacer ${what}` : `Registrar ${what}`}
+        accessibilityState={{ checked: logged, disabled: busy }}
+        onPress={() => (logged ? onUndo(row) : void submit())}
+      >
+        <Icon name="check" size={18} tint={logged ? color["primary-contrast"] : color["text-secondary"]} />
+      </Pressable>
     </View>
   );
 }
 
-const stepStyle = StyleSheet.create({
-  container: { flex: 1, gap: 4 },
-  label: { fontSize: 13, textAlign: "center" },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space[1] },
-  inputWrapper: { width: 72 },
-  unit: { fontSize: 12, textAlign: "center" },
+const tbl = StyleSheet.create({
+  head: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: space[2] },
+  headText: { color: color["text-secondary"], fontFamily: fontFamily.bodyBold, fontSize: 10, letterSpacing: 0.5, textTransform: "uppercase", textAlign: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: space[2], paddingVertical: 6, borderRadius: radius.md, backgroundColor: color["surface-raised"], borderWidth: 1, borderColor: "transparent" },
+  rowDone: { borderColor: color.success, backgroundColor: color["surface-raised"] },
+  n: { width: 22, textAlign: "center", color: color["text-primary"], fontFamily: fontFamily.heading, fontSize: 15 },
+  nWarm: { color: color.warning },
+  prev: { flex: 1, minWidth: 40, color: color["text-secondary"], fontFamily: fontFamily.body, fontSize: 12 },
+  input: { height: 40, paddingHorizontal: 2, textAlign: "center", color: color["text-primary"], fontFamily: fontFamily.heading, fontSize: 16, backgroundColor: color.background, borderColor: color.border, borderWidth: 1, borderRadius: radius.md },
+  inputDone: { backgroundColor: "transparent", borderColor: "transparent" },
+  inputInvalid: { borderColor: color.danger },
+  inputOff: { opacity: 0.5 },
+  check: { width: 38, height: 40, alignItems: "center", justifyContent: "center", borderRadius: radius.md, borderWidth: 1, borderColor: color.border, backgroundColor: color.background },
+  checkOn: { backgroundColor: color.success, borderColor: color.success },
 });
 
 function ExerciseRunnerCard({
@@ -114,60 +134,60 @@ function ExerciseRunnerCard({
 }) {
   const { api } = useSession();
   const act = useAction();
-  // Autocompletado: peso y repeticiones de la sesión anterior (o de la serie anterior de hoy)
-  const initial = nextSetDefaults(el);
-  const [weight, setWeight] = useState(String(initial.weight));
-  const [reps, setReps] = useState(String(initial.reps));
-  const [rir, setRir] = useState<number | null>(initial.rir);
-  const [isWarmup, setIsWarmup] = useState(false);
+  const [extra, setExtra] = useState(0); // series de trabajo añadidas por encima del objetivo
+  const [pendingWarm, setPendingWarm] = useState(0); // filas de calentamiento añadidas y aún sin registrar
+  const [hint, setHint] = useState<LoadHint | null>(null); // «has llegado al objetivo → prueba más peso» (a la espera)
+  const [applied, setApplied] = useState<LoadHint | null>(null); // subida aceptada: manda en los valores de las filas pendientes
+  const [badRow, setBadRow] = useState<string | null>(null);
   const [showSwap, setShowSwap] = useState(false);
   const [showPlates, setShowPlates] = useState(false);
   const [flash, setFlash] = useState<string[]>([]);
-  const workingCount = el.sets.filter((s) => !s.is_warmup).length;
-  useEffect(() => {
-    const d = nextSetDefaults(el);
-    setWeight(String(d.weight));
-    setReps(String(d.reps));
-    setRir(d.rir);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [el.id, el.exercise_id, workingCount]);
   const equipmentIssue = (el.equipment_issue ?? []).length > 0;
 
   const workingSets = el.sets.filter((s) => !s.is_warmup).length;
   const isDone = workingSets >= el.target_sets;
+  const rows = buildRows(el, extra, pendingWarm);
+  const firstWork = rows.find((r) => r.kind === "pending" && !r.warmup);
+  const plateWeight = Number(firstWork ? pendingDraft(el, firstWork, applied).weight : el.suggested_weight_kg ?? 0) || 0;
 
-  const logSet = async () => {
-    const r = Number(reps);
-    const w = Number(weight) || 0;
-    if (!r || r <= 0) return;
-
+  const commit = async (row: TableRow, d: Draft): Promise<boolean> => {
+    const body = parseDraft(d, row.warmup);
+    if (!body) {
+      setBadRow(row.key);
+      return false;
+    }
+    setBadRow(null);
+    if (row.kind === "logged") {
+      return act.run(async () => {
+        await api.updateSet(workoutId, row.set!.id, { reps: body.reps, weight_kg: body.weight_kg, rir: body.rir });
+        onChange();
+      });
+    }
     let created: LoggedSet | null = null;
     const ok = await act.run(async () => {
-      created = await api.addSet(workoutId, el.id, {
-        reps: r,
-        weight_kg: w,
-        rir: isWarmup ? null : rir,
-        is_warmup: isWarmup,
-      });
+      created = await api.addSet(workoutId, el.id, body);
     });
+    if (!ok || !created) return false;
+    const c = created as LoggedSet;
+    setFlash(c.new_records ?? []);
+    setApplied(null);
+    setHint(c.next_load_hint ?? null);
+    if (row.warmup) setPendingWarm((n) => Math.max(0, n - 1));
+    else if (workingSets >= el.target_sets) setExtra((n) => Math.max(0, n - 1));
+    onLoggedSet(el, row.warmup);
+    onChange();
+    return true;
+  };
 
-    if (ok && created) {
-      if ((created as LoggedSet).new_records?.length) {
-        setFlash((created as LoggedSet).new_records);
-      }
-      onLoggedSet(el, isWarmup);
+  const undo = async (row: TableRow) => {
+    if (await act.run(() => api.deleteSet(workoutId, row.set!.id))) {
+      setHint(null);
       onChange();
     }
   };
 
   const removeExercise = async () => {
     if (await act.run(() => api.removeExerciseFromWorkout(workoutId, el.id))) onChange();
-  };
-
-  const deleteSet = async (setId: string) => {
-    if (await act.run(() => api.deleteSet(workoutId, setId))) {
-      onChange();
-    }
   };
 
   return (
@@ -197,13 +217,8 @@ function ExerciseRunnerCard({
         max={el.target_sets}
       />
 
-      {el.last_session || el.best.est_1rm || el.suggestion_note ? (
+      {el.best.est_1rm || el.suggestion_note ? (
         <View style={exStyle.metaBox}>
-          {el.last_session ? (
-            <Muted>
-              Última vez: {el.last_session.sets.map((s) => `${s.weight_kg}kg×${s.reps}`).join(" · ")}
-            </Muted>
-          ) : null}
           {el.best.est_1rm ? (
             <Muted>Mejor 1RM estimado: {kg(el.best.est_1rm)}</Muted>
           ) : null}
@@ -216,29 +231,49 @@ function ExerciseRunnerCard({
         </View>
       ) : null}
 
-      {el.sets.length > 0 ? (
-        <View style={exStyle.setList}>
-          {el.sets.map((s) => (
-            <View key={s.id} style={exStyle.setItem}>
-              <View style={exStyle.setInfo}>
-                <Badge tone={s.is_warmup ? "neutral" : "primary"}>
-                  {s.is_warmup ? "Cal." : `#${s.set_number}`}
-                </Badge>
-                <Text style={exStyle.setDetails}>
-                  {kg(s.weight_kg)} × {s.reps} reps
-                </Text>
-                {s.rir !== null ? <Muted>RIR {s.rir}</Muted> : null}
-              </View>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon="trash-2"
-                accessibilityLabel={`Eliminar serie ${s.set_number}`}
-                onPress={() => void deleteSet(s.id)}
-              />
-            </View>
-          ))}
+      <View style={exStyle.table} accessibilityLabel={`Series de ${el.exercise_name}`}>
+        <View style={tbl.head} importantForAccessibility="no-hide-descendants">
+          <Text style={[tbl.headText, { width: 22 }]}>#</Text>
+          <Text style={[tbl.headText, { flex: 1, minWidth: 40, textAlign: "left" }]}>Anterior</Text>
+          <Text style={[tbl.headText, { width: 62 }]}>Kg</Text>
+          <Text style={[tbl.headText, { width: 50 }]}>Reps</Text>
+          <Text style={[tbl.headText, { width: 40 }]}>RIR</Text>
+          <View style={{ width: 38 }} />
         </View>
+        {rows.map((row) => (
+          <SetRow
+            key={row.key}
+            row={row}
+            busy={act.busy}
+            invalid={badRow === row.key}
+            onCommit={commit}
+            onUndo={undo}
+            defaults={
+              row.kind === "logged"
+                ? { weight: String(row.set!.weight_kg), reps: String(row.set!.reps), rir: row.set!.rir === null ? "" : String(row.set!.rir) }
+                : pendingDraft(el, row, applied)
+            }
+          />
+        ))}
+      </View>
+
+      {hint ? (
+        <Alert tone="success">
+          {`¡Objetivo alcanzado! ${hint.message}`}
+        </Alert>
+      ) : null}
+      {hint ? (
+        <View style={exStyle.hintActions}>
+          <Button size="sm" onPress={() => { setApplied(hint); setHint(null); }}>
+            {`Subir a ${kg(hint.to_kg)}`}
+          </Button>
+          <Button size="sm" variant="ghost" onPress={() => setHint(null)}>
+            Ahora no
+          </Button>
+        </View>
+      ) : null}
+      {applied ? (
+        <Muted>{`Las próximas series están a ${kg(applied.to_kg)} · ${applied.reps_min}–${applied.reps_max} reps.`}</Muted>
       ) : null}
 
       {flash.length > 0 ? (
@@ -246,50 +281,22 @@ function ExerciseRunnerCard({
           ¡Nueva marca conseguida! {flash.join(", ")}
         </Alert>
       ) : null}
-
-      <View style={exStyle.steppersRow}>
-        <Stepper label="Peso" value={weight} onChange={setWeight} step={2.5} unit="kg" />
-        <Stepper label="Reps" value={reps} onChange={setReps} step={1} min={1} max={100} />
-      </View>
-      <Button variant="ghost" size="sm" icon="disc" onPress={() => setShowPlates(true)} accessibilityLabel="Calculadora de discos">
-        Calculadora de discos
-      </Button>
-
-      {!isWarmup ? (
-        <Field label="RIR (Repeticiones en reserva)">
-          <View style={exStyle.rirRow}>
-            {[0, 1, 2, 3, 4].map((n) => (
-              <Chip
-                key={n}
-                label={String(n)}
-                radio
-                selected={rir === n}
-                onPress={() => setRir(rir === n ? null : n)}
-              />
-            ))}
-          </View>
-        </Field>
+      {badRow ? (
+        <Alert tone="danger">Revisa los valores: peso de 0 a 1000 kg, 1 a 100 repeticiones y RIR de 0 a 10.</Alert>
       ) : null}
-
-      <View style={exStyle.checkboxRow}>
-        <Chip
-          label="Serie de calentamiento"
-          selected={isWarmup}
-          onPress={() => setIsWarmup(!isWarmup)}
-        />
-      </View>
-
       {act.error ? <Alert tone="danger">{act.error}</Alert> : null}
 
-      <Button
-        size="lg"
-        icon="plus-circle"
-        busy={act.busy}
-        disabled={!Number(reps)}
-        onPress={() => void logSet()}
-      >
-        Registrar serie
-      </Button>
+      <View style={exStyle.addRow}>
+        <Button variant="secondary" size="sm" icon="plus" onPress={() => setExtra((n) => n + 1)} accessibilityLabel="Añadir serie">
+          Añadir serie
+        </Button>
+        <Button variant="ghost" size="sm" icon="plus" onPress={() => setPendingWarm((n) => n + 1)} accessibilityLabel="Añadir calentamiento">
+          Calentamiento
+        </Button>
+        <Button variant="ghost" size="sm" icon="disc" onPress={() => setShowPlates(true)} accessibilityLabel="Calculadora de discos">
+          Discos
+        </Button>
+      </View>
 
       {el.sets.length === 0 ? (
         <View style={{ gap: space[2] }}>
@@ -311,7 +318,7 @@ function ExerciseRunnerCard({
       ) : null}
 
       <SmartSwapModal visible={showSwap} exerciseLog={el} workoutId={workoutId} onDone={onChange} onClose={() => setShowSwap(false)} />
-      <PlateCalculatorModal visible={showPlates} initialWeight={Number(weight) || 0} onClose={() => setShowPlates(false)} />
+      <PlateCalculatorModal visible={showPlates} initialWeight={plateWeight} onClose={() => setShowPlates(false)} />
     </Card>
   );
 }
@@ -319,13 +326,9 @@ function ExerciseRunnerCard({
 const exStyle = StyleSheet.create({
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: space[2] },
   metaBox: { backgroundColor: color["surface-raised"], padding: space[3], borderRadius: radius.md, gap: 4 },
-  setList: { gap: space[2], marginTop: space[1] },
-  setItem: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: color["surface-raised"], paddingHorizontal: space[3], paddingVertical: space[2], borderRadius: radius.md },
-  setInfo: { flexDirection: "row", alignItems: "center", gap: space[3] },
-  setDetails: { color: color["text-primary"], fontFamily: fontFamily.bodyBold, fontSize: 15 },
-  steppersRow: { flexDirection: "row", gap: space[4], marginTop: space[2] },
-  rirRow: { flexDirection: "row", gap: space[2], flexWrap: "wrap" },
-  checkboxRow: { marginTop: space[1] },
+  table: { gap: 6, marginTop: space[1] },
+  hintActions: { flexDirection: "row", gap: space[2] },
+  addRow: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
 });
 
 function FinishModal({

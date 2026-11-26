@@ -23,6 +23,7 @@ from app.modules.facilities.availability import OperationalEquipment, operationa
 from app.modules.tracking.schemas import (
     ExerciseLogOut,
     LastSession,
+    LoadHint,
     PastSet,
     RecommendationOut,
     SetOut,
@@ -122,9 +123,20 @@ def register_records(db: Session, member_id, exercise_id, gym_id, s: SetLog) -> 
     return beaten
 
 
-def set_out(s: SetLog, records: list[str] | None = None) -> SetOut:
+def set_out(s: SetLog, records: list[str] | None = None, hint: LoadHint | None = None) -> SetOut:
     return SetOut(id=s.id, set_number=s.set_number, reps=s.reps, weight_kg=float(s.weight_kg), rir=s.rir, rpe=_f(s.rpe),
-                  is_warmup=s.is_warmup, completed_at=s.completed_at, new_records=records or [])
+                  is_warmup=s.is_warmup, completed_at=s.completed_at, new_records=records or [], next_load_hint=hint)
+
+
+def load_hint(db: Session, el: ExerciseLog, s: SetLog) -> LoadHint | None:
+    """Si esta serie llega al tope del rango de repeticiones con margen de esfuerzo, sugiere subir la carga en la
+    siguiente (regla de `progression.evaluate_set`). Solo es una pista: no cambia nada guardado."""
+    ex = db.get(Exercise, el.exercise_id)
+    rec = pg.evaluate_set(pg.SetRecord(s.reps, float(s.weight_kg), s.rir, _f(s.rpe), s.is_warmup),
+                          pg.Prescription(el.target_sets, el.reps_min, el.reps_max, el.rir_target), _context(ex))
+    if rec is None or rec.to_kg is None or rec.from_kg is None:
+        return None
+    return LoadHint(from_kg=rec.from_kg, to_kg=rec.to_kg, reps_min=el.reps_min, reps_max=el.reps_max, message=rec.message)
 
 
 # ------------------------------------------------------------------ historial

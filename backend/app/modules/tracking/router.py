@@ -148,7 +148,7 @@ def add_set(log_id: uuid.UUID, el_id: uuid.UUID, body: SetIn, db: DbSession, use
     records = svc.register_records(db, log.member_id, el.exercise_id, log.gym_id, s)
     db.commit()
     db.refresh(s)
-    return svc.set_out(s, records)
+    return svc.set_out(s, records, svc.load_hint(db, el, s))
 
 
 def _own_set(db, log: WorkoutLog, set_id: uuid.UUID) -> SetLog:
@@ -168,7 +168,7 @@ def edit_set(log_id: uuid.UUID, set_id: uuid.UUID, body: SetUpdate, db: DbSessio
         setattr(s, k, v)
     db.commit()
     db.refresh(s)
-    return svc.set_out(s)
+    return svc.set_out(s, hint=svc.load_hint(db, db.get(ExerciseLog, s.exercise_log_id), s))
 
 
 @router.delete("/me/workouts/{log_id}/sets/{set_id}", status_code=204, tags=["me"])
