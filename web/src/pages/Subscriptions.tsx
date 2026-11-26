@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { http, openInvoicePrint, type Checkout, type InvoiceDetail, type Membership, type Plan } from "../api";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, Table, money } from "../ui";
+import { Alert, Badge, Button, Card, Skeleton, SkeletonLines, Table, money } from "../ui";
 import { Loading, PageHead, dateFmt, dateTimeFmt, packSavings, useAction } from "./common";
 import { CATEGORY } from "./Plans";
 
@@ -36,7 +36,7 @@ export function MemberSubscriptions({ embedded = false }: { embedded?: boolean }
   return (
     <>
       {!embedded && <PageHead title="Suscripciones" subtitle="Contrata o renueva online" />}
-      <Loading error={ms.error ?? plans.error} loading={ms.loading || plans.loading} />
+      {(ms.error ?? plans.error) && <Alert tone="danger">{ms.error ?? plans.error}</Alert>}
       {act.error && <Alert tone="danger">{act.error}</Alert>}
       {current.length > 0 && <div className="grid kpis">{current.map((m) => (
         <Card key={m.id}>
@@ -50,7 +50,17 @@ export function MemberSubscriptions({ embedded = false }: { embedded?: boolean }
       ))}</div>}
       <h2>Tarifas disponibles</h2>
       <div className="stack">
-        {plans.data?.filter((p) => p.price_cents > 0).map((p) => {
+        {plans.loading && !plans.data ? (
+          [0, 1].map((i) => (
+            <Card key={i}>
+              <div className="row between" style={{ marginBottom: "var(--space-2)" }}>
+                <Skeleton width={160} height={20} />
+                <Skeleton width={90} height={20} rounded />
+              </div>
+              <SkeletonLines lines={2} />
+            </Card>
+          ))
+        ) : plans.data?.filter((p) => p.price_cents > 0).map((p) => {
           const has = current.some((m) => m.category === p.category);
           const saving = packSavings(p, plans.data ?? []);
           return (

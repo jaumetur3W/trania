@@ -75,13 +75,39 @@ export function Card({ title, action, children, style }: { title?: ReactNode; ac
     </View>
   );
 }
-export function StatCard({ label, value, hint, icon, tone }: { label: string; value: ReactNode; hint?: ReactNode; icon?: IconName; tone?: "accent" | "info" }) {
+export function StatCard({ label, value, hint, icon, tone, loading }: { label: string; value: ReactNode; hint?: ReactNode; icon?: IconName; tone?: "accent" | "info"; loading?: boolean }) {
   const tint = tone === "accent" ? color.primary : tone === "info" ? color.secondary : color["text-primary"];
   return (
-    <View style={[c.card, { gap: space[2], flex: 1, minWidth: 140 }]} accessible accessibilityLabel={`${label}: ${typeof value === "string" || typeof value === "number" ? value : ""}${typeof hint === "string" ? `. ${hint}` : ""}`}>
+    <View style={[c.card, { gap: space[2], flex: 1, minWidth: 140 }]} accessible accessibilityLabel={loading ? `${label}: cargando` : `${label}: ${typeof value === "string" || typeof value === "number" ? value : ""}${typeof hint === "string" ? `. ${hint}` : ""}`}>
       <View style={c.statLabel}>{icon && <Icon name={icon} size={16} />}<Muted style={{ fontSize: 13 }}>{label}</Muted></View>
-      <Text style={[c.statValue, { color: tint }]} numberOfLines={2}>{value}</Text>
-      {hint != null && <Muted style={{ fontSize: 13 }}>{hint}</Muted>}
+      {loading ? <Skeleton width="55%" height={28} /> : <Text style={[c.statValue, { color: tint }]} numberOfLines={2}>{value}</Text>}
+      {loading ? <Skeleton width="75%" height={12} /> : hint != null ? <Muted style={{ fontSize: 13 }}>{hint}</Muted> : null}
+    </View>
+  );
+}
+
+/* ---------- Skeleton (contenedores primero para evitar saltos al navegar) ---------- */
+export function Skeleton({ width = "100%", height = 14, r = radius.sm, style }: {
+  width?: number | `${number}%`; height?: number; r?: number; style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View
+      aria-hidden
+      style={[
+        { width, height, borderRadius: r, backgroundColor: color["surface-raised"] },
+        style,
+      ]}
+    />
+  );
+}
+
+export function SkeletonLines({ lines = 3, widths }: { lines?: number; widths?: (`${number}%` | number)[] }) {
+  const defaults: (`${number}%`)[] = ["100%", "84%", "68%", "90%"];
+  return (
+    <View style={{ gap: space[2] }} aria-hidden>
+      {Array.from({ length: lines }, (_, i) => (
+        <Skeleton key={i} width={widths?.[i] ?? defaults[i % defaults.length]} height={14} />
+      ))}
     </View>
   );
 }

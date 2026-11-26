@@ -33,6 +33,8 @@ import {
   ProgressBar,
   QrCode,
   SegmentedNav,
+  Skeleton,
+  SkeletonLines,
   StatCard,
   type SegmentItem,
 } from "../ui";
@@ -130,7 +132,7 @@ export function MemberHome() {
         subtitle={subtitle}
       />
 
-      <Loading error={ms.error} loading={ms.loading} />
+      {ms.error && <Alert tone="danger">{ms.error}</Alert>}
 
       {!personal && ms.data && !activeMembership && (
         <Card title="Asistente de configuración de perfil">
@@ -159,7 +161,27 @@ export function MemberHome() {
             </Button>
           </div>
         </Card>
-      ) : planLoading ? null : pick ? (
+      ) : (currentWorkout.loading && !currentWorkout.data) || planLoading ? (
+        <Card
+          className="hero-workout-card"
+          title={<Skeleton width={190} height={22} />}
+          action={<Skeleton width={130} height={30} />}
+        >
+          <div className="row between" style={{ alignItems: "center", marginBottom: "var(--space-3)", flexWrap: "wrap", gap: "var(--space-3)" }}>
+            <div className="stack" style={{ flex: 1, minWidth: 180, gap: "var(--space-2)" }}>
+              <Skeleton width={96} height={20} rounded />
+              <Skeleton width="55%" height={22} />
+              <Skeleton width="42%" height={14} />
+            </div>
+            <Skeleton width={156} height={48} style={{ borderRadius: "var(--radius-lg)" }} />
+          </div>
+          <div className="row" style={{ gap: "var(--space-2)" }}>
+            <Skeleton width={110} height={22} rounded />
+            <Skeleton width={130} height={22} rounded />
+            <Skeleton width={104} height={22} rounded />
+          </div>
+        </Card>
+      ) : pick ? (
         <Card
           className="hero-workout-card"
           title={pick.mode === "today" ? "Tu entrenamiento de hoy" : "Tu siguiente sesión"}
@@ -225,6 +247,7 @@ export function MemberHome() {
           tone="accent"
           icon="activity"
           label="Peso actual"
+          loading={bodySum.loading && !bodySum.data}
           value={bodySum.data?.latest?.weight_kg ? `${bodySum.data.latest.weight_kg} kg` : "—"}
           hint={
             bodySum.data?.weight_change_30d !== null && bodySum.data?.weight_change_30d !== undefined
@@ -236,12 +259,14 @@ export function MemberHome() {
           tone="info"
           icon="dumbbell"
           label="Entrenamientos"
+          loading={history.loading && !history.data}
           value={completedSessions.length}
           hint={history.data?.length ? `${history.data.length} sesiones iniciadas` : "Sin sesiones aún"}
         />
         <StatCard
           icon="chart"
           label="Marcas (PRs)"
+          loading={records.loading && !records.data}
           value={records.data?.length ?? 0}
           hint="Récords registrados"
         />
@@ -249,13 +274,18 @@ export function MemberHome() {
           <StatCard
             icon="calendar"
             label="Clases reservadas"
+            loading={bookings.loading && !bookings.data}
             value={bookings.data?.length ?? 0}
             hint={<Link to="/training?tab=classes">Ver calendario</Link>}
           />
         )}
       </div>
 
-      {weightPoints.length > 1 ? (
+      {measurements.loading && !measurements.data ? (
+        <Card title="Seguimiento de peso corporal">
+          <Skeleton height={160} />
+        </Card>
+      ) : weightPoints.length > 1 ? (
         <Card
           title="Seguimiento de peso corporal"
           action={<Link className="btn ghost" to="/progress?tab=body">Ver analítica completa</Link>}
@@ -305,6 +335,8 @@ export function MemberHome() {
             <div className="row" style={{ alignItems: "center", gap: "var(--space-4)", flexWrap: "wrap" }}>
               {qr.error ? (
                 <p className="muted">{qr.error}</p>
+              ) : qr.loading && !qr.data ? (
+                <Skeleton width={140} height={140} style={{ borderRadius: "var(--radius-md)" }} />
               ) : (
                 <QrCode value={qr.data?.access_code} size={140} label="Tu código QR de acceso" />
               )}
@@ -320,40 +352,52 @@ export function MemberHome() {
         <Card
           title="Tu suscripción"
         >
-          <div className="stack" style={{ gap: "var(--space-3)" }}>
-            <div className="row between">
-              <strong>{activeMembership ? (planTarifa?.name ?? "Tarifa vigente") : "Sin membresía"}</strong>
-              <Badge tone={activeMembership ? (activeMembership.status === "cancelling" ? "warning" : "success") : "neutral"}>
-                {activeMembership
-                  ? activeMembership.status === "cancelling"
-                    ? "Baja programada"
-                    : "Activa"
-                  : "Inactiva"}
-              </Badge>
+          {ms.loading && !ms.data ? (
+            <div className="stack" style={{ gap: "var(--space-3)" }}>
+              <div className="row between">
+                <Skeleton width="45%" height={18} />
+                <Skeleton width={68} height={20} rounded />
+              </div>
+              <Skeleton width="75%" height={14} />
+              <Skeleton width="100%" height={8} rounded />
+              <Skeleton width={190} height={36} style={{ borderRadius: "var(--radius-md)" }} />
             </div>
-            {activeMembership ? (
-              <>
+          ) : (
+            <div className="stack" style={{ gap: "var(--space-3)" }}>
+              <div className="row between">
+                <strong>{activeMembership ? (planTarifa?.name ?? "Tarifa vigente") : "Sin membresía"}</strong>
+                <Badge tone={activeMembership ? (activeMembership.status === "cancelling" ? "warning" : "success") : "neutral"}>
+                  {activeMembership
+                    ? activeMembership.status === "cancelling"
+                      ? "Baja programada"
+                      : "Activa"
+                    : "Inactiva"}
+                </Badge>
+              </div>
+              {activeMembership ? (
+                <>
+                  <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+                    Válida hasta el {dateFmt(activeMembership.end_date)} ({daysLeft(activeMembership.end_date)} días restantes).
+                  </p>
+                  {planTarifa && (
+                    <ProgressBar
+                      label="Periodo de membresía consumido"
+                      tone="info"
+                      value={planTarifa.duration_days - daysLeft(activeMembership.end_date)}
+                      max={planTarifa.duration_days}
+                    />
+                  )}
+                </>
+              ) : (
                 <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
-                  Válida hasta el {dateFmt(activeMembership.end_date)} ({daysLeft(activeMembership.end_date)} días restantes).
+                  Elige un plan de acceso o bonos para entrenar en el centro.
                 </p>
-                {planTarifa && (
-                  <ProgressBar
-                    label="Periodo de membresía consumido"
-                    tone="info"
-                    value={planTarifa.duration_days - daysLeft(activeMembership.end_date)}
-                    max={planTarifa.duration_days}
-                  />
-                )}
-              </>
-            ) : (
-              <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
-                Elige un plan de acceso o bonos para entrenar en el centro.
-              </p>
-            )}
-            <Link className="btn secondary" to="/profile?tab=subscription" style={{ alignSelf: "flex-start", marginTop: "var(--space-1)" }}>
-              Gestionar suscripción y pagos
-            </Link>
-          </div>
+              )}
+              <Link className="btn secondary" to="/profile?tab=subscription" style={{ alignSelf: "flex-start", marginTop: "var(--space-1)" }}>
+                Gestionar suscripción y pagos
+              </Link>
+            </div>
+          )}
         </Card>
       </div>}
     </>
@@ -373,11 +417,23 @@ export function MemberClasses({ embedded = false }: { embedded?: boolean }) {
   return (
     <>
       {!embedded && <PageHead title="Clases" subtitle={`Reserva tu plaza (hasta ${BOOKING_WINDOW_DAYS} días de antelación)`} />}
-      <Loading error={sched.error} loading={sched.loading} />
+      {sched.error && <Alert tone="danger">{sched.error}</Alert>}
       {act.error && <Alert tone="danger">{act.error}</Alert>}
-      {upcoming?.length === 0 && <p className="muted">No hay sesiones programadas en este momento.</p>}
+      {upcoming?.length === 0 && !sched.loading && <Card><p className="muted" style={{ margin: 0 }}>No hay sesiones programadas en este momento.</p></Card>}
       <div className="stack">
-        {upcoming?.map((s) => {
+        {sched.loading && !sched.data ? (
+          [0, 1, 2].map((i) => (
+            <Card key={i}>
+              <div className="row between" style={{ marginBottom: "var(--space-2)" }}>
+                <Skeleton width={160} height={20} />
+                <Skeleton width={76} height={20} rounded />
+              </div>
+              <Skeleton width={140} height={14} style={{ marginBottom: "var(--space-3)" }} />
+              <Skeleton width="100%" height={8} rounded style={{ marginBottom: "var(--space-3)" }} />
+              <Skeleton width={110} height={36} />
+            </Card>
+          ))
+        ) : upcoming?.map((s) => {
           const b = booking(s.id);
           const full = s.booked_count >= s.capacity;
           return (
@@ -442,7 +498,7 @@ export function MemberProfile() {
 
       {subTab === "account" && (
         <div className="stack" style={{ gap: "var(--space-4)" }}>
-          <Loading error={m.error} loading={m.loading} />
+          {m.error && <Alert tone="danger">{m.error}</Alert>}
           {showAssistant && (
             <Card title="Asistente de configuración guiada">
               <div className="row between" style={{ alignItems: "center" }}>
@@ -464,7 +520,10 @@ export function MemberProfile() {
             <div className="stack">
               <div><span className="muted">Nombre</span><p>{me?.first_name} {me?.last_name}</p></div>
               <div><span className="muted">Email</span><p>{me?.email}</p></div>
-              {m.data && <div><span className="muted">Socio desde</span><p>{dateFmt(m.data.joined_at)}</p></div>}
+              <div>
+                <span className="muted">Socio desde</span>
+                <p>{m.loading && !m.data ? <Skeleton width={96} height={16} /> : dateFmt(m.data?.joined_at ?? null)}</p>
+              </div>
               <div><span className="muted">Rol</span><p>Socio</p></div>
             </div>
           </Card>
@@ -488,7 +547,7 @@ export function MemberProfile() {
 
       {subTab === "sport" && (
         <div className="stack" style={{ gap: "var(--space-4)" }}>
-          <Loading error={sp.error} loading={sp.loading} />
+          {sp.error && <Alert tone="danger">{sp.error}</Alert>}
           <Card
             title="Perfil deportivo y objetivos"
             action={sp.data && !editingSport && (
@@ -497,7 +556,17 @@ export function MemberProfile() {
               </Button>
             )}
           >
-            {editingSport || !sp.data ? (
+            {sp.loading && !sp.data ? (
+              <div className="stack" style={{ gap: "var(--space-4)" }}>
+                <div className="grid kpis">
+                  <StatCard label="Objetivo" value="" loading tone="accent" />
+                  <StatCard label="Nivel" value="" loading />
+                  <StatCard label="Disponibilidad" value="" loading tone="info" />
+                  <StatCard label="Molestias" value="" loading />
+                </div>
+                <SkeletonLines lines={2} widths={["60%", "45%"]} />
+              </div>
+            ) : editingSport || !sp.data ? (
               <ProfileForm
                 base="/me"
                 profile={sp.data}

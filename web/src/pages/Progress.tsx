@@ -12,8 +12,8 @@ import {
   type WorkoutSummary,
 } from "../api";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, LineChart, BarChart, Modal, SegmentedNav, Select, Table, type SegmentItem } from "../ui";
-import { Loading, PageHead, dateFmt, dateTimeFmt, useAction } from "./common";
+import { Alert, Badge, Button, Card, LineChart, BarChart, Modal, SegmentedNav, Select, Skeleton, Table, type SegmentItem } from "../ui";
+import { PageHead, dateFmt, dateTimeFmt, useAction } from "./common";
 import { kg } from "../lib";
 import { BodyMeasurementsView, WellnessRecoveryView } from "./Body";
 
@@ -56,8 +56,21 @@ export function MuscleHeatmap({ base }: { base: string }) {
         </div>
       )}
     >
-      <Loading error={vol.error} loading={vol.loading} />
-      {d && (
+      {vol.error && <Alert tone="danger">{vol.error}</Alert>}
+      {vol.loading && !d ? (
+        <div className="stack" style={{ gap: "var(--space-3)" }}>
+          <Skeleton width="72%" height={14} />
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "var(--space-2)" }} aria-hidden="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} style={{ padding: "var(--space-2)", borderRadius: "var(--radius-md, 8px)", border: "1px solid var(--color-border)", display: "grid", gap: 6 }}>
+                <Skeleton width="65%" height={13} />
+                <Skeleton width="42%" height={18} />
+                <Skeleton width="55%" height={11} />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : d && (
         <div className="stack" style={{ gap: "var(--space-3)" }}>
           <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>
             {d.plan_name && d.mesocycle_week
@@ -173,14 +186,22 @@ export function ProgressPanel({ base, canResolve }: { base: string; canResolve: 
   return (
     <div className="stack">
       <h2>Recomendaciones</h2>
-      <Loading error={recs.error} loading={recs.loading} />
-      {recs.data?.length === 0 && <p className="muted">No hay recomendaciones pendientes. Termina una sesión para recibirlas.</p>}
+      {recs.error && <Alert tone="danger">{recs.error}</Alert>}
+      {recs.loading && !recs.data ? (
+        <Skeleton width="42%" height={18} />
+      ) : recs.data?.length === 0 ? (
+        <p className="muted">No hay recomendaciones pendientes. Termina una sesión para recibirlas.</p>
+      ) : null}
       <div className="grid two">{recs.data?.map((r) => <RecommendationCard key={r.id} r={r} canResolve={canResolve} onChange={recs.reload} />)}</div>
 
       <MuscleHeatmap base={base} />
 
       <h2>Evolución</h2>
-      {exercises.length === 0 ? <p className="muted">Aún no hay marcas registradas.</p> : (
+      {records.loading && !records.data ? (
+        <Card title={<Skeleton width={190} height={22} />} action={<Skeleton width={180} height={32} />}>
+          <Skeleton height={200} />
+        </Card>
+      ) : exercises.length === 0 ? <p className="muted">Aún no hay marcas registradas.</p> : (
         <Card
           title={`Evolución: ${selectedExerciseName}`}
           action={
@@ -200,7 +221,9 @@ export function ProgressPanel({ base, canResolve }: { base: string; canResolve: 
             </div>
           }
         >
-          {points.data && points.data.length > 1 ? (
+          {points.loading && !points.data ? (
+            <Skeleton height={200} />
+          ) : points.data && points.data.length > 1 ? (
             <LineChart
               label={`Evolución de ${exMetric === "1rm" ? "1RM estimado" : "volumen acumulado"} de ${selectedExerciseName}`}
               data={points.data.map((p) => ({
@@ -235,16 +258,16 @@ export function ProgressPanel({ base, canResolve }: { base: string; canResolve: 
         <AnalyzePlateauModal exerciseId={selected} onClose={() => setShowPlateauModal(false)} />
       )}
 
-      <Card title="Marcas personales" flush>{records.data && <Table rows={records.data} rowKey={(r) => r.exercise_id + r.kind} empty="Sin marcas todavía" columns={[
+      <Card title="Marcas personales" flush><Table loading={records.loading && !records.data} rows={records.data ?? []} rowKey={(r) => r.exercise_id + r.kind} empty="Sin marcas todavía" columns={[
         { header: "Ejercicio", cell: (r) => r.exercise_name }, { header: "Marca", cell: (r) => REC_KIND[r.kind] },
         { header: "Valor", numeric: true, cell: (r) => <span className="num">{r.kind === "max_reps" ? `${r.value} rep` : kg(r.value)}</span> },
-        { header: "Fecha", cell: (r) => dateFmt(r.achieved_at) }]} />}</Card>
+        { header: "Fecha", cell: (r) => dateFmt(r.achieved_at) }]} /></Card>
 
-      <Card title="Historial de sesiones" flush>{history.data && <Table rows={history.data} rowKey={(w) => w.id} empty="Aún no has entrenado" columns={[
+      <Card title="Historial de sesiones" flush><Table loading={history.loading && !history.data} rows={history.data ?? []} rowKey={(w) => w.id} empty="Aún no has entrenado" columns={[
         { header: "Fecha", cell: (w) => dateTimeFmt(w.started_at) }, { header: "Sesión", cell: (w) => w.session_name },
         { header: "Estado", cell: (w) => <Badge tone={w.status === "completed" ? "success" : w.status === "abandoned" ? "neutral" : "info"}>{w.status === "completed" ? "Completada" : w.status === "abandoned" ? "Abandonada" : "En curso"}</Badge> },
         { header: "Series", numeric: true, cell: (w) => <span className="num">{w.working_sets}</span> },
-        { header: "Volumen", numeric: true, cell: (w) => <span className="num">{Math.round(w.volume_kg)} kg</span> }]} />}</Card>
+        { header: "Volumen", numeric: true, cell: (w) => <span className="num">{Math.round(w.volume_kg)} kg</span> }]} /></Card>
     </div>
   );
 }

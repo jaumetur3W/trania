@@ -18,6 +18,28 @@
 .btn.lg { min-height: 56px; padding: 0 var(--space-5); font-size: 1.05rem; border-radius: var(--radius-lg); }
 .btn.icon { padding: 0; width: 40px; }
 
+/* ---------- Skeleton placeholders (evita saltos al cargar) ---------- */
+.skeleton {
+  display: block;
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-raised) 25%,
+    color-mix(in srgb, var(--color-border) 55%, var(--color-surface-raised)) 50%,
+    var(--color-surface-raised) 75%
+  );
+  background-size: 200% 100%;
+  border-radius: var(--radius-sm, 6px);
+  animation: skel-shimmer 1.4s ease-in-out infinite;
+}
+.skeleton-lines { display: grid; gap: var(--space-3); }
+@keyframes skel-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}
+
 /* ---------- Card / StatCard ---------- */
 .card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-5); min-width: 0; }
 .card.flush { padding: 0; overflow: hidden; }

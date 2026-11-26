@@ -11,6 +11,45 @@ export type { IconName } from "./Icon";
 
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(" ");
 
+/* ---------- Skeleton ---------- */
+export function Skeleton({
+  width = "100%",
+  height = 16,
+  rounded,
+  className,
+  style,
+}: {
+  width?: number | string;
+  height?: number | string;
+  rounded?: boolean;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx("skeleton", className)}
+      style={{
+        width,
+        height,
+        borderRadius: rounded ? 999 : undefined,
+        ...style,
+      }}
+    />
+  );
+}
+
+export function SkeletonLines({ lines = 3, widths }: { lines?: number; widths?: (number | string)[] }) {
+  const defaults = ["100%", "84%", "68%", "92%", "76%"];
+  return (
+    <div className="skeleton-lines" aria-hidden="true">
+      {Array.from({ length: lines }, (_, i) => (
+        <Skeleton key={i} width={widths?.[i] ?? defaults[i % defaults.length]} height={14} />
+      ))}
+    </div>
+  );
+}
+
 /* ---------- Button ---------- */
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm" | "md" | "lg"; icon?: IconName; busy?: boolean;
@@ -32,12 +71,12 @@ export function Card({ title, action, children, flush, className, style }: { tit
     </section>
   );
 }
-export function StatCard({ label, value, hint, icon, tone }: { label: string; value: ReactNode; hint?: ReactNode; icon?: IconName; tone?: "accent" | "info" }) {
+export function StatCard({ label, value, hint, icon, tone, loading }: { label: string; value: ReactNode; hint?: ReactNode; icon?: IconName; tone?: "accent" | "info"; loading?: boolean }) {
   return (
     <div className={cx("card", "stat", tone)}>
       <div className="label">{icon && <Icon name={icon} size={16} />}{label}</div>
-      <div className="value">{value}</div>
-      {hint && <div className="hint">{hint}</div>}
+      <div className="value">{loading ? <Skeleton width="58%" height="2rem" /> : value}</div>
+      {(loading || hint) && <div className="hint">{loading ? <Skeleton width="78%" height={12} /> : hint}</div>}
     </div>
   );
 }
@@ -67,7 +106,23 @@ export const Alert = ({ tone = "info", children }: { tone?: "info" | "warning" |
 
 /* ---------- Table ---------- */
 export interface Column<T> { header: string; cell: (row: T) => ReactNode; numeric?: boolean }
-export function Table<T>({ columns, rows, rowKey, empty = "Sin resultados" }: { columns: Column<T>[]; rows: T[]; rowKey: (r: T) => string; empty?: string }) {
+export function Table<T>({ columns, rows, rowKey, empty = "Sin resultados", loading = false, skeletonRows = 4 }: {
+  columns: Column<T>[]; rows: T[]; rowKey: (r: T) => string; empty?: string; loading?: boolean; skeletonRows?: number;
+}) {
+  if (loading && !rows.length) {
+    return (
+      <div className="table-wrap" aria-busy="true">
+        <table className="table">
+          <thead><tr>{columns.map((c) => <th key={c.header} className={c.numeric ? "num" : undefined}>{c.header}</th>)}</tr></thead>
+          <tbody>
+            {Array.from({ length: skeletonRows }, (_, i) => (
+              <tr key={i}>{columns.map((c, j) => <td key={c.header || j} className={c.numeric ? "num" : undefined}><Skeleton width={j === 0 ? "70%" : "55%"} height={14} /></td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
   if (!rows.length) return <div className="empty">{empty}</div>;
   return (
     <div className="table-wrap">

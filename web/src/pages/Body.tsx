@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 import { http } from "../api";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, Field, Input, LineChart, Select, StatCard, Table } from "../ui";
-import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
+import { Alert, Badge, Button, Card, Field, Input, LineChart, Select, Skeleton, SkeletonLines, StatCard, Table } from "../ui";
+import { FormBody, PageHead, dateFmt, useAction } from "./common";
 
 interface Measurement { id: string; measured_on: string; weight_kg: number | null; waist_cm: number | null; hip_cm: number | null; neck_cm: number | null; body_fat_pct: number | null }
 interface Summary {
@@ -115,17 +115,28 @@ export function BodyMeasurementsView() {
 
   return (
     <div className="stack" style={{ gap: "var(--space-4)" }}>
-      <Loading error={noProfile ? null : sum.error} loading={sum.loading} />
+      {!noProfile && sum.error && <Alert tone="danger">{sum.error}</Alert>}
       <Alert tone="info">{s?.disclaimer ?? "Son indicadores orientativos: no son un diagnóstico ni sustituyen a un profesional sanitario."}</Alert>
-      {s && (
-        <div className="grid kpis">
-          <StatCard tone="accent" icon="activity" label="Peso actual" value={s.latest?.weight_kg ? `${s.latest.weight_kg} kg` : "—"}
-            hint={s.weight_change_30d !== null && s.weight_change_30d !== undefined ? `${s.weight_change_30d > 0 ? "+" : ""}${s.weight_change_30d} kg en 30 días` : "Registra tu peso para ver la tendencia"} />
-          <StatCard icon="chart" label="IMC (orientativo)" value={s.bmi ?? "—"} hint={s.height_cm ? `Altura ${s.height_cm} cm` : "Añade tu altura en el perfil"} />
-          <StatCard tone="info" icon="chart" label="% graso estimado" value={s.est_body_fat_pct !== null && s.est_body_fat_pct !== undefined ? `${s.est_body_fat_pct} %` : "—"} hint="Estimación con cintura y cuello" />
-        </div>
-      )}
-      {s && <Card title="Tu tendencia corporal"><p>{s.goal_feedback}</p></Card>}
+      {!noProfile && (sum.loading && !s) ? (
+        <>
+          <div className="grid kpis">
+            <StatCard tone="accent" icon="activity" label="Peso actual" value="" loading />
+            <StatCard icon="chart" label="IMC (orientativo)" value="" loading />
+            <StatCard tone="info" icon="chart" label="% graso estimado" value="" loading />
+          </div>
+          <Card title="Tu tendencia corporal"><SkeletonLines lines={2} /></Card>
+        </>
+      ) : s ? (
+        <>
+          <div className="grid kpis">
+            <StatCard tone="accent" icon="activity" label="Peso actual" value={s.latest?.weight_kg ? `${s.latest.weight_kg} kg` : "—"}
+              hint={s.weight_change_30d !== null && s.weight_change_30d !== undefined ? `${s.weight_change_30d > 0 ? "+" : ""}${s.weight_change_30d} kg en 30 días` : "Registra tu peso para ver la tendencia"} />
+            <StatCard icon="chart" label="IMC (orientativo)" value={s.bmi ?? "—"} hint={s.height_cm ? `Altura ${s.height_cm} cm` : "Añade tu altura en el perfil"} />
+            <StatCard tone="info" icon="chart" label="% graso estimado" value={s.est_body_fat_pct !== null && s.est_body_fat_pct !== undefined ? `${s.est_body_fat_pct} %` : "—"} hint="Estimación con cintura y cuello" />
+          </div>
+          <Card title="Tu tendencia corporal"><p>{s.goal_feedback}</p></Card>
+        </>
+      ) : null}
 
       <Card
         title={metricTitle}
@@ -137,7 +148,9 @@ export function BodyMeasurementsView() {
           </div>
         }
       >
-        {chartPoints.length > 1 ? (
+        {list.loading && !list.data ? (
+          <Skeleton height={200} />
+        ) : chartPoints.length > 1 ? (
           <LineChart
             label={metricTitle}
             data={chartPoints}
@@ -161,16 +174,14 @@ export function BodyMeasurementsView() {
       {noProfile && <NeedsProfile />}
 
       <Card title="Historial de medidas corporales" flush>
-        {list.data && list.data.length === 0 ? <p className="muted" style={{ padding: "var(--space-4)" }}>Todavía no has registrado medidas.</p> : list.data && (
-          <Table rows={list.data} rowKey={(m) => m.id} columns={[
-            { header: "Fecha", cell: (m) => dateFmt(m.measured_on) },
-            { header: "Peso", cell: (m) => m.weight_kg !== null && m.weight_kg !== undefined ? `${m.weight_kg} kg` : "—" },
-            { header: "Cintura", cell: (m) => m.waist_cm !== null && m.waist_cm !== undefined ? `${m.waist_cm} cm` : "—" },
-            { header: "Cadera", cell: (m) => m.hip_cm !== null && m.hip_cm !== undefined ? `${m.hip_cm} cm` : "—" },
-            { header: "Cuello", cell: (m) => m.neck_cm !== null && m.neck_cm !== undefined ? `${m.neck_cm} cm` : "—" },
-            { header: "% Graso", cell: (m) => m.body_fat_pct !== null && m.body_fat_pct !== undefined ? `${m.body_fat_pct} %` : "—" },
-          ]} />
-        )}
+        <Table loading={list.loading && !list.data} rows={list.data ?? []} empty="Todavía no has registrado medidas." rowKey={(m) => m.id} columns={[
+          { header: "Fecha", cell: (m) => dateFmt(m.measured_on) },
+          { header: "Peso", cell: (m) => m.weight_kg !== null && m.weight_kg !== undefined ? `${m.weight_kg} kg` : "—" },
+          { header: "Cintura", cell: (m) => m.waist_cm !== null && m.waist_cm !== undefined ? `${m.waist_cm} cm` : "—" },
+          { header: "Cadera", cell: (m) => m.hip_cm !== null && m.hip_cm !== undefined ? `${m.hip_cm} cm` : "—" },
+          { header: "Cuello", cell: (m) => m.neck_cm !== null && m.neck_cm !== undefined ? `${m.neck_cm} cm` : "—" },
+          { header: "% Graso", cell: (m) => m.body_fat_pct !== null && m.body_fat_pct !== undefined ? `${m.body_fat_pct} %` : "—" },
+        ]} />
       </Card>
     </div>
   );
@@ -233,8 +244,10 @@ export function WellnessRecoveryView() {
       </Card>
 
       <Card title="Adaptación física y estado de fatiga">
-        <Loading error={adapt.error} loading={adapt.loading} />
-        {adapt.data && (
+        {adapt.error && <Alert tone="danger">{adapt.error}</Alert>}
+        {adapt.loading && !adapt.data ? (
+          <SkeletonLines lines={3} widths={["45%", "90%", "78%"]} />
+        ) : adapt.data ? (
           <div className="stack">
             <div className="row">
               <strong>{STATUS[adapt.data.status] ?? adapt.data.status}</strong>
@@ -243,7 +256,7 @@ export function WellnessRecoveryView() {
             {adapt.data.reasons.length > 0 && <ul>{adapt.data.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
             <ul>{adapt.data.suggestions.map((r) => <li key={r}>{r}</li>)}</ul>
           </div>
-        )}
+        ) : null}
       </Card>
     </div>
   );

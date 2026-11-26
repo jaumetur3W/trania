@@ -3,7 +3,7 @@ import { http, type Exercise } from "../api";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
 import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Table } from "../ui";
-import { FormBody, Loading, PageHead, useAction } from "./common";
+import { FormBody, PageHead, useAction } from "./common";
 import { DIFFICULTY, EQUIPMENT, JOINTS, MUSCLE, MUSCLE_LABEL, label } from "./labels";
 
 function Detail({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
@@ -66,14 +66,14 @@ export function ExerciseCatalogView({ showHeader = false }: { showHeader?: boole
           <Field label="Material"><Select value={equipment} onChange={(e) => setEquipment(e.target.value)}><option value="">Cualquier material</option>{Object.entries(EQUIPMENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
           <Field label="Dificultad"><Select value={diff} onChange={(e) => setDiff(e.target.value)}><option value="">Todas</option>{Object.entries(DIFFICULTY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
         </div>
-        <Loading error={error} loading={loading} />
-        {data && <Table rows={data} rowKey={(e) => e.id} empty="Sin ejercicios con esos filtros" columns={[
+        {error && <div style={{ padding: "0 var(--space-4) var(--space-3)" }}><Alert tone="danger">{error}</Alert></div>}
+        <Table loading={loading && !data} skeletonRows={6} rows={data ?? []} rowKey={(e) => e.id} empty="Sin ejercicios con esos filtros" columns={[
           { header: "Ejercicio", cell: (e) => <button className="btn ghost sm" onClick={() => setOpen(e)}><strong>{e.name}</strong></button> },
           { header: "Músculo", cell: (e) => label(MUSCLE_LABEL, e.primary_muscle) },
           { header: "Material", cell: (e) => e.equipment.map((x) => label(EQUIPMENT, x)).join(" · ") },
           { header: "Nivel", cell: (e) => <Badge tone={e.difficulty === 1 ? "success" : e.difficulty === 2 ? "info" : "warning"}>{DIFFICULTY[e.difficulty]}</Badge> },
           { header: "Origen", cell: (e) => (e.gym_id ? <Badge tone="primary">Propio</Badge> : <span className="muted">TranIA</span>) },
-        ]} />}
+        ]} />
       </Card>
       {open && <Detail ex={open} onClose={() => setOpen(null)} />}
     </>
@@ -97,14 +97,14 @@ export default function Exercises() {
           <Field label="Material"><Select value={equipment} onChange={(e) => setEquipment(e.target.value)}><option value="">Cualquiera</option>{Object.entries(EQUIPMENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
           <Field label="Dificultad máx."><Select value={diff} onChange={(e) => setDiff(e.target.value)}><option value="">Cualquiera</option>{Object.entries(DIFFICULTY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
         </div>
-        <Loading error={error} loading={loading} />
-        {data && <Table rows={data} rowKey={(e) => e.id} empty="Sin ejercicios con esos filtros" columns={[
+        {error && <div style={{ padding: "0 var(--space-4) var(--space-3)" }}><Alert tone="danger">{error}</Alert></div>}
+        <Table loading={loading && !data} skeletonRows={6} rows={data ?? []} rowKey={(e) => e.id} empty="Sin ejercicios con esos filtros" columns={[
           { header: "Ejercicio", cell: (e) => <button className="btn ghost sm" onClick={() => setOpen(e)}><strong>{e.name}</strong></button> },
           { header: "Músculo", cell: (e) => label(MUSCLE_LABEL, e.primary_muscle) },
           { header: "Material", cell: (e) => e.equipment.map((x) => label(EQUIPMENT, x)).join(" · ") },
           { header: "Nivel", cell: (e) => <Badge tone={e.difficulty === 1 ? "success" : e.difficulty === 2 ? "info" : "warning"}>{DIFFICULTY[e.difficulty]}</Badge> },
           { header: "Origen", cell: (e) => (e.gym_id ? <Badge tone="primary">Propio</Badge> : <span className="muted">TranIA</span>) },
-        ]} />}
+        ]} />
       </Card>
       {open && <Detail ex={open} onClose={() => setOpen(null)} />}
       {adding && <ExerciseForm onDone={reload} onClose={() => setAdding(false)} />}

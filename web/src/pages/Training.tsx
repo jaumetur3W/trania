@@ -14,7 +14,7 @@ import {
   type WorkoutPlan,
 } from "../api";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, Field, Input, Modal, ProgressBar, SegmentedNav, Select, StatCard, Textarea, WorkoutCard, type SegmentItem } from "../ui";
+import { Alert, Badge, Button, Card, Field, Input, Modal, ProgressBar, SegmentedNav, Select, Skeleton, SkeletonLines, StatCard, Textarea, WorkoutCard, type SegmentItem } from "../ui";
 import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
 import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE_LABEL, ROLE, label } from "./labels";
 import { ProgressPanel } from "./Progress";
@@ -431,7 +431,30 @@ export function MyTraining() {
 
       {subTab === "routine" && (
         <>
-          {t.profile.loading ? <p className="muted">Cargando…</p> : (editing || t.noProfile) ? (
+          {t.profile.loading && !t.profile.data ? (
+            <div className="stack" style={{ gap: "var(--space-4)" }}>
+              <Card className="workout">
+                <div className="row between" style={{ alignItems: "center", gap: "var(--space-3)" }}>
+                  <div className="stack" style={{ flex: 1, gap: "var(--space-2)" }}>
+                    <Skeleton width={200} height={22} />
+                    <Skeleton width={150} height={14} />
+                  </div>
+                  <Skeleton width={156} height={48} style={{ borderRadius: "var(--radius-lg)" }} />
+                </div>
+              </Card>
+              <div className="row">
+                <Skeleton width={185} height={40} style={{ borderRadius: "var(--radius-md)" }} />
+                <Skeleton width={195} height={40} style={{ borderRadius: "var(--radius-md)" }} />
+              </div>
+              <div className="grid two">
+                {[0, 1].map((i) => (
+                  <Card key={i} title={<Skeleton width={150} height={20} />}>
+                    <SkeletonLines lines={4} />
+                  </Card>
+                ))}
+              </div>
+            </div>
+          ) : (editing || t.noProfile) ? (
             <Card title={t.noProfile ? "Cuéntanos sobre ti" : "Editar perfil"}><ProfileForm base="/me" profile={t.profile.data} onSaved={() => { setEditing(false); t.profile.reload(); }} /></Card>
           ) : t.profile.error ? <Alert tone="danger">{t.profile.error}</Alert> : (
             <>
@@ -444,8 +467,19 @@ export function MyTraining() {
                 <Button variant="secondary" icon="edit" onClick={() => setEditing(true)}>Editar perfil deportivo</Button>
               </div>
               {t.act.error && <Alert tone="danger">{t.act.error}</Alert>}
-              {plan && <PlanView plan={plan} onStart={start} onChanged={t.full.reload} />}
-              {!plan && !t.plans.loading && <Alert tone="info">Aún no tienes rutina. Genera la primera con el botón de arriba.</Alert>}
+              {!plan && (t.plans.loading || t.full.loading) ? (
+                <div className="grid two">
+                  {[0, 1].map((i) => (
+                    <Card key={i} title={<Skeleton width={150} height={20} />}>
+                      <SkeletonLines lines={4} />
+                    </Card>
+                  ))}
+                </div>
+              ) : plan ? (
+                <PlanView plan={plan} onStart={start} onChanged={t.full.reload} />
+              ) : (
+                <Alert tone="info">Aún no tienes rutina. Genera la primera con el botón de arriba.</Alert>
+              )}
             </>
           )}
         </>

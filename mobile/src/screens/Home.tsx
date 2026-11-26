@@ -14,6 +14,8 @@ import {
   Muted,
   ProgressBar,
   QrCode,
+  Skeleton,
+  SkeletonLines,
   StatCard,
   type IconName,
 } from "../ui";
@@ -151,7 +153,17 @@ export function HomeScreen() {
         </Card>
       ) : activePlan ? (
         (Boolean(activePlanId) && !fullPlan.data && !fullPlan.error) || (history.loading && !history.data) ? (
-          <Loading />
+          <View style={{ gap: space[2] }}>
+            <Card title={<Skeleton width={175} height={20} />} action={<Skeleton width={76} height={20} />}>
+              <View style={{ gap: space[2] }}>
+                <Skeleton width={96} height={20} r={999} />
+                <Skeleton width="62%" height={20} />
+                <Skeleton width="48%" height={14} />
+                <Skeleton width="100%" height={48} r={radius.md} />
+              </View>
+            </Card>
+            <Skeleton width="100%" height={48} r={radius.md} />
+          </View>
         ) : pick ? (
           <View style={{ gap: space[2] }}>
             <Card
@@ -240,7 +252,16 @@ export function HomeScreen() {
       {/* 3. ESTADO DE MEMBRESÍA (solo con gimnasio) */}
       {!personal && (<>
       {ms.loading && !ms.data ? (
-        <Loading />
+        <>
+          <View style={s.row}>
+            <StatCard tone="accent" icon="award" label="Membresía" value="" loading />
+            <StatCard tone="info" icon="clock" label="Días restantes" value="" loading />
+          </View>
+          <Card title="Tu periodo de abono">
+            <Skeleton width="100%" height={8} r={radius.pill} />
+            <Skeleton width="55%" height={14} />
+          </Card>
+        </>
       ) : cur ? (
         <>
           <View style={s.row}>
@@ -306,7 +327,10 @@ export function HomeScreen() {
       {!noGym && (
       <Card title="Tu código de acceso">
         {qr.loading && !qr.data ? (
-          <Loading />
+          <View style={{ alignItems: "center", gap: space[3] }}>
+            <Skeleton width={214} height={214} r={radius.md} />
+            <SkeletonLines lines={2} widths={["82%", "64%"]} />
+          </View>
         ) : qr.error ? (
           <Alert tone="danger">{qr.error}</Alert>
         ) : (
@@ -330,7 +354,7 @@ export function HomeScreen() {
         }
       >
         {bookings.loading && !bookings.data ? (
-          <Loading />
+          <SkeletonLines lines={2} widths={["75%", "55%"]} />
         ) : rows.length === 0 ? (
           <Empty icon="calendar">
             Aún no tienes reservas activas. Encuentra y reserva clases en la pestaña Entrenar.
