@@ -93,5 +93,5 @@ La app móvil **no se ha probado nunca en un dispositivo ni emulador**: solo con
 
 1. Edita `web/src/legal/entity.ts`: `ENTITY` (titular y contactos), `SUBPROCESSORS` (proveedores reales), `DPO` (si hay) y, si procede, `EXTRA_SECURITY_MEASURES` (solo medidas que de verdad apliques).
 2. Comprueba la web en `/terminos`, `/privacidad`, `/seguridad-datos` y `/encargo-tratamiento`: el aviso de «Borrador» desaparece cuando no queda ningún marcador.
-3. Revisión jurídica. Si cambias el contenido, sube `LEGAL_VERSION` y `LEGAL_DATE_LABEL` y la misma versión en `mobile/src/lib/legal.ts` y `backend/app/core/legal.py` (un test de la web comprueba que las tres coinciden).
+3. Revisión jurídica. Si cambias el contenido, sube `LEGAL_VERSION` y `LEGAL_DATE_LABEL` y la misma versión en `mobile/src/lib/legal.ts` y `backend/app/core/legal.py` (un test del backend comprueba que las tres coinciden).
 4. Los textos solo afirman medidas de seguridad que están implementadas; si implementas más (copias cifradas, 2FA…), añádelas.

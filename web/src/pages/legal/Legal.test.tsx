@@ -3,7 +3,6 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import backendLegal from "../../../../backend/app/core/legal.py?raw";
-import mobileLegal from "../../../../mobile/src/lib/legal.ts?raw";
 import { ENTITY, ENTITY_COMPLETE, LEGAL_PAGES, LEGAL_VERSION, SUBPROCESSORS } from "../../legal/entity";
 import { LEGAL_ROUTES } from "./index";
 
@@ -40,9 +39,8 @@ describe("documentos legales públicos", () => {
     expect(container.textContent).toContain(ENTITY.name);
   });
 
-  it("la versión de los textos es la misma en la web, el móvil y el servidor (se guarda con cada aceptación)", () => {
+  it("la versión de los textos coincide con la del servidor (se guarda con cada aceptación)", () => {
     expect(backendLegal).toContain(`LEGAL_VERSION = "${LEGAL_VERSION}"`);
-    expect(mobileLegal).toContain(`LEGAL_VERSION = "${LEGAL_VERSION}"`);
   });
 });
 

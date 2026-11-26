@@ -1,4 +1,7 @@
 """Alta con aceptación de términos y política de privacidad (fecha y versión guardadas)."""
+import re
+from pathlib import Path
+
 from sqlalchemy import select
 
 from app.core.legal import LEGAL_VERSION
@@ -40,3 +43,12 @@ def test_activar_una_invitacion_tambien_exige_aceptarlos(client, make_gym, make_
     assert r.status_code == 200, r.text
     db.refresh(u)
     assert u.terms_accepted_at is not None and u.terms_version == LEGAL_VERSION
+
+
+def test_la_version_de_los_textos_es_la_misma_en_servidor_web_y_movil():
+    """Se guarda con cada aceptación: si web o móvil se quedan con otra versión, se guardaría una aceptación equivocada."""
+    root = Path(__file__).resolve().parents[2]
+    for rel in ("web/src/legal/entity.ts", "mobile/src/lib/legal.ts"):
+        text = (root / rel).read_text(encoding="utf-8")
+        found = re.search(r'LEGAL_VERSION\s*=\s*"([^"]+)"', text)
+        assert found and found.group(1) == LEGAL_VERSION, f"{rel}: {found and found.group(1)} != {LEGAL_VERSION}"
