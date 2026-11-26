@@ -49,5 +49,5 @@ export function LoginScreen({ notice }: { notice?: string }) {
 }
 const s = StyleSheet.create({
   c: { flexGrow: 1, justifyContent: "center", padding: space[4], gap: space[5] },
-  brand: { color: color["text-primary"], fontFamily: fontFamily.heading, fontSize: 44 },
+  brand: { color: color["text-primary"], fontFamily: fontFamily.display, fontSize: 44 },
 });

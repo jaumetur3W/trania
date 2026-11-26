@@ -2,8 +2,9 @@
 import uuid
 
 from sqlalchemy import select
+from trania_engines.timing import estimate_minutes
 
-from app.models import SetLog, WorkoutExercise
+from app.models import SetLog, WorkoutExercise, WorkoutSession
 from tests.test_personal import register
 from tests.test_tracking import PROFILE
 
@@ -44,7 +45,7 @@ def test_cambia_series_repeticiones_y_dia(client, auth):
     assert got["exercises"][0]["role"] == s["exercises"][0]["role"] and got["exercises"][0]["rest_seconds"] == s["exercises"][0]["rest_seconds"]
 
 
-def test_quitar_reordenar_y_anadir_recalcula_duracion_y_series_semanales(client, auth):
+def test_quitar_reordenar_y_anadir_recalcula_duracion_y_series_semanales(client, auth, db):
     _, h = register(client, auth)
     plan = _plan(client, h)
     s = plan["sessions"][0]
@@ -60,9 +61,12 @@ def test_quitar_reordenar_y_anadir_recalcula_duracion_y_series_semanales(client,
     assert [e["position"] for e in got["exercises"]] == list(range(1, len(names) + 1))
     assert got["exercises"][-1]["role"] == "accessory"                                  # el añadido es accesorio
     assert got["exercises"][-1]["rest_seconds"] % 15 == 0 and 45 <= got["exercises"][-1]["rest_seconds"] <= 240
-    # duración y músculos recalculados; las series semanales incluyen el músculo del ejercicio añadido
-    assert got["est_minutes"] % 5 == 0 and got["est_minutes"] != s["est_minutes"]
-    assert new["primary_muscle"] in got["focus"]
+    # duración y músculos recalculados y GUARDADOS (no solo mostrados): coinciden con la fórmula sobre los ejercicios nuevos
+    stored = db.get(WorkoutSession, uuid.UUID(s["id"]))
+    db.refresh(stored)
+    assert stored.est_minutes == estimate_minutes((e["sets"], e["reps_min"], e["reps_max"], e["rest_seconds"]) for e in got["exercises"])
+    assert stored.est_minutes % 5 == 0 and got["est_minutes"] == stored.est_minutes
+    assert new["primary_muscle"] in got["focus"] and new["primary_muscle"] in stored.focus
     assert body["weekly_sets"][new["primary_muscle"]] >= 4
     assert sum(body["weekly_sets"].values()) != sum(plan["weekly_sets"].values())
 

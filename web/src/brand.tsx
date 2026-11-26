@@ -78,13 +78,13 @@ export function applyBrandToCssVars(b: Branding) {
   const logoH = logoSize === "sm" ? "28px" : logoSize === "lg" ? "52px" : "38px";
   root.style.setProperty("--brand-logo-height", logoH);
 
-  const fontFam = extra.font_family || "space_grotesk";
+  const fontFam = extra.font_family || "archivo";   // «space_grotesk» (valor guardado antes) equivale al por defecto
   if (fontFam === "inter") {
     root.style.setProperty("--font-heading", "'Inter Variable', 'Inter', system-ui, sans-serif");
   } else if (fontFam === "system") {
     root.style.setProperty("--font-heading", "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif");
   } else {
-    root.style.setProperty("--font-heading", "'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif");
+    root.style.setProperty("--font-heading", "'Archivo Variable', 'Archivo', system-ui, sans-serif");
   }
 }
 

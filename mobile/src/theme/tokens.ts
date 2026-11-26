@@ -29,4 +29,4 @@ export const space = {
   "6": 32,
   "7": 48
 } as const;
-export const font = { heading: "SpaceGrotesk", body: "Inter" } as const;
+export const font = { heading: "Archivo", body: "Inter" } as const;

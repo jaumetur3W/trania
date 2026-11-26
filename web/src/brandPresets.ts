@@ -20,7 +20,7 @@ export interface BrandPreset {
   styles: {
     border_radius: "sharp" | "rounded" | "pill";
     logo_size: "sm" | "md" | "lg";
-    font_family: "space_grotesk" | "inter" | "system";
+    font_family: "archivo" | "inter" | "system";
     button_style: "solid" | "rounded" | "pill";
   };
 }
@@ -48,7 +48,7 @@ export const BRAND_PRESETS: BrandPreset[] = [
     styles: {
       border_radius: "rounded",
       logo_size: "md",
-      font_family: "space_grotesk",
+      font_family: "archivo",
       button_style: "rounded",
     },
   },
@@ -74,7 +74,7 @@ export const BRAND_PRESETS: BrandPreset[] = [
     styles: {
       border_radius: "rounded",
       logo_size: "md",
-      font_family: "space_grotesk",
+      font_family: "archivo",
       button_style: "rounded",
     },
   },
@@ -100,7 +100,7 @@ export const BRAND_PRESETS: BrandPreset[] = [
     styles: {
       border_radius: "sharp",
       logo_size: "md",
-      font_family: "space_grotesk",
+      font_family: "archivo",
       button_style: "solid",
     },
   },
@@ -152,7 +152,7 @@ export const BRAND_PRESETS: BrandPreset[] = [
     styles: {
       border_radius: "sharp",
       logo_size: "lg",
-      font_family: "space_grotesk",
+      font_family: "archivo",
       button_style: "solid",
     },
   },
@@ -178,7 +178,7 @@ export const BRAND_PRESETS: BrandPreset[] = [
     styles: {
       border_radius: "rounded",
       logo_size: "md",
-      font_family: "space_grotesk",
+      font_family: "archivo",
       button_style: "rounded",
     },
   },

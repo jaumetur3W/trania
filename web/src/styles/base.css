@@ -1,4 +1,4 @@
-@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/archivo";
 @import "@fontsource-variable/inter";
 @import "./tokens.css";
 
@@ -12,7 +12,7 @@ body {
   overflow-x: hidden;
   overflow-x: clip;
 }
-h1, h2, h3, h4 { font-family: var(--font-heading); letter-spacing: -0.01em; margin: 0; line-height: 1.2; min-width: 0; }
+h1, h2, h3, h4 { font-family: var(--font-heading); font-weight: 800; letter-spacing: -0.01em; margin: 0; line-height: 1.2; min-width: 0; }
 h1 { font-size: 1.75rem; } h2 { font-size: 1.25rem; } h3 { font-size: 1.05rem; }
 p { margin: 0; min-width: 0; }
 a { color: var(--color-secondary); }
@@ -20,7 +20,7 @@ code { font-family: ui-monospace, monospace; font-size: .85em; color: var(--colo
 :focus-visible { outline: 2px solid var(--color-secondary); outline-offset: 2px; }
 .muted { color: var(--color-text-secondary); }
 .pack-saving { color: var(--color-success, #16804a); font-weight: 600; }
-.num { font-family: var(--font-heading); font-variant-numeric: tabular-nums; font-weight: 600; }
+.num { font-family: var(--font-heading); font-variant-numeric: tabular-nums; font-weight: 700; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .stack { display: grid; gap: var(--space-4); min-width: 0; }
 .row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; min-width: 0; }

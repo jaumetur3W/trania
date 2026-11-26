@@ -518,11 +518,11 @@ export default function Customization() {
                 </label>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
                   {[
-                    { id: "space_grotesk", label: "Space Grotesk", desc: "Atlética y tech" },
+                    { id: "archivo", label: "Archivo", desc: "Potente y deportiva" },
                     { id: "inter", label: "Inter", desc: "Corporativa limpia" },
                     { id: "system", label: "Sistema Nativo", desc: "Directo del SO" },
                   ].map((opt) => {
-                    const sel = (form.extra_settings?.font_family || "space_grotesk") === opt.id;
+                    const sel = (form.extra_settings?.font_family === "space_grotesk" ? "archivo" : form.extra_settings?.font_family || "archivo") === opt.id;
                     return (
                       <button
                         key={opt.id}
@@ -649,7 +649,7 @@ export default function Customization() {
                   ? "'Inter Variable', 'Inter', sans-serif"
                   : form.extra_settings?.font_family === "system"
                   ? "system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
-                  : "'Space Grotesk Variable', 'Space Grotesk', sans-serif";
+                  : "'Archivo Variable', 'Archivo', sans-serif";
 
               return (
                 <div

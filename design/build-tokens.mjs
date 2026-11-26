@@ -24,7 +24,7 @@ const ts = `// GENERADO por design/build-tokens.mjs — no editar a mano
 export const color = ${JSON.stringify(t.color, null, 2)} as const;
 export const radius = ${JSON.stringify(t.radius, null, 2)} as const;
 export const space = ${JSON.stringify(t.space, null, 2)} as const;
-export const font = { heading: "SpaceGrotesk", body: "Inter" } as const;
+export const font = { heading: "Archivo", body: "Inter" } as const;
 `;
 writeFileSync(join(root, "mobile/src/theme/tokens.ts"), ts);
 console.log("tokens generados");
