@@ -99,38 +99,32 @@ export function MemberHome() {
     }
   };
 
+  const subtitle = currentWorkout.data
+    ? "Tienes una sesión iniciada lista para continuar"
+    : nextSession
+    ? (next?.trainedToday ? "Ya entrenaste hoy · siguiente sesión lista" : "Tu sesión de hoy está lista")
+    : "Tu resumen de entrenamiento y progreso";
+
+  const quickItems = personal
+    ? [
+        { to: "/training", icon: "dumbbell" as const, title: "Mi rutina", sub: "Plan y sesiones" },
+        { to: "/progress?tab=body", icon: "activity" as const, title: "Medidas", sub: "Peso y perímetros" },
+        { to: "/progress?tab=recovery", icon: "sparkles" as const, title: "Recuperación", sub: "Check-in diario" },
+        { to: "/training?tab=catalog", icon: "chart" as const, title: "Ejercicios", sub: "Técnica y catálogo" },
+      ]
+    : [
+        { to: "/training?tab=classes", icon: "calendar" as const, title: "Clases", sub: "Reservar plaza" },
+        { to: "/progress?tab=body", icon: "activity" as const, title: "Medidas", sub: "Peso y perímetros" },
+        { to: "/progress?tab=recovery", icon: "sparkles" as const, title: "Recuperación", sub: "Check-in diario" },
+        { to: "/training?tab=catalog", icon: "dumbbell" as const, title: "Ejercicios", sub: "Técnica y catálogo" },
+      ];
+
   return (
     <>
       <PageHead
         title={`Hola, ${me?.first_name}`}
-        subtitle="Tu entrenamiento y progreso hoy"
-        action={
-          <div className="row" style={{ gap: "var(--space-2)" }}>
-            <Link className="btn secondary" to="/progress?tab=body">Registrar medidas</Link>
-            <Link className="btn primary" to="/training">Ir a entrenar</Link>
-          </div>
-        }
+        subtitle={subtitle}
       />
-
-      {/* --- ACCESOS RÁPIDOS A LAS 4 ÁREAS PRINCIPALES --- */}
-      <div className="quick-grid" aria-label="Accesos directos del socio">
-        <Link to="/training" className="quick-card">
-          <div className="quick-icon-wrap"><Icon name="dumbbell" size={18} /></div>
-          <span className="quick-title">Entrenar</span>
-        </Link>
-        <Link to="/progress" className="quick-card">
-          <div className="quick-icon-wrap"><Icon name="activity" size={18} /></div>
-          <span className="quick-title">Progreso</span>
-        </Link>
-        <Link to="/progress" className="quick-card">
-          <div className="quick-icon-wrap"><Icon name="sparkles" size={18} /></div>
-          <span className="quick-title">Mi análisis</span>
-        </Link>
-        <Link to="/profile" className="quick-card">
-          <div className="quick-icon-wrap"><Icon name="user" size={18} /></div>
-          <span className="quick-title">Mi Perfil</span>
-        </Link>
-      </div>
 
       <Loading error={ms.error} loading={ms.loading} />
 
@@ -149,7 +143,7 @@ export function MemberHome() {
 
       {/* --- PRIORIDAD 1: RUTINA DE HOY / SESIÓN ACTIVA --- */}
       {currentWorkout.data ? (
-        <Card>
+        <Card className="hero-workout-card">
           <div className="row between" style={{ alignItems: "center", flexWrap: "wrap", gap: "var(--space-3)" }}>
             <div>
               <Badge tone="primary">En curso</Badge>
@@ -163,8 +157,9 @@ export function MemberHome() {
         </Card>
       ) : nextSession ? (
         <Card
+          className="hero-workout-card"
           title={next?.trainedToday ? "Tu siguiente sesión" : "Tu entrenamiento de hoy"}
-          action={<Link className="btn ghost" to="/training">Ver rutina completa</Link>}
+          action={<Link className="btn ghost sm" to="/training">Ver rutina completa</Link>}
         >
           <div className="row between" style={{ alignItems: "center", marginBottom: "var(--space-3)", flexWrap: "wrap", gap: "var(--space-3)" }}>
             <div>
@@ -189,11 +184,12 @@ export function MemberHome() {
         </Card>
       ) : activePlanId ? (
         // Hay rutina activa pero no se pudo leer (o aún carga): no decir que no existe
-        <Card title="Tu entrenamiento de hoy" action={<Link className="btn ghost" to="/training">Ver rutina</Link>}>
+        <Card title="Tu entrenamiento de hoy" action={<Link className="btn ghost sm" to="/training">Ver rutina</Link>}>
           <Loading error={fullPlan.error} loading={fullPlan.loading} />
         </Card>
       ) : (
         <Card
+          className="hero-workout-card"
           title="Tu entrenamiento de hoy"
           action={<Link className="btn primary" to="/training">Configurar rutina</Link>}
         >
@@ -202,6 +198,17 @@ export function MemberHome() {
           </p>
         </Card>
       )}
+
+      {/* --- ACCESOS DIRECTOS ÚNICOS (SIN DUPLICADOS) --- */}
+      <div className="quick-grid" aria-label="Accesos directos del socio">
+        {quickItems.map((item) => (
+          <Link key={item.to} to={item.to} className="quick-card">
+            <div className="quick-icon-wrap"><Icon name={item.icon} size={18} /></div>
+            <span className="quick-title">{item.title}</span>
+            <span className="quick-sub">{item.sub}</span>
+          </Link>
+        ))}
+      </div>
 
       {/* --- PRIORIDAD 2: ESTADÍSTICAS Y SEGUIMIENTO DE PESO --- */}
       <div className="grid kpis">
@@ -294,7 +301,6 @@ export function MemberHome() {
 
         <Card
           title="Tu suscripción"
-          action={<Link className="btn ghost" to="/profile?tab=subscription">Ver detalles</Link>}
         >
           <div className="stack" style={{ gap: "var(--space-3)" }}>
             <div className="row between">
@@ -382,12 +388,9 @@ const PROFILE_TABS: SegmentItem<ProfileSubTab>[] = [
 export function MemberProfile() {
   const { me, refreshMe, logout } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initial = searchParams.get("tab") as ProfileSubTab;
-  const [subTab, setSubTab] = useState<ProfileSubTab>(
-    initial === "subscription" || initial === "sport" ? initial : "account"
-  );
+  const rawTab = searchParams.get("tab");
+  const subTab: ProfileSubTab = rawTab === "subscription" || rawTab === "sport" ? rawTab : "account";
   const handleTabChange = (t: ProfileSubTab) => {
-    setSubTab(t);
     setSearchParams(t === "account" ? {} : { tab: t }, { replace: true });
   };
 

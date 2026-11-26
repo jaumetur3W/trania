@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { http, type Exercise, type ExerciseLog, type LoggedSet, type WorkoutLogData } from "../api";
 import { useApi } from "../hooks";
 import { Alert, Badge, Button, Card, Field, Input, Modal } from "../ui";
-import { defaultWeight, kg, mmss, useCountdown } from "../lib";
+import { defaultWeight, kg, mmss, REST_PRESETS, restSecondsFor, useCountdown, useRestPrefs, type RestPrefs } from "../lib";
 import { Loading, PageHead, useAction } from "./common";
 import { RecommendationCard } from "./Progress";
 import { MUSCLE } from "./labels";
@@ -28,7 +28,7 @@ function SubstituteModal({ el, logId, onDone, onClose }: { el: ExerciseLog; logI
 type Draft = { key: number; weight: string; reps: string; rir: number; warm: boolean };
 
 /** Tabla de series compacta (como Hevy/Symmetry): cada fila se rellena y se confirma con ✓. Tocar el nº de serie la marca como calentamiento. */
-function ExerciseCard({ el, logId, onChange, onLogged }: { el: ExerciseLog; logId: string; onChange: () => void; onLogged: (rest: number) => void }) {
+function ExerciseCard({ el, logId, onChange, onLogged }: { el: ExerciseLog; logId: string; onChange: () => void; onLogged: (el: ExerciseLog, warm: boolean) => void }) {
   const lastTop = el.last_session ? Math.max(0, ...el.last_session.sets.map((s) => s.weight_kg)) : null;
   const workDone = el.sets.filter((s) => !s.is_warmup).length;
   const prevWork = (el.last_session?.sets ?? []);
@@ -50,7 +50,7 @@ function ExerciseCard({ el, logId, onChange, onLogged }: { el: ExerciseLog; logI
     if (ok && created) {
       setDrafts((all) => all.filter((x) => x.key !== d.key));
       setFlash((created as LoggedSet).new_records);
-      onLogged(d.warm ? Math.min(el.rest_seconds, 60) : el.rest_seconds);
+      onLogged(el, d.warm);
       onChange();
     }
   };
@@ -127,11 +127,46 @@ function Summary({ log }: { log: WorkoutLogData }) {
   );
 }
 
+function RestSettings({ prefs, onChange }: { prefs: RestPrefs; onChange: (p: RestPrefs) => void }) {
+  const [open, setOpen] = useState(false);
+  const label = prefs.auto
+    ? (prefs.fixedSeconds ? `Descanso automático: ${mmss(prefs.fixedSeconds)}` : "Descanso automático: el de cada ejercicio")
+    : "Descanso manual";
+  return (
+    <div className="stack" style={{ gap: "var(--space-2)" }}>
+      <div>
+        <Button variant="ghost" size="sm" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Configurar descanso">
+          {label}
+        </Button>
+      </div>
+      {open && (
+        <div className="row" role="group" aria-label="Opciones de descanso" style={{ flexWrap: "wrap", gap: "var(--space-2)" }}>
+          <button type="button" className={`chip${prefs.auto ? " on" : ""}`} aria-pressed={prefs.auto} onClick={() => onChange({ ...prefs, auto: !prefs.auto })}>
+            Automático
+          </button>
+          {[null, ...REST_PRESETS].map((sec) => (
+            <button
+              key={String(sec)}
+              type="button"
+              className={`chip${prefs.fixedSeconds === sec ? " on" : ""}`}
+              aria-pressed={prefs.fixedSeconds === sec}
+              onClick={() => onChange({ ...prefs, fixedSeconds: sec })}
+            >
+              {sec ? mmss(sec) : "Del ejercicio"}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function WorkoutRunner() {
   const { logId } = useParams();
   const nav = useNavigate();
   const { data, error, loading, reload } = useApi<WorkoutLogData>(`/me/workouts/${logId}`);
   const timer = useCountdown();
+  const { prefs, update: updatePrefs } = useRestPrefs();
   const [finishing, setFinishing] = useState(false);
   const [done, setDone] = useState<WorkoutLogData | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -140,6 +175,9 @@ export default function WorkoutRunner() {
   if (done) return <Summary log={done} />;
   const elapsed = data ? Math.max(0, Math.floor((now - new Date(data.started_at).getTime()) / 1000)) : 0;
   const closed = data && data.status !== "in_progress";
+  const onLogged = (el: ExerciseLog, warm: boolean) => {
+    if (prefs.auto) timer.start(restSecondsFor(el.rest_seconds, warm, prefs));
+  };
   return (
     <>
       <PageHead title={data?.session_name ?? "Sesión"} subtitle={data ? `Tiempo: ${mmss(elapsed)}` : undefined}
@@ -150,9 +188,10 @@ export default function WorkoutRunner() {
       {timer.running && (
         <div className="rest-bar" role="timer" aria-live="off" aria-label="Descanso">
           <span className="muted">Descanso</span><span className="timer">{mmss(timer.left)}</span>
-          <div className="row"><Button variant="secondary" size="sm" onClick={() => timer.add(15)}>+15 s</Button><Button variant="ghost" size="sm" onClick={timer.stop}>Saltar</Button></div>
+          <div className="row"><Button variant="secondary" size="sm" onClick={() => timer.add(-15)}>−15 s</Button><Button variant="secondary" size="sm" onClick={() => timer.add(30)}>+30 s</Button><Button variant="ghost" size="sm" onClick={timer.stop}>Saltar</Button></div>
         </div>)}
-      <div className="stack">{data?.exercises.map((el) => <ExerciseCard key={el.id + el.exercise_id} el={el} logId={data.id} onChange={reload} onLogged={timer.start} />)}</div>
+      {!closed && <RestSettings prefs={prefs} onChange={updatePrefs} />}
+      <div className="stack">{data?.exercises.map((el) => <ExerciseCard key={el.id + el.exercise_id} el={el} logId={data.id} onChange={reload} onLogged={onLogged} />)}</div>
       {finishing && <FinishModal logId={logId!} onDone={setDone} onClose={() => setFinishing(false)} />}
     </>
   );

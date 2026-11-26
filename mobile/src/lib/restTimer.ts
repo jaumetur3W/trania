@@ -8,6 +8,9 @@ import * as SecureStore from "expo-secure-store";
 import { cancelRestNotification, scheduleRestNotification } from "./notifications";
 
 export const REST_PREFS_KEY = "trania_rest_prefs";
+export const DEFAULT_REST_SECONDS = 150;
+export const REST_PRESETS = [60, 90, 120, 150, 180] as const;
+
 export interface RestPrefs {
   /** Arrancar solo al registrar una serie. */
   auto: boolean;
@@ -20,8 +23,8 @@ export const remainingSeconds = (endsAt: number | null, now: number): number =>
   endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - now) / 1000));
 
 export function restSecondsFor(exerciseRest: number, warmup: boolean, prefs: RestPrefs): number {
-  if (prefs.fixedSeconds) return warmup ? Math.min(prefs.fixedSeconds, 60) : prefs.fixedSeconds;
-  return warmup ? Math.min(exerciseRest, 60) : exerciseRest;
+  const base = prefs.fixedSeconds ?? (exerciseRest > 0 ? exerciseRest : DEFAULT_REST_SECONDS);
+  return warmup ? Math.min(base, 60) : base;
 }
 
 export function parseRestPrefs(raw: string | null): RestPrefs {
@@ -70,8 +73,13 @@ export function useRestTimer() {
   }, [clearNotification]);
 
   const start = useCallback((seconds: number) => arm(Date.now() + seconds * 1000), [arm]);
-  const add = useCallback((seconds: number) => { if (endsAt !== null) arm(endsAt + seconds * 1000); }, [arm, endsAt]);
   const stop = useCallback(() => { clearNotification(); setEndsAt(null); }, [clearNotification]);
+  const add = useCallback((seconds: number) => {
+    if (endsAt === null) return;
+    const nextEnd = endsAt + seconds * 1000;
+    if (nextEnd <= Date.now()) stop();
+    else arm(nextEnd);
+  }, [arm, endsAt, stop]);
 
   useEffect(() => {
     if (endsAt === null) return;

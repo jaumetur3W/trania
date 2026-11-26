@@ -383,10 +383,9 @@ const TRAINING_TABS: SegmentItem<TrainingSubTab>[] = [
 /** Pestaña «Entrenar» del socio con sub-apartados organizados. */
 export function MyTraining() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = (searchParams.get("tab") as TrainingSubTab) || "routine";
-  const [subTab, setSubTab] = useState<TrainingSubTab>(initialTab === "classes" || initialTab === "catalog" ? initialTab : "routine");
+  const rawTab = searchParams.get("tab");
+  const subTab: TrainingSubTab = rawTab === "classes" || rawTab === "catalog" ? rawTab : "routine";
   const handleTabChange = (t: TrainingSubTab) => {
-    setSubTab(t);
     setSearchParams(t === "routine" ? {} : { tab: t }, { replace: true });
   };
 

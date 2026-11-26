@@ -1,6 +1,6 @@
 import type { ExerciseLog } from "../api";
 import { formatPlates, nextSetDefaults, plateBreakdown, shareMessage, workoutStats } from "../lib/liveWorkout";
-import { DEFAULT_REST_PREFS, parseRestPrefs, remainingSeconds, restSecondsFor } from "../lib/restTimer";
+import { DEFAULT_REST_PREFS, parseRestPrefs, remainingSeconds, REST_PRESETS, restSecondsFor } from "../lib/restTimer";
 
 const el = (over: Partial<ExerciseLog> = {}): ExerciseLog => ({
   id: "e1", exercise_id: "x", exercise_name: "Press banca", primary_muscle: "chest", substituted_for_exercise_id: null, position: 1,
@@ -84,9 +84,12 @@ describe("temporizador de descanso", () => {
   });
 
   it("respeta el descanso fijo configurado y acorta el de calentamiento", () => {
+    expect(REST_PRESETS).toEqual([60, 90, 120, 150, 180]);
     expect(restSecondsFor(150, false, DEFAULT_REST_PREFS)).toBe(150);
+    expect(restSecondsFor(180, false, DEFAULT_REST_PREFS)).toBe(180);
+    expect(restSecondsFor(0, false, DEFAULT_REST_PREFS)).toBe(150);
     expect(restSecondsFor(150, true, DEFAULT_REST_PREFS)).toBe(60);
-    expect(restSecondsFor(150, false, { auto: true, fixedSeconds: 90 })).toBe(90);
+    expect(restSecondsFor(150, false, { auto: true, fixedSeconds: 120 })).toBe(120);
     expect(restSecondsFor(150, true, { auto: true, fixedSeconds: 90 })).toBe(60);
   });
 

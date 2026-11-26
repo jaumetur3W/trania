@@ -118,6 +118,20 @@ def test_goal_changes_prescription():
     assert s.rest_seconds > h.rest_seconds and s.reps_max <= h.reps_max
 
 
+def test_evidence_based_rest_intervals_by_role_and_exercise():
+    plan = generate_plan(prof(goal="hypertrophy", level="advanced", days_per_week=4, session_minutes=90), CAT)
+    by_ex = {pe.exercise_id: pe for s in plan.sessions for pe in s.exercises}
+    # Compuestos pesados y principales de hipertrofia entre 120 y 180 s (~150 s habitual)
+    mains = [pe for s in plan.sessions for pe in s.exercises if pe.role == "main"]
+    assert all(120 <= pe.rest_seconds <= 180 for pe in mains)
+    if "barbell-back-squat" in by_ex:
+        assert by_ex["barbell-back-squat"].rest_seconds == 180
+    # Aislamientos >= 90 s (excepto core/peso corporal ligero de 60 s)
+    accs = [pe for s in plan.sessions for pe in s.exercises if pe.role == "accessory"]
+    assert all(pe.rest_seconds >= 60 for pe in accs)
+    assert any(pe.rest_seconds == 90 for pe in accs)
+
+
 def test_split_by_days():
     assert [
         len(generate_plan(prof(days_per_week=d), CAT).sessions)

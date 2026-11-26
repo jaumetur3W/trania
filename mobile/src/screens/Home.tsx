@@ -31,9 +31,10 @@ import { pickNextSession } from "../lib/nextSession";
 
 interface QuickAction {
   label: string;
+  sub: string;
   icon: IconName;
   target: string;
-  badge?: string;
+  params?: Record<string, unknown>;
 }
 
 export function HomeScreen() {
@@ -99,46 +100,30 @@ export function HomeScreen() {
 
   const err = ms.error ?? bookings.error;
 
-  const quickActions: QuickAction[] = [
-    { label: "Entrenar", icon: "activity", target: "Entrenar" },
-    { label: "Recuperación", icon: "heart", target: "Progreso" },
-    { label: "Progreso", icon: "trending-up", target: "Progreso" },
-    { label: "Mi perfil", icon: "user", target: "Perfil" },
-  ];
+  const quickActions: QuickAction[] = personal
+    ? [
+        { label: "Mi rutina", sub: "Plan", icon: "activity", target: "Entrenar", params: { tab: "routine" } },
+        { label: "Medidas", sub: "Peso", icon: "trending-up", target: "Progreso", params: { tab: "body" } },
+        { label: "Recuperación", sub: "Check-in", icon: "heart", target: "Progreso", params: { tab: "recovery" } },
+        { label: "Ejercicios", sub: "Catálogo", icon: "database", target: "Entrenar", params: { tab: "catalog" } },
+      ]
+    : [
+        { label: "Clases", sub: "Reservas", icon: "calendar", target: "Entrenar", params: { tab: "classes" } },
+        { label: "Medidas", sub: "Peso", icon: "trending-up", target: "Progreso", params: { tab: "body" } },
+        { label: "Recuperación", sub: "Check-in", icon: "heart", target: "Progreso", params: { tab: "recovery" } },
+        { label: "Ejercicios", sub: "Catálogo", icon: "database", target: "Entrenar", params: { tab: "catalog" } },
+      ];
 
   return (
     <Screen
       title={`Hola, ${user.first_name}`}
-      subtitle="Tu panel deportivo de hoy"
+      subtitle={currentWorkout.data ? "Tienes una sesión en curso" : "Tu entrenamiento de hoy"}
       onRefresh={refresh}
       refreshing={ms.loading && !!ms.data}
     >
       {err ? <Alert tone="danger">{err}</Alert> : null}
 
-      {/* 1. ACCESOS RÁPIDOS PRINCIPALES */}
-      <View style={s.quickGrid}>
-        {quickActions.map((qa) => (
-          <TouchableOpacity
-            key={qa.label}
-            style={[s.quickBtn, { borderColor: color.border, backgroundColor: color.surface }]}
-            onPress={() => nav.navigate(qa.target)}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel={`Acceso rápido a ${qa.label}`}
-          >
-            <View style={[s.quickIconCircle, { backgroundColor: color["surface-raised"] }]}>
-              <Icon name={qa.icon} size={20} tint={colors.primary} />
-            </View>
-            <Text style={[s.quickLabel, { color: colors.text }]}>{qa.label}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      <Button size="lg" icon="play-circle" onPress={() => nav.navigate("Entrenar", { startFree: true })} accessibilityLabel="Iniciar entrenamiento libre">
-        Iniciar Entrenamiento Libre
-      </Button>
-
-      {/* 2. SESIÓN EN CURSO O PRÓXIMO ENTRENAMIENTO */}
+      {/* 1. PRIORIDAD 1: SESIÓN EN CURSO O ENTRENAMIENTO DE HOY */}
       {currentWorkout.data ? (
         <Card title="Sesión en curso" style={{ borderColor: colors.primary, borderWidth: 1 }}>
           <View style={{ gap: space[2] }}>
@@ -159,7 +144,7 @@ export function HomeScreen() {
             return activePlanFull.loading || history.loading ? <Loading /> : (
               <Card title="Entrenamiento de hoy">
                 <Muted>Tu rutina «{activePlan.name}» está lista. Ábrela en Entrenar para empezar.</Muted>
-                <Button size="md" icon="play" onPress={() => nav.navigate("Entrenar")}>Ir al entrenamiento</Button>
+                <Button size="md" icon="play" onPress={() => nav.navigate("Entrenar", { tab: "routine" })}>Ir al entrenamiento</Button>
               </Card>
             );
           }
@@ -180,10 +165,47 @@ export function HomeScreen() {
                 }}
               />
               {startAct.error ? <Alert tone="danger">{startAct.error}</Alert> : null}
+              <Button size="md" variant="secondary" icon="play-circle" onPress={() => nav.navigate("Entrenar", { startFree: true })} accessibilityLabel="Iniciar entrenamiento libre">
+                Iniciar Entrenamiento Libre
+              </Button>
             </View>
           );
         })()
-      ) : null}
+      ) : (
+        <Card title="Tu entrenamiento de hoy" style={{ borderColor: colors.primary, borderWidth: 1 }}>
+          <View style={{ gap: space[3] }}>
+            <Muted>Aún no tienes rutina activa. Configura tu plan o empieza una sesión libre ahora.</Muted>
+            <View style={{ gap: space[2] }}>
+              <Button size="md" icon="play-circle" onPress={() => nav.navigate("Entrenar", { startFree: true })} accessibilityLabel="Iniciar entrenamiento libre">
+                Iniciar Entrenamiento Libre
+              </Button>
+              <Button size="md" variant="secondary" icon="activity" onPress={() => nav.navigate("Entrenar", { tab: "routine" })}>
+                Configurar rutina
+              </Button>
+            </View>
+          </View>
+        </Card>
+      )}
+
+      {/* 2. ACCESOS DIRECTOS ÚNICOS (SIN DUPLICADOS, DIRECTOS AL SUBAPARTADO) */}
+      <View style={s.quickGrid}>
+        {quickActions.map((qa) => (
+          <TouchableOpacity
+            key={qa.label}
+            style={[s.quickBtn, { borderColor: color.border, backgroundColor: color.surface }]}
+            onPress={() => nav.navigate(qa.target, qa.params)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`Acceso rápido a ${qa.label}`}
+          >
+            <View style={[s.quickIconCircle, { backgroundColor: color["surface-raised"] }]}>
+              <Icon name={qa.icon} size={18} tint={colors.primary} />
+            </View>
+            <Text style={[s.quickLabel, { color: colors.text }]} numberOfLines={1}>{qa.label}</Text>
+            <Text style={[s.quickSub, { color: colors.muted }]} numberOfLines={1}>{qa.sub}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
 
       {/* 3. ESTADO DE MEMBRESÍA (solo con gimnasio) */}
       {!personal && (<>
@@ -214,7 +236,7 @@ export function HomeScreen() {
           <Button
             size="md"
             variant="secondary"
-            onPress={() => nav.navigate("Perfil")}
+            onPress={() => nav.navigate("Perfil", { tab: "subscription" })}
             style={{ marginTop: space[2] }}
           >
             Ver tarifas disponibles
@@ -258,7 +280,7 @@ export function HomeScreen() {
       <Card
         title="Tus clases reservadas"
         action={
-          <Button size="sm" variant="ghost" onPress={() => nav.navigate("Entrenar")}>
+          <Button size="sm" variant="ghost" onPress={() => nav.navigate("Entrenar", { tab: "classes" })}>
             Reservar más
           </Button>
         }
@@ -327,6 +349,11 @@ const s = StyleSheet.create({
   quickLabel: {
     fontFamily: fontFamily.bodyMedium,
     fontSize: 11,
+    textAlign: "center",
+  },
+  quickSub: {
+    fontFamily: fontFamily.body,
+    fontSize: 10,
     textAlign: "center",
   },
   item: {

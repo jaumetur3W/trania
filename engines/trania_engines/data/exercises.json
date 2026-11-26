@@ -93,7 +93,7 @@
     8,
     15
    ],
-   "rest_seconds": 90,
+   "rest_seconds": 120,
    "rir": 2,
    "sets": [
     3,
@@ -163,7 +163,7 @@
     10,
     15
    ],
-   "rest_seconds": 75,
+   "rest_seconds": 90,
    "rir": 1,
    "sets": [
     2,
@@ -192,7 +192,7 @@
     10,
     15
    ],
-   "rest_seconds": 75,
+   "rest_seconds": 90,
    "rir": 1,
    "sets": [
     2,
@@ -258,7 +258,7 @@
     8,
     12
    ],
-   "rest_seconds": 90,
+   "rest_seconds": 120,
    "rir": 2,
    "sets": [
     3,
@@ -355,7 +355,7 @@
     10,
     15
    ],
-   "rest_seconds": 75,
+   "rest_seconds": 90,
    "rir": 1,
    "sets": [
     2,
@@ -388,7 +388,7 @@
     8,
     12
    ],
-   "rest_seconds": 90,
+   "rest_seconds": 120,
    "rir": 2,
    "sets": [
     3,
@@ -423,7 +423,7 @@
     6,
     10
    ],
-   "rest_seconds": 120,
+   "rest_seconds": 150,
    "rir": 2,
    "sets": [
     3,
@@ -456,7 +456,7 @@
     8,
     12
    ],
-   "rest_seconds": 90,
+   "rest_seconds": 120,
    "rir": 2,
    "sets": [
     3,
@@ -489,7 +489,7 @@
     8,
     14
    ],
-   "rest_seconds": 90,
+   "rest_seconds": 120,
    "rir": 2,
    "sets": [
     3,
@@ -520,7 +520,7 @@
     12,
     20
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 75,
    "rir": 2,
    "sets": [
     2,
@@ -550,7 +550,7 @@
     12,
     20
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 75,
    "rir": 1,
    "sets": [
     2,
@@ -650,7 +650,7 @@
     8,
     15
    ],
-   "rest_seconds": 90,
+   "rest_seconds": 120,
    "rir": 2,
    "sets": [
     3,
@@ -679,7 +679,7 @@
     10,
     20
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 75,
    "rir": 1,
    "sets": [
     2,
@@ -708,7 +708,7 @@
     10,
     20
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 75,
    "rir": 1,
    "sets": [
     2,
@@ -738,7 +738,7 @@
     8,
     15
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 75,
    "rir": 1,
    "sets": [
     2,
@@ -770,7 +770,7 @@
     6,
     12
    ],
-   "rest_seconds": 75,
+   "rest_seconds": 90,
    "rir": 1,
    "sets": [
     2,
@@ -799,7 +799,7 @@
     10,
     15
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 75,
    "rir": 1,
    "sets": [
     2,
@@ -827,7 +827,7 @@
     8,
     15
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 75,
    "rir": 1,
    "sets": [
     2,
@@ -857,7 +857,7 @@
     10,
     15
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 75,
    "rir": 1,
    "sets": [
     2,
@@ -889,7 +889,7 @@
     10,
     15
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 75,
    "rir": 1,
    "sets": [
     2,
@@ -921,7 +921,7 @@
     8,
     12
    ],
-   "rest_seconds": 75,
+   "rest_seconds": 90,
    "rir": 1,
    "sets": [
     2,
@@ -957,7 +957,7 @@
     8,
     15
    ],
-   "rest_seconds": 75,
+   "rest_seconds": 90,
    "rir": 2,
    "sets": [
     2,
@@ -1028,7 +1028,7 @@
     8,
     15
    ],
-   "rest_seconds": 90,
+   "rest_seconds": 120,
    "rir": 2,
    "sets": [
     3,
@@ -1062,7 +1062,7 @@
     8,
     15
    ],
-   "rest_seconds": 120,
+   "rest_seconds": 150,
    "rir": 2,
    "sets": [
     3,
@@ -1095,7 +1095,7 @@
     8,
     12
    ],
-   "rest_seconds": 120,
+   "rest_seconds": 150,
    "rir": 2,
    "sets": [
     3,
@@ -1158,7 +1158,7 @@
     10,
     15
    ],
-   "rest_seconds": 75,
+   "rest_seconds": 90,
    "rir": 1,
    "sets": [
     2,
@@ -1193,7 +1193,7 @@
     8,
     14
    ],
-   "rest_seconds": 90,
+   "rest_seconds": 120,
    "rir": 2,
    "sets": [
     2,
@@ -1229,7 +1229,7 @@
     8,
     12
    ],
-   "rest_seconds": 90,
+   "rest_seconds": 150,
    "rir": 2,
    "sets": [
     2,
@@ -1363,7 +1363,7 @@
     8,
     15
    ],
-   "rest_seconds": 75,
+   "rest_seconds": 90,
    "rir": 1,
    "sets": [
     2,
@@ -1392,7 +1392,7 @@
     8,
     15
    ],
-   "rest_seconds": 75,
+   "rest_seconds": 90,
    "rir": 1,
    "sets": [
     2,
@@ -1426,7 +1426,7 @@
     6,
     12
    ],
-   "rest_seconds": 120,
+   "rest_seconds": 150,
    "rir": 2,
    "sets": [
     3,
@@ -1457,7 +1457,7 @@
     10,
     20
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 90,
    "rir": 2,
    "sets": [
     2,
@@ -1485,7 +1485,7 @@
     10,
     20
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 75,
    "rir": 1,
    "sets": [
     2,
@@ -1513,7 +1513,7 @@
     8,
     15
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 75,
    "rir": 1,
    "sets": [
     3,
@@ -1542,7 +1542,7 @@
     10,
     20
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 75,
    "rir": 1,
    "sets": [
     3,
@@ -1571,7 +1571,7 @@
     12,
     25
    ],
-   "rest_seconds": 45,
+   "rest_seconds": 60,
    "rir": 2,
    "sets": [
     3,
@@ -1599,7 +1599,7 @@
     20,
     60
    ],
-   "rest_seconds": 45,
+   "rest_seconds": 60,
    "rir": 3,
    "sets": [
     2,
@@ -1630,7 +1630,7 @@
     10,
     20
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 75,
    "rir": 1,
    "sets": [
     2,
@@ -1661,7 +1661,7 @@
     8,
     15
    ],
-   "rest_seconds": 60,
+   "rest_seconds": 75,
    "rir": 2,
    "sets": [
     2,
@@ -1690,7 +1690,7 @@
     8,
     16
    ],
-   "rest_seconds": 45,
+   "rest_seconds": 60,
    "rir": 3,
    "sets": [
     2,

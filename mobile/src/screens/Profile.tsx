@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
+import { useNavigation, useRoute } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import {
   Alert,
@@ -50,6 +51,19 @@ export function ProfileScreen() {
   const user = state.status === "in" ? state.user : null;
   const { colors } = useBrand();
   const [subTab, setSubTab] = useState<ProfileSubTab>("account");
+  const nav = useNavigation<any>();
+  let routeTab: string | undefined;
+  try {
+    routeTab = useRoute<any>().params?.tab;
+  } catch {
+    /* fuera de un navegador (tests) */
+  }
+  useEffect(() => {
+    if (routeTab === "account" || routeTab === "subscription" || routeTab === "sport") {
+      setSubTab(routeTab);
+      try { nav.setParams({ tab: undefined }); } catch { /* sin navegador */ }
+    }
+  }, [nav, routeTab]);
 
   const member = useLoad(() => api.member(), [api]);
   const photo = useLoad(() => api.photo(), [api]);

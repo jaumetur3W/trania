@@ -23,7 +23,7 @@ from .catalog import (
 )
 from .notes import interpret_note
 
-VERSION = "rules-1.1"  # 1.1: aprovecha el tiempo disponible (antes solo recortaba)
+VERSION = "rules-1.2"  # 1.2: descansos basados en evidencia (90-180 s hipertrofia, 180-210+ s fuerza)
 MAX_SETS_PER_EXERCISE, MIN_SETS_PER_EXERCISE = 5, 2
 MAX_EXERCISES_PER_SESSION, MIN_EXERCISES_PER_SESSION = 8, 3
 WORK_SECONDS_PER_SET = 45
@@ -209,32 +209,32 @@ _VOLUME = {  # (mín, máx) series semanales por músculo grande
     },
     "maintenance": {"beginner": (4, 8), "intermediate": (4, 8), "advanced": (6, 10)},
 }
-# (reps, descanso s, RIR) por objetivo y tipo/rol
+# (reps, descanso base s, RIR) por objetivo y tipo/rol según literatura (NSCA / Singer et al. 2024)
 _PRESCRIPTION = {
     "strength": {
-        "main": ((3, 6), 180, 2),
-        "secondary": ((5, 8), 150, 2),
-        "isolation": ((8, 12), 90, 2),
+        "main": ((3, 6), 210, 2),
+        "secondary": ((5, 8), 180, 2),
+        "isolation": ((8, 12), 120, 2),
     },
     "hypertrophy": {
-        "main": ((6, 10), 120, 2),
-        "secondary": ((8, 12), 90, 2),
-        "isolation": ((10, 15), 75, 1),
+        "main": ((6, 10), 150, 2),
+        "secondary": ((8, 12), 120, 2),
+        "isolation": ((10, 15), 90, 1),
     },
     "fat_loss": {
-        "main": ((8, 12), 75, 2),
-        "secondary": ((10, 15), 60, 2),
+        "main": ((8, 12), 120, 2),
+        "secondary": ((10, 15), 90, 2),
         "isolation": ((12, 15), 60, 2),
     },
     "reconditioning": {
-        "main": ((10, 15), 75, 3),
-        "secondary": ((10, 15), 60, 3),
+        "main": ((10, 15), 90, 3),
+        "secondary": ((10, 15), 75, 3),
         "isolation": ((12, 15), 60, 3),
     },
     "maintenance": {
-        "main": ((6, 10), 120, 3),
-        "secondary": ((8, 12), 90, 3),
-        "isolation": ((10, 12), 75, 3),
+        "main": ((6, 10), 150, 3),
+        "secondary": ((8, 12), 120, 3),
+        "isolation": ((10, 12), 90, 3),
     },
 }
 _BASE_SETS = {"main": 3, "secondary": 3, "accessory": 2}
@@ -275,6 +275,15 @@ def _prescribe(
         else "secondary"
     )
     (g_lo, g_hi), rest, rir = _PRESCRIPTION[p.goal][kind]
+    if p.goal == "strength":
+        rest = max(rest, min(300, ex.rest_seconds + 30))
+    elif p.goal in ("hypertrophy", "maintenance"):
+        if ex.rest_seconds <= 60:
+            rest = min(rest, 90 if ex.type == "compound" else 60)
+        elif kind == "main":
+            rest = max(rest, ex.rest_seconds)
+        elif kind == "secondary":
+            rest = max(rest, min(150, ex.rest_seconds))
     lo, hi = max(g_lo, ex.reps_range[0]), min(g_hi, ex.reps_range[1])
     if (
         lo > hi
@@ -408,11 +417,11 @@ def generate_plan(
                 weekly[m] += v
 
     rir_note = {
-        "strength": "Fuerza: series pesadas de pocas repeticiones con descansos largos.",
-        "hypertrophy": "Hipertrofia: rangos moderados de repeticiones, cercanía al fallo controlada.",
-        "fat_loss": "Pérdida de grasa: descansos más cortos y repeticiones moderadas para mantener masa muscular.",
+        "strength": "Fuerza: series pesadas de pocas repeticiones con descansos largos (180–210+ s en básicos).",
+        "hypertrophy": "Hipertrofia: rangos moderados de repeticiones, cercanía al fallo controlada y descansos de 90–180 s (120–180 s en compuestos).",
+        "fat_loss": "Pérdida de grasa: descansos moderados-cortos (60–120 s) para mantener masa muscular y densidad.",
         "reconditioning": "Reacondicionamiento: lejos del fallo y técnica por delante de la carga.",
-        "maintenance": "Mantenimiento: volumen reducido con calidad técnica.",
+        "maintenance": "Mantenimiento: volumen reducido con calidad técnica y descansos de 90–150 s.",
     }[profile.goal]
     rationale.append(
         Decision(

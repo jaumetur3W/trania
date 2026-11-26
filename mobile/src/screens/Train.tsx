@@ -362,11 +362,21 @@ export function TrainScreen() {
   const act = useAction();
   const nav = useNavigation<any>();
   let startFreeParam = false;
+  let routeTab: string | undefined;
   try {
-    startFreeParam = Boolean(useRoute<any>().params?.startFree);
+    const params = useRoute<any>().params;
+    startFreeParam = Boolean(params?.startFree);
+    routeTab = params?.tab;
   } catch {
     /* fuera de un navegador (tests): sin parámetros */
   }
+
+  useEffect(() => {
+    if (routeTab === "routine" || routeTab === "classes" || routeTab === "catalog") {
+      setSubTab(routeTab);
+      try { nav.setParams({ tab: undefined }); } catch { /* sin navegador */ }
+    }
+  }, [nav, routeTab]);
 
   const generate = async () => {
     if (await act.run(() => api.generatePlan())) {

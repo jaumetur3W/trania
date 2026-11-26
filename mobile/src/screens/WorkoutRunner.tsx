@@ -18,7 +18,7 @@ import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
 import { kg, mmss } from "../lib/format";
 import { nextSetDefaults } from "../lib/liveWorkout";
-import { restSecondsFor, useRestPrefs, useRestTimer, type RestPrefs } from "../lib/restTimer";
+import { REST_PRESETS, restSecondsFor, useRestPrefs, useRestTimer, type RestPrefs } from "../lib/restTimer";
 import { AddExerciseModal } from "./AddExerciseModal";
 import { PlateCalculatorModal } from "./PlateCalculatorModal";
 import { SmartSwapModal } from "./SmartSwapModal";
@@ -473,6 +473,9 @@ export function WorkoutRunner({
               <Text style={runStyle.timerText} accessibilityLiveRegion="polite">{mmss(rest.secondsLeft)}</Text>
             </View>
             <View style={runStyle.timerButtons}>
+              <Button size="xs" variant="secondary" onPress={() => rest.add(-15)}>
+                -15s
+              </Button>
               <Button size="xs" variant="secondary" onPress={() => rest.add(30)}>
                 +30s
               </Button>
@@ -539,7 +542,7 @@ function RestSettings({ prefs, onChange }: { prefs: RestPrefs; onChange: (p: Res
       {open ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
           <Chip label="Automático" selected={prefs.auto} onPress={() => onChange({ ...prefs, auto: !prefs.auto })} />
-          {[null, 60, 90, 120, 180].map((sec) => (
+          {[null, ...REST_PRESETS].map((sec) => (
             <Chip key={String(sec)} label={sec ? mmss(sec) : "Del ejercicio"} radio selected={prefs.fixedSeconds === sec} onPress={() => onChange({ ...prefs, fixedSeconds: sec })} />
           ))}
         </View>

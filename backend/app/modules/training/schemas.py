@@ -32,7 +32,7 @@ class ExerciseIn(BaseModel):
     sets_max: int = Field(4, ge=1, le=10)
     reps_min: int = Field(8, ge=1, le=100)
     reps_max: int = Field(12, ge=1, le=100)
-    rest_seconds: int = Field(90, ge=10, le=600)
+    rest_seconds: int = Field(120, ge=10, le=600)
     rir_recommended: int = Field(2, ge=0, le=5)
 
     @field_validator("primary_muscle")

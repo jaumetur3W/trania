@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useCountdown, defaultWeight, mmss } from "../lib";
+import { useCountdown, defaultWeight, mmss, parseRestPrefs, restSecondsFor, DEFAULT_REST_PREFS, REST_PRESETS } from "../lib";
 import WorkoutRunner from "./Workout";
 
 const json = (b: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status }));
@@ -13,7 +13,7 @@ const exLog = (sets: unknown[] = []) => ({
 });
 const base = { id: "l1", session_name: "Cuerpo completo A", status: "in_progress", started_at: new Date().toISOString(), finished_at: null, feeling: null, recommendations: [], new_records: [] };
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
 function renderRunner() {
@@ -104,11 +104,34 @@ describe("Sesión de entrenamiento", () => {
     await userEvent.click(screen.getByRole("button", { name: /añadir serie/i }));
     expect(screen.getAllByRole("row")).toHaveLength(rows + 1);
   });
+
+  it("permite configurar un descanso fijo (p. ej. 2:30 / 150s) y usarlo al registrar una serie", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
+      const u = String(url);
+      if (init?.method === "POST" && u.includes("/sets")) {
+        const body = JSON.parse(String(init.body));
+        return json({ id: "s1", set_number: 1, reps: body.reps, weight_kg: body.weight_kg, rir: body.rir, rpe: null, is_warmup: false, new_records: [] }, 201);
+      }
+      return json({ ...base, exercises: [exLog()] });
+    });
+    renderRunner();
+    await screen.findByText("Press de banca con barra");
+    await userEvent.click(screen.getByRole("button", { name: "Configurar descanso" }));
+    await userEvent.click(screen.getByRole("button", { name: "2:30" }));
+    await userEvent.click(screen.getByRole("button", { name: "Registrar serie 1" }));
+    expect(await screen.findByRole("timer")).toHaveTextContent("2:30");
+  });
 });
 
 describe("utilidades", () => {
-  it("formatea tiempos y elige el peso inicial", () => {
-    expect(mmss(75)).toBe("1:15"); expect(mmss(5)).toBe("0:05");
+  it("formatea tiempos, presets de descanso y elige el peso inicial", () => {
+    expect(mmss(75)).toBe("1:15"); expect(mmss(5)).toBe("0:05"); expect(mmss(150)).toBe("2:30");
+    expect(REST_PRESETS).toEqual([60, 90, 120, 150, 180]);
+    expect(restSecondsFor(150, false, DEFAULT_REST_PREFS)).toBe(150);
+    expect(restSecondsFor(0, false, DEFAULT_REST_PREFS)).toBe(150);
+    expect(restSecondsFor(150, true, DEFAULT_REST_PREFS)).toBe(60);
+    expect(restSecondsFor(90, false, { auto: true, fixedSeconds: 180 })).toBe(180);
+    expect(parseRestPrefs('{"auto":false,"fixedSeconds":150}')).toEqual({ auto: false, fixedSeconds: 150 });
     expect(defaultWeight([], 42.5, 40)).toBe(42.5);
     expect(defaultWeight([], null, 40)).toBe(40);
     expect(defaultWeight([], null, null)).toBe(0);
