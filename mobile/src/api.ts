@@ -1,4 +1,5 @@
 import { API_URL } from "./config";
+import type { buildEditBody } from "./lib/planEdit";
 
 export type Role = "SUPERADMIN" | "ADMIN" | "TRAINER" | "MEMBER";
 export interface Me {
@@ -27,7 +28,7 @@ export interface SportProfile {
   limitations_note: string | null; height_cm: number | null; weight_kg: number | null; sports_history: string | null; health_data_consent_at?: string;
 }
 export type SportProfileInput = Omit<SportProfile, "health_data_consent_at"> & { health_data_consent: true };
-export interface PlanExercise { exercise_name: string; role: string; sets: number; reps_min: number; reps_max: number; rest_seconds: number; rir_target: number }
+export interface PlanExercise { id?: string; exercise_id?: string; exercise_name: string; role: string; sets: number; reps_min: number; reps_max: number; rest_seconds: number; rir_target: number }
 export interface PlanSession { id?: string; day_index: number; weekday?: number | null; name: string; est_minutes: number; exercises: PlanExercise[] }
 export interface WorkoutPlan {
   id: string; name: string; goal: string; status: string; generator_version?: string; created_at: string;
@@ -244,6 +245,8 @@ export interface ExerciseCatalogItem {
   secondary_muscles: string[];
   equipment: string[];
   movement_pattern: string;
+  reps_min?: number;
+  reps_max?: number;
 }
 
 export interface SwapOption {
@@ -413,9 +416,9 @@ export function createClient(opts: ClientOptions = {}) {
     saveSportProfile: (p: SportProfileInput) => request<SportProfile>("/me/sport-profile", send("PUT", p)),
     workoutPlans: () => request<PlanSummary[]>("/me/workout-plans"),
     workoutPlan: (id: string) => request<WorkoutPlan>(`/workout-plans/${id}`),
-    /** Enlaza las sesiones de la rutina con días de la semana (0 = lunes … 6 = domingo; null = sin día fijo). */
-    setSchedule: (planId: string, sessions: { id: string; weekday: number | null }[]) =>
-      request<WorkoutPlan>(`/workout-plans/${planId}/schedule`, send("PUT", { sessions })),
+    /** Edita una sesión de la rutina: ejercicios, series, repeticiones y día (0 = lunes … 6 = domingo; null = sin día fijo). */
+    editPlanSession: (planId: string, sessionId: string, body: ReturnType<typeof buildEditBody>) =>
+      request<WorkoutPlan>(`/workout-plans/${planId}/sessions/${sessionId}`, send("PUT", body)),
     generatePlan: () => request<WorkoutPlan>("/me/workout-plans/generate", send("POST")),
 
     // Tracking & Ejecución de entrenamiento

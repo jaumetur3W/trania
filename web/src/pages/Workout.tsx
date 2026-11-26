@@ -4,10 +4,10 @@ import { http, type Exercise, type ExerciseLog, type LoggedSet, type WorkoutLogD
 import { useApi } from "../hooks";
 import { Alert, Badge, Button, Card, Field, Icon, Input, Modal, ProgressBar } from "../ui";
 import { kg, mmss, useCountdown } from "../lib";
-import { buildRows, parseDraft, pendingDraft, type Draft, type LoadHint, type TableRow } from "../setTable";
+import { buildRows, parseDraft, pendingDraft, restAfterSet, type Draft, type LoadHint, type TableRow } from "../setTable";
 import { Loading, PageHead, useAction } from "./common";
 import { RecommendationCard } from "./Progress";
-import { MUSCLE } from "./labels";
+import { MUSCLE_LABEL, label } from "./labels";
 
 const FEELING = ["Fatal", "Mal", "Normal", "Bien", "Genial"];
 
@@ -92,7 +92,7 @@ function ExerciseCard({ el, logId, onChange, onLogged }: { el: ExerciseLog; logI
     setHint(c.next_load_hint ?? null);
     if (row.warmup) setPendingWarm((n) => Math.max(0, n - 1));
     else if (work >= el.target_sets) setExtra((n) => Math.max(0, n - 1));
-    onLogged(row.warmup ? Math.min(el.rest_seconds, 60) : el.rest_seconds);
+    onLogged(restAfterSet(el.rest_seconds, { warmup: row.warmup, rir: c.rir }));
     onChange();
     return true;
   };
@@ -101,7 +101,7 @@ function ExerciseCard({ el, logId, onChange, onLogged }: { el: ExerciseLog; logI
   return (
     <Card>
       <div className="row between">
-        <div><h2>{el.exercise_name}</h2><span className="muted">{MUSCLE[el.primary_muscle]} · objetivo <span className="num">{el.target_sets} × {el.reps_min}–{el.reps_max}</span> · RIR {el.rir_target} · descanso {el.rest_seconds}s</span></div>
+        <div><h2>{el.exercise_name}</h2><span className="muted">{label(MUSCLE_LABEL, el.primary_muscle)} · objetivo <span className="num">{el.target_sets} × {el.reps_min}–{el.reps_max}</span> · RIR {el.rir_target} · descanso {el.rest_seconds}s</span></div>
         <Badge tone={done ? "success" : "info"}>{work}/{el.target_sets}</Badge>
       </div>
       <ProgressBar label={`Series de ${el.exercise_name}`} value={work} max={el.target_sets} />

@@ -67,33 +67,111 @@ describe("Inicio del socio: sesión de hoy / siguiente", () => {
   });
 });
 
-describe("Rutina: enlazar sesiones con días de la semana", () => {
-  it("al elegir un día ya ocupado, las dos sesiones se intercambian", async () => {
-    vi.useRealTimers();
+describe("Rutina: el lápiz edita ejercicios, series y día", () => {
+  const put = () => {
     const puts: { url: string; body: any }[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
-      if (init?.method === "PUT") puts.push({ url: String(url), body: JSON.parse(String(init.body)) });
+      const u = String(url).split("?")[0];
+      if (init?.method === "PUT") { puts.push({ url: u, body: JSON.parse(String(init.body)) }); return json(PLAN); }
+      if (u.endsWith("/exercises")) return json([
+        { id: "x1", name: "Curl de bíceps", primary_muscle: "biceps", reps_min: 10, reps_max: 15 },
+        { id: "e-Press Cuerpo A", name: "Press Cuerpo A", primary_muscle: "chest", reps_min: 8, reps_max: 10 },
+      ]);
       return json(PLAN);
     });
-    const changed = vi.fn();
-    render(<MemoryRouter><PlanView plan={PLAN} onScheduleChanged={changed} /></MemoryRouter>);
+    return puts;
+  };
+  const open = async (name = "Cuerpo A", changed = vi.fn(), status = "active") => {
+    render(<MemoryRouter><PlanView plan={{ ...PLAN, status } as WorkoutPlan} onChanged={changed} /></MemoryRouter>);
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^Editar ${name} \\(día`) }));
+    return changed;
+  };
 
-    // «Cuerpo A» (lunes) pasa al miércoles, que tenía «Cuerpo B»: este se queda con el lunes
-    await userEvent.selectOptions(screen.getByLabelText("Día de la semana de Cuerpo A"), "2");
-    await waitFor(() => expect(changed).toHaveBeenCalled());
-    expect(puts[0].url).toContain("/workout-plans/p1/schedule");
-    expect(puts[0].body.sessions).toEqual([
-      { id: "s1", weekday: 2 }, { id: "s2", weekday: 0 }, { id: "s3", weekday: 4 },
-    ]);
+  beforeEach(() => vi.useRealTimers());
+
+  it("ya no hay selector de día en la tarjeta: el día se asigna desde el lápiz", async () => {
+    put();
+    render(<MemoryRouter><PlanView plan={PLAN} onChanged={() => {}} /></MemoryRouter>);
+    expect(screen.queryByLabelText(/Día de la semana de/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Editar Cuerpo/ })).toHaveLength(3);
+    expect(screen.getByText("Lunes")).toBeInTheDocument();                          // el día asignado se ve en la tarjeta
   });
 
-  it("permite quitar el día fijo de una sesión", async () => {
-    vi.useRealTimers();
-    const puts: any[] = [];
-    vi.spyOn(globalThis, "fetch").mockImplementation((_u, init) => { if (init?.method === "PUT") puts.push(JSON.parse(String(init.body))); return json(PLAN); });
-    render(<MemoryRouter><PlanView plan={PLAN} onScheduleChanged={() => {}} /></MemoryRouter>);
-    await userEvent.selectOptions(screen.getByLabelText("Día de la semana de Cuerpo C"), "");
+  it("cambiar el día guarda el día y los mismos ejercicios (si está ocupado, el servidor intercambia)", async () => {
+    const puts = put();
+    const changed = await open();
+    await userEvent.selectOptions(screen.getByLabelText("Día de la semana"), "2");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(puts).toHaveLength(1);
+    expect(puts[0].url).toContain("/workout-plans/p1/sessions/s1");
+    expect(puts[0].body).toEqual({ weekday: 2, exercises: [{ id: "e-Press Cuerpo A", sets: 3, reps_min: 8, reps_max: 10 }] });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();                     // se cierra al guardar
+  });
+
+  it("sin tocar el día no se envía weekday; «Sin día fijo» lo quita", async () => {
+    const puts = put();
+    await open();
+    await userEvent.clear(screen.getByLabelText("Series de Press Cuerpo A"));
+    await userEvent.type(screen.getByLabelText("Series de Press Cuerpo A"), "5");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(puts).toHaveLength(1));
-    expect(puts[0].sessions.find((s: any) => s.id === "s3").weekday).toBeNull();
+    expect(puts[0].body).toEqual({ exercises: [{ id: "e-Press Cuerpo A", sets: 5, reps_min: 8, reps_max: 10 }] });
+  });
+
+  it("«Sin día fijo» quita el día de la sesión", async () => {
+    const puts = put();
+    await open("Cuerpo C");
+    await userEvent.selectOptions(screen.getByLabelText("Día de la semana"), "");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0].body.weekday).toBeNull();
+  });
+
+  it("permite añadir un ejercicio del catálogo, reordenar y quitar", async () => {
+    const puts = put();
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Añadir ejercicio" }));
+    await userEvent.type(screen.getByLabelText("Buscar ejercicio"), "curl");
+    expect(screen.queryByRole("button", { name: /Press Cuerpo A · / })).not.toBeInTheDocument();    // los que ya están no se ofrecen
+    await userEvent.click(await screen.findByRole("button", { name: /Curl de bíceps · Bíceps/ }));
+    expect(screen.getByLabelText("Series de Curl de bíceps")).toHaveValue("3");
+    expect(screen.getByLabelText("Repeticiones mínimas de Curl de bíceps")).toHaveValue("10");
+
+    await userEvent.click(screen.getByRole("button", { name: "Subir Curl de bíceps" }));
+    await userEvent.click(screen.getByRole("button", { name: "Quitar Press Cuerpo A" }));
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0].body.exercises).toEqual([{ exercise_id: "x1", sets: 3, reps_min: 10, reps_max: 15 }]);
+  });
+
+  it("no deja guardar valores inválidos ni una sesión vacía y lo explica", async () => {
+    const puts = put();
+    await open();
+    const save = screen.getByRole("button", { name: "Guardar cambios" });
+    await userEvent.clear(screen.getByLabelText("Repeticiones mínimas de Press Cuerpo A"));
+    await userEvent.type(screen.getByLabelText("Repeticiones mínimas de Press Cuerpo A"), "12");
+    expect(screen.getByText(/mínimas no pueden superar a las máximas/)).toBeInTheDocument();
+    expect(save).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText("Repeticiones mínimas de Press Cuerpo A"));
+    await userEvent.type(screen.getByLabelText("Repeticiones mínimas de Press Cuerpo A"), "6");
+    await userEvent.click(screen.getByRole("button", { name: "Quitar Press Cuerpo A" }));
+    expect(screen.getByText(/al menos un ejercicio/)).toBeInTheDocument();
+    expect(save).toBeDisabled();
+    expect(puts).toHaveLength(0);
+  });
+
+  it("si el servidor rechaza el cambio se muestra el motivo y el editor sigue abierto", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => json({ detail: "Solo se puede editar la rutina activa" }, 409));
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    expect(await screen.findByText("Solo se puede editar la rutina activa")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeInTheDocument();
+  });
+
+  it("una rutina archivada no se puede editar", () => {
+    put();
+    render(<MemoryRouter><PlanView plan={{ ...PLAN, status: "archived" } as WorkoutPlan} onChanged={() => {}} /></MemoryRouter>);
+    expect(screen.queryByRole("button", { name: /^Editar Cuerpo/ })).not.toBeInTheDocument();
   });
 });

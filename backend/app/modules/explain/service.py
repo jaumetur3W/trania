@@ -1,6 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from trania_engines import progression as pg
+from trania_engines.catalog import GOAL_LABELS, MUSCLE_LABELS, humanize, prettify
 
 from app.models import Exercise, Member, SportProfile, WorkoutPlan
 from app.modules.explain.schemas import (
@@ -24,18 +25,18 @@ def explain_active_plan(db: Session, member: Member) -> RoutineExplanationOut | 
     )
     if plan is None:
         return None
-    decisions = [DecisionOut(code=d.get("code", ""), message=d.get("message", "")) for d in plan.rationale]
+    decisions = [DecisionOut(code=d.get("code", ""), message=prettify(d.get("message", ""))) for d in plan.rationale]
     weekly = plan.weekly_sets or {}
-    key_points = [f"Objetivo de la rutina: {plan.goal}."]
+    key_points = [f"Objetivo de la rutina: {GOAL_LABELS.get(plan.goal, humanize(plan.goal)).lower()}."]
     if weekly:
         top = sorted(weekly.items(), key=lambda kv: -float(kv[1]))[:3]
         key_points.append(
-            "Mayor volumen semanal: " + ", ".join(f"{m} ({float(v):g} series)" for m, v in top) + "."
+            "Mayor volumen semanal: " + ", ".join(f"{MUSCLE_LABELS.get(m, humanize(m)).lower()} ({float(v):g} series)" for m, v in top) + "."
         )
     key_points.append(f"Cada decisión de la lista ({len(decisions)}) la calculó el motor {plan.generator_version}.")
     return RoutineExplanationOut(
         plan_id=plan.id, routine_name=plan.name, goal=plan.goal, engine_version=plan.generator_version,
-        weekly_sets=weekly, key_points=key_points, decisions=decisions, warnings=list(plan.warnings or []),
+        weekly_sets=weekly, key_points=key_points, decisions=decisions, warnings=[prettify(w) for w in plan.warnings or []],
     )
 
 

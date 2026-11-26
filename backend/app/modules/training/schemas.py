@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from trania_engines.catalog import EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLES
 
 Goal = Literal[tuple(GOALS)]  # type: ignore[valid-type]
@@ -195,6 +195,30 @@ class ScheduleSessionIn(BaseModel):
 
 class ScheduleIn(BaseModel):
     sessions: list[ScheduleSessionIn] = Field(min_length=1, max_length=14)
+
+
+class SessionExerciseIn(BaseModel):
+    """Una línea de la sesión editada: `id` = ejercicio que ya estaba (conserva su historial); sin `id` = ejercicio nuevo."""
+    id: uuid.UUID | None = None
+    exercise_id: uuid.UUID | None = None
+    sets: int = Field(ge=1, le=10)
+    reps_min: int = Field(ge=1, le=100)
+    reps_max: int = Field(ge=1, le=100)
+
+    @model_validator(mode="after")
+    def _check(self) -> "SessionExerciseIn":
+        if self.reps_min > self.reps_max:
+            raise ValueError("Las repeticiones mínimas no pueden superar a las máximas")
+        if self.id is None and self.exercise_id is None:
+            raise ValueError("Falta el ejercicio")
+        return self
+
+
+class SessionEditIn(BaseModel):
+    """Edición de una sesión de la rutina: sus ejercicios (orden, series, repeticiones) y el día de la semana.
+    Si `weekday` no se envía no cambia; null = sin día fijo."""
+    weekday: int | None = Field(None, ge=0, le=6)
+    exercises: list[SessionExerciseIn] = Field(min_length=1, max_length=14)
 
 
 class PlanSummary(BaseModel):

@@ -74,9 +74,46 @@ test("en la rutina, la etiqueta de rol (Principal, Complementario, Accesorio) va
     await expect(page.locator(".exercise-line").first()).toBeVisible();
     const lines = await page.locator(".exercise-line").evaluateAll((els) => els.map((l) => {
       const name = l.querySelector("strong")!.getBoundingClientRect(), tag = l.querySelector(".exercise-tag")!.getBoundingClientRect();
-      return { sameLine: tag.top < name.bottom - 2, rightOfName: tag.left >= name.right - 1, inside: tag.right <= l.getBoundingClientRect().right + 1 };
+      // el nombre puede ocupar dos líneas: la etiqueta se alinea con la PRIMERA (arriba), nunca debajo
+      return { firstLine: Math.abs(tag.top - name.top) < 8, rightOfName: tag.left >= name.right - 1, inside: tag.right <= l.getBoundingClientRect().right + 1 };
     }));
     expect(lines.length).toBeGreaterThan(5);
-    expect(lines.every((l) => l.sameLine && l.rightOfName && l.inside), `ancho ${width}`).toBe(true);
+    expect(lines.every((l) => l.firstLine && l.rightOfName && l.inside), `ancho ${width}`).toBe(true);
   }
+});
+
+test("el lápiz de una sesión edita ejercicios, series y día, y queda guardado", async ({ page, request }) => {
+  const who = { email: `e2e-edit-${Date.now()}@example.com`, password: PASSWORD };
+  expect((await request.post(`${API}/auth/register`, { data: { ...who, first_name: "Ana", last_name: "Editor", account_type: "independent" } })).status()).toBe(201);
+  const h = { Authorization: `Bearer ${await apiToken(request, who)}` };
+  await request.put(`${API}/me/sport-profile`, { data: PROFILE, headers: h });
+  const plan = await (await request.post(`${API}/me/workout-plans/generate`, { headers: h })).json();
+  const session = plan.sessions[0];
+  const first = session.exercises[0].exercise_name as string;
+  const second = session.exercises[1].exercise_name as string;
+
+  await login(page, who);
+  await page.goto("/training");
+  // la tarjeta ya no trae selector de día: se asigna desde el lápiz
+  await expect(page.getByLabel(/Día de la semana de/)).toHaveCount(0);
+  await page.getByRole("button", { name: `Editar ${session.name} (día ${session.day_index})` }).click();
+
+  await page.getByLabel("Día de la semana").selectOption("6");                      // domingo
+  await page.getByLabel(`Series de ${first}`).fill("5");
+  await page.getByRole("button", { name: `Quitar ${second}` }).click();
+  await page.getByRole("button", { name: "Añadir ejercicio" }).click();
+  await page.getByLabel("Buscar ejercicio").fill("curl");
+  await page.getByRole("button", { name: /^.*curl.* · /i }).first().click();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // en pantalla: el día asignado se ve en la tarjeta
+  await expect(page.getByText("Domingo").first()).toBeVisible();
+  // y en el servidor
+  const saved = await (await request.get(`${API}/workout-plans/${plan.id}`, { headers: h })).json();
+  const s = saved.sessions.find((x: { id: string }) => x.id === session.id);
+  expect(s.weekday).toBe(6);
+  expect(s.exercises[0].sets).toBe(5);
+  expect(s.exercises.map((e: { exercise_name: string }) => e.exercise_name)).not.toContain(second);
+  expect(s.exercises.at(-1).role).toBe("accessory");
 });

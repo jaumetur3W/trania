@@ -8,7 +8,8 @@ import { Avatar, Button, ChangePassword, Icon, Modal, PhotoUploader, QrCode, Sel
 
 export interface NavItem { to: string; label: string; icon: IconName; permission?: string }
 
-export function BrandHeaderLogo({ style }: { style?: React.CSSProperties }) {
+/** `hideDefault`: no pinta la marca por defecto de TranIA (solo el logo o nombre propios de un gimnasio). */
+export function BrandHeaderLogo({ style, hideDefault = false }: { style?: React.CSSProperties; hideDefault?: boolean }) {
   const { brand } = useBrand();
   if (brand.logo_url) {
     return (
@@ -28,6 +29,7 @@ export function BrandHeaderLogo({ style }: { style?: React.CSSProperties }) {
       </div>
     );
   }
+  if (hideDefault) return null;
   return (
     <div className="brand" style={{ padding: 0, display: "flex", alignItems: "center", gap: 10, ...style }}>
       <img src={`${import.meta.env.BASE_URL}logo-mark.svg`} alt="" aria-hidden="true" style={{ height: 32, width: 32 }} />
@@ -233,7 +235,8 @@ export function MemberShell({ items, children }: { items: NavItem[]; children: R
     <div className="member-shell">
       <header className="topbar member-topbar">
         <div className="row" style={{ gap: "var(--space-4)" }}>
-          <BrandHeaderLogo />
+          {/* Sin logo de TranIA en la barra superior de la app; solo la marca propia de un gimnasio */}
+          <BrandHeaderLogo hideDefault />
           <nav className="member-desktop-nav" aria-label="Navegación principal">
             {items.map((i) => (
               <NavLink key={i.to} to={i.to} end={i.to === "/"} className="member-nav-link">

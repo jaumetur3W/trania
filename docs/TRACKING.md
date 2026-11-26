@@ -3,7 +3,7 @@
 ## Flujo
 1. El socio (o su rutina activa) → **Empezar sesión** (`POST /me/workouts/start`). Se crea un `workout_log` con una instantánea de lo previsto (series, repeticiones, descanso, RIR). Solo una sesión abierta por socio; empezar la misma dos veces devuelve la abierta.
 2. **Registrar series** (`POST …/exercises/{id}/sets`): repeticiones, peso, RIR/RPE, calentamiento. Se pueden corregir o borrar mientras la sesión esté abierta. Cada serie de trabajo se compara con las marcas personales (peso máximo, 1RM estimado de Epley hasta 12 reps, repeticiones máximas sin carga).
-3. **Consultar la última vez**, la mejor marca y la carga sugerida al abrir cada ejercicio. **Temporizador de descanso** visible tras cada serie; control con botones grandes (±) y contraste alto.
+3. **Consultar la última vez**, la mejor marca y la carga sugerida al abrir cada ejercicio. **Temporizador de descanso** visible tras cada serie (parte del descanso de la rutina: +30 s si la serie fue al fallo, −15 s si sobraba margen con RIR ≥ 3, y corto tras el calentamiento); control con botones grandes (±) y contraste alto.
 4. **Sustituir ejercicio** (antes de registrar series): mismo músculo principal, compatible con el material y las limitaciones del perfil; queda constancia de cuál sustituye.
 5. **Terminar** (sensación 1–5 + notas) → el motor de progresión evalúa cada ejercicio y se guardan **recomendaciones**. Abandonar conserva lo anotado pero no evalúa.
 
@@ -36,3 +36,7 @@ Cada recomendación incluye **motivos** y **confianza** (1 sesión baja, 2 media
 - No hay offline en la web (el móvil aún no registra series).
 - El 1RM estimado pierde fiabilidad por encima de ~12 repeticiones y no se calcula.
 - La «carga» nunca se prescribe al generar la rutina: nace de las primeras sesiones.
+
+## Editar la rutina (lápiz)
+
+En **Entrenar → Mis rutinas**, cada sesión tiene un botón de lápiz que abre el editor: **día de la semana**, **ejercicios** (añadir del catálogo, quitar, subir/bajar) y **series y repeticiones** de cada uno. Se guarda con `PUT /workout-plans/{plan}/sessions/{sesión}` (`weekday` solo si cambia; `null` = sin día fijo; cada ejercicio con `id` si ya estaba —se actualiza en su sitio y conserva su historial— o con `exercise_id` si es nuevo). Si el día elegido lo tenía otra sesión, las dos se intercambian. El servidor recalcula la duración (`est_minutes`), los músculos de la sesión y las series semanales. Solo la rutina activa se puede editar; un ejercicio añadido entra como accesorio con descanso y RIR calculados por el motor. Límites: 1–14 ejercicios, 1–10 series, 1–100 repeticiones, mínimo ≤ máximo, sin repetir ejercicio en la sesión.

@@ -22,14 +22,15 @@ import { Screen } from "../ui/Screen";
 import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
 import { dateFmt } from "../lib/format";
-import { WEEKDAYS, reassignWeekday } from "../lib/schedule";
-import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE, ROLE } from "../lib/labels";
+import { WEEKDAYS } from "../lib/schedule";
+import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE_LABEL, PATTERN, ROLE, label } from "../lib/labels";
 import { useBrand } from "../brand";
 import { color, radius, space } from "../theme/tokens";
 import { fontFamily } from "../theme/typography";
 import type { ExerciseCatalogItem, PlanSession, SportProfile, SportProfileInput, WorkoutLog, WorkoutPlan } from "../api";
 import { WorkoutRunner } from "./WorkoutRunner";
 import { ClassesView } from "./Classes";
+import { SessionEditorModal } from "./SessionEditor";
 
 export const MEDICAL_NOTICE = "Las rutinas son orientativas y no sustituyen a un profesional sanitario. TranIA no realiza diagnósticos.";
 
@@ -165,26 +166,27 @@ function ProfileForm({ profile, onSaved, onCancel }: { profile: SportProfile | n
 
 const range = (a: number, b: number) => (a === b ? String(a) : `${a}–${b}`);
 
-function SessionCard({ s, onStart, onChangeDay }: { s: PlanSession; onStart?: () => void; onChangeDay?: (weekday: number | null) => void }) {
+function SessionCard({ s, onStart, onEdit }: { s: PlanSession; onStart?: () => void; onEdit?: () => void }) {
   const { colors } = useBrand();
   return (
-    <Card title={`Día ${s.day_index} · ${s.name}`} action={<Muted>{s.est_minutes} min</Muted>}>
-      {onChangeDay ? (
-        <View style={{ gap: space[1] }} accessibilityLabel={`Día de la semana de ${s.name}`}>
-          <Muted>Día de la semana</Muted>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[1] }}>
-            <Chip label="Sin día" selected={s.weekday == null} onPress={() => onChangeDay(null)} radio />
-            {WEEKDAYS.map((d, i) => (
-              <Chip key={d} label={d.slice(0, 3)} selected={s.weekday === i} onPress={() => onChangeDay(i)} radio />
-            ))}
-          </View>
+    <Card
+      title={`Día ${s.day_index} · ${s.name}`}
+      action={
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+          {s.weekday != null ? <Badge tone="info">{WEEKDAYS[s.weekday]}</Badge> : null}
+          <Muted>{s.est_minutes} min</Muted>
+          {onEdit ? <Button variant="ghost" size="sm" icon="edit-2" accessibilityLabel={`Editar ${s.name} (día ${s.day_index})`} onPress={onEdit} /> : null}
         </View>
-      ) : null}
+      }
+    >
       {s.exercises.map((e, i) => (
         <View key={`${e.exercise_name}-${i}`} style={{ gap: 2 }} accessible accessibilityLabel={`${e.exercise_name}, ${e.sets} series de ${range(e.reps_min, e.reps_max)} repeticiones`}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[2], alignItems: "center" }}>
+          {/* El nombre puede ocupar dos líneas; la etiqueta de rol queda siempre a la derecha y en la primera */}
+          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[2], alignItems: "flex-start" }}>
             <Text style={{ flex: 1, color: colors.text, fontFamily: fontFamily.bodyBold, fontSize: 15 }}>{e.exercise_name}</Text>
-            <Badge tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>{ROLE[e.role] ?? e.role}</Badge>
+            <View style={{ flexShrink: 0 }}>
+              <Badge tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>{ROLE[e.role] ?? e.role}</Badge>
+            </View>
           </View>
           <Muted>
             <Text style={{ color: colors.text, fontFamily: fontFamily.heading }}>{e.sets} × {range(e.reps_min, e.reps_max)}</Text> · descanso {e.rest_seconds}s · RIR {e.rir_target}
@@ -200,7 +202,7 @@ function SessionCard({ s, onStart, onChangeDay }: { s: PlanSession; onStart?: ()
   );
 }
 
-export function PlanView({ plan, onStartSession, onChangeDay }: { plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void; onChangeDay?: (s: PlanSession, weekday: number | null) => void }) {
+export function PlanView({ plan, onStartSession, onEditSession }: { plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void; onEditSession?: (s: PlanSession) => void }) {
   const { colors } = useBrand();
 
   return (
@@ -217,17 +219,17 @@ export function PlanView({ plan, onStartSession, onChangeDay }: { plan: WorkoutP
           key={s.day_index}
           s={s}
           onStart={onStartSession ? () => onStartSession(s) : undefined}
-          onChangeDay={onChangeDay && plan.status === "active" ? (wd) => onChangeDay(s, wd) : undefined}
+          onEdit={onEditSession && plan.status === "active" && s.id ? () => onEditSession(s) : undefined}
         />
       ))}
       <Card title="Series semanales por músculo">
         {Object.entries(plan.weekly_sets).map(([m, v]) => (
           <View key={m} style={{ gap: 6 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ color: colors.text, fontFamily: fontFamily.body }}>{MUSCLE[m] ?? m}</Text>
+              <Text style={{ color: colors.text, fontFamily: fontFamily.body }}>{label(MUSCLE_LABEL, m)}</Text>
               <Text style={{ color: colors.text, fontFamily: fontFamily.heading }}>{v}</Text>
             </View>
-            <ProgressBar tone="info" label={`Series de ${MUSCLE[m] ?? m}`} value={v} max={20} />
+            <ProgressBar tone="info" label={`Series de ${label(MUSCLE_LABEL, m)}`} value={v} max={20} />
           </View>
         ))}
       </Card>
@@ -293,14 +295,14 @@ function ExerciseCatalogView() {
           <Card key={ex.id}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: space[2] }}>
               <Heading level={3} style={{ flex: 1 }}>{ex.name}</Heading>
-              <Badge tone="primary">{MUSCLE[ex.primary_muscle] ?? ex.primary_muscle}</Badge>
+              <Badge tone="primary">{label(MUSCLE_LABEL, ex.primary_muscle)}</Badge>
             </View>
             <Muted style={{ marginTop: 4 }}>
-              Patrón: {ex.movement_pattern} · Material: {ex.equipment.map((eq) => EQUIPMENT[eq] ?? eq).join(", ")}
+              Patrón: {label(PATTERN, ex.movement_pattern)} · Material: {ex.equipment.map((eq) => label(EQUIPMENT, eq)).join(", ")}
             </Muted>
             {ex.secondary_muscles.length > 0 && (
               <Muted style={{ fontSize: 12 }}>
-                Músculos secundarios: {ex.secondary_muscles.map((sm) => MUSCLE[sm] ?? sm).join(", ")}
+                Músculos secundarios: {ex.secondary_muscles.map((sm) => label(MUSCLE_LABEL, sm)).join(", ")}
               </Muted>
             )}
           </Card>
@@ -341,11 +343,8 @@ export function TrainScreen() {
   const noProfile = !profile.loading && !profile.error && profile.data === null;
   const p = profile.data;
   const plan = full.data;
-  // Enlaza una sesión con un día de la semana (si ese día ya lo tenía otra, se intercambian)
-  const changeDay = async (s: PlanSession, weekday: number | null) => {
-    if (!plan) return;
-    if (await act.run(() => api.setSchedule(plan.id, reassignWeekday(plan.sessions, s.id, weekday)))) await full.reload();
-  };
+  // El lápiz de una sesión abre el editor: día de la semana, ejercicios, series y repeticiones
+  const [editingSession, setEditingSession] = useState<PlanSession | null>(null);
 
   const refresh = () => {
     void profile.reload();
@@ -455,7 +454,7 @@ export function TrainScreen() {
                     <StatCard tone="accent" label="Objetivo" value={GOALS[p.goal] ?? p.goal} />
                     <StatCard label="Experiencia" value={LEVELS[p.experience_level] ?? p.experience_level} />
                     <StatCard tone="info" label="Disponibilidad" value={`${p.days_per_week} d`} hint={`${p.session_minutes} min por sesión`} />
-                    <StatCard label="Limitaciones" value={p.limitations.length || "—"} hint={p.limitations.map((l) => JOINTS[l] ?? l).join(", ") || undefined} />
+                    <StatCard label="Limitaciones" value={p.limitations.length || "—"} hint={p.limitations.map((l) => label(JOINTS, l)).join(", ") || undefined} />
                   </View>
 
                   <Button icon="activity" busy={act.busy} onPress={() => void generate()}>
@@ -471,11 +470,14 @@ export function TrainScreen() {
                   {full.loading && !plan && activeId ? (
                     <Loading />
                   ) : plan ? (
-                    <PlanView plan={plan} onStartSession={startSession} onChangeDay={changeDay} />
+                    <PlanView plan={plan} onStartSession={startSession} onEditSession={setEditingSession} />
                   ) : (
                     <Card><Empty icon="clipboard">Aún no tienes rutina. Genera la primera con el botón de arriba.</Empty></Card>
                   )}
                   <Alert tone="info">{MEDICAL_NOTICE}</Alert>
+                  {editingSession && plan ? (
+                    <SessionEditorModal plan={plan} session={editingSession} onClose={() => setEditingSession(null)} onSaved={() => void full.reload()} />
+                  ) : null}
                 </View>
               ) : null}
             </>

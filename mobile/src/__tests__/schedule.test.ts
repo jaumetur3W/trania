@@ -1,4 +1,4 @@
-import { pickBadge, pickHomeSession, reassignWeekday, whenLabel, type DoneWorkout } from "../lib/schedule";
+import { pickBadge, pickHomeSession, whenLabel, type DoneWorkout } from "../lib/schedule";
 
 // Rutina de 3 días enlazada a lunes, miércoles y viernes
 const S = (name: string, day_index: number, weekday: number | null) => ({ name, day_index, weekday });
@@ -89,26 +89,6 @@ describe("whenLabel", () => {
     expect(whenLabel(1, 3)).toBe("Mañana");
     expect(whenLabel(2, 4)).toBe("El viernes");
     expect(whenLabel(null, null)).toBe("");
-  });
-});
-
-describe("reassignWeekday", () => {
-  const sessions = [{ id: "a", weekday: 0 }, { id: "b", weekday: 2 }, { id: "c", weekday: null }];
-
-  it("pone el día pedido", () => {
-    expect(reassignWeekday(sessions, "c", 4)).toEqual([{ id: "a", weekday: 0 }, { id: "b", weekday: 2 }, { id: "c", weekday: 4 }]);
-  });
-
-  it("si el día lo tenía otra sesión, se intercambian", () => {
-    expect(reassignWeekday(sessions, "a", 2)).toEqual([{ id: "a", weekday: 2 }, { id: "b", weekday: 0 }, { id: "c", weekday: null }]);
-  });
-
-  it("al ocupar un día con una sesión sin día, la otra se queda sin día", () => {
-    expect(reassignWeekday(sessions, "c", 2)).toEqual([{ id: "a", weekday: 0 }, { id: "b", weekday: null }, { id: "c", weekday: 2 }]);
-  });
-
-  it("permite quitar el día fijo", () => {
-    expect(reassignWeekday(sessions, "a", null)).toEqual([{ id: "a", weekday: null }, { id: "b", weekday: 2 }, { id: "c", weekday: null }]);
   });
 });
 

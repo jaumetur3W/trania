@@ -10,8 +10,8 @@ from app.core.plans_guard import ensure_plan_feature
 from app.core.tenancy import member_of
 from app.models import SportProfile, User, WorkoutPlan, WorkoutSession
 from app.modules.members.router import _visible as visible_member
-from app.modules.training.schemas import GenerateIn, PlanOut, PlanSummary, ScheduleIn
-from app.modules.training.service import generate_for_member, plan_out
+from app.modules.training.schemas import GenerateIn, PlanOut, PlanSummary, ScheduleIn, SessionEditIn
+from app.modules.training.service import edit_session, generate_for_member, plan_out
 
 router = APIRouter(tags=["workout-plans"])
 
@@ -85,6 +85,25 @@ def set_schedule(plan_id: uuid.UUID, body: ScheduleIn, db: DbSession, actor: Cur
         rows[item.id].weekday = item.weekday
     audit.record(db, action="workout.schedule", entity_type="workout_plan", entity_id=plan.id, actor_user_id=actor.id,
                  gym_id=plan.gym_id)
+    db.commit()
+    return plan_out(db, plan)
+
+
+@router.put("/workout-plans/{plan_id}/sessions/{session_id}", response_model=PlanOut)
+def edit_plan_session(plan_id: uuid.UUID, session_id: uuid.UUID, body: SessionEditIn, db: DbSession, actor: CurrentUser) -> PlanOut:
+    """Edita una sesión de la rutina activa: ejercicios (añadir, quitar, reordenar), series, repeticiones y día de la semana.
+    Lo puede hacer el socio con su propia rutina o el personal que genera rutinas."""
+    plan = _plan_for(db, actor, plan_id)
+    if not (has_permission(actor, Permission.WORKOUTS_GENERATE) or has_permission(actor, Permission.WORKOUTS_SELF)):
+        raise HTTPException(403, "Permiso insuficiente")
+    if plan.status != "active":
+        raise HTTPException(409, "Solo se puede editar la rutina activa")
+    session = db.get(WorkoutSession, session_id)
+    if session is None or session.plan_id != plan.id:
+        raise HTTPException(404, "Sesión no encontrada")
+    edit_session(db, plan, session, body)
+    audit.record(db, action="workout.edit_session", entity_type="workout_plan", entity_id=plan.id, actor_user_id=actor.id,
+                 gym_id=plan.gym_id, details={"session_id": str(session.id)})
     db.commit()
     return plan_out(db, plan)
 

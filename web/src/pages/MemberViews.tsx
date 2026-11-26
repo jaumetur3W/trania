@@ -37,7 +37,7 @@ import {
   type SegmentItem,
 } from "../ui";
 import { Loading, PageHead, dateFmt, dateTimeFmt, useAction } from "./common";
-import { GOALS, JOINTS, LEVELS } from "./labels";
+import { GOALS, JOINTS, LEVELS, label } from "./labels";
 import { MemberSubscriptions } from "./Subscriptions";
 import { ProfileForm } from "./Training";
 
@@ -65,9 +65,11 @@ export function MemberHome() {
   // 3. Acceso y membresía (sección secundaria)
   // Quien entrena por su cuenta no tiene gimnasio: ni membresía, ni QR de acceso, ni clases.
   const personal = me?.account_type === "personal";
+  // Sin gimnasio (espacio personal o aún sin unirse a uno) no hay QR de acceso: se ofrece unirse a uno.
+  const noGym = personal || me?.gym_id == null;
   const ms = useApi<Membership[]>(personal ? null : "/me/memberships");
   const planTarifas = useApi<Plan[]>(personal ? null : "/plans");
-  const qr = useApi<{ access_code: string }>(personal ? null : "/me/qr");
+  const qr = useApi<{ access_code: string }>(noGym ? null : "/me/qr");
   const bookings = useApi<Booking[]>(personal ? null : "/me/bookings");
 
   const activeMembership = ms.data?.find((m) => m.status === "active" || m.status === "cancelling");
@@ -263,18 +265,27 @@ export function MemberHome() {
       {/* --- SECCIÓN SECUNDARIA: ACCESO Y MEMBRESÍA (Tiene su propio apartado) --- */}
       {!personal && <div className="grid two">
         <Card title="Acceso al gimnasio">
-          <div className="row" style={{ alignItems: "center", gap: "var(--space-4)", flexWrap: "wrap" }}>
-            {qr.error ? (
-              <p className="muted">{qr.error}</p>
-            ) : (
-              <QrCode value={qr.data?.access_code} size={140} label="Tu código QR de acceso" />
-            )}
-            <div style={{ flex: 1, minWidth: 170, display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
+          {noGym ? (
+            <div className="stack" style={{ gap: "var(--space-3)" }}>
               <p className="muted" style={{ margin: 0, fontSize: "0.85rem", lineHeight: 1.4 }}>
-                Muestra este código en recepción o escanéalo en el torno. Haz clic en el QR para ampliarlo y ver tu código de acceso.
+                Aún no tienes gimnasio. El código QR de acceso se genera cuando eres socio de uno.
               </p>
+              <div><Button variant="secondary" icon="search" onClick={() => nav("/join")}>Ver gimnasios cercanos</Button></div>
             </div>
-          </div>
+          ) : (
+            <div className="row" style={{ alignItems: "center", gap: "var(--space-4)", flexWrap: "wrap" }}>
+              {qr.error ? (
+                <p className="muted">{qr.error}</p>
+              ) : (
+                <QrCode value={qr.data?.access_code} size={140} label="Tu código QR de acceso" />
+              )}
+              <div style={{ flex: 1, minWidth: 170, display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
+                <p className="muted" style={{ margin: 0, fontSize: "0.85rem", lineHeight: 1.4 }}>
+                  Muestra este código en recepción o escanéalo en el torno. Haz clic en el QR para ampliarlo y ver tu código de acceso.
+                </p>
+              </div>
+            </div>
+          )}
         </Card>
 
         <Card
@@ -471,7 +482,7 @@ export function MemberProfile() {
                   <StatCard label="Objetivo" value={GOALS[sp.data.goal] ?? sp.data.goal} tone="accent" />
                   <StatCard label="Nivel" value={LEVELS[sp.data.experience_level] ?? sp.data.experience_level} />
                   <StatCard label="Disponibilidad" value={`${sp.data.days_per_week} días`} hint={`${sp.data.session_minutes} min/sesión`} tone="info" />
-                  <StatCard label="Molestias" value={sp.data.limitations.length || "Ninguna"} hint={sp.data.limitations.map((l) => JOINTS[l] ?? l).join(", ") || undefined} />
+                  <StatCard label="Molestias" value={sp.data.limitations.length || "Ninguna"} hint={sp.data.limitations.map((l) => label(JOINTS, l)).join(", ") || undefined} />
                 </div>
                 <div>
                   <span className="muted">Altura y peso inicial: </span>
