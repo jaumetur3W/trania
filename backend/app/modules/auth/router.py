@@ -3,7 +3,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select, update
@@ -213,7 +213,7 @@ class ChangePasswordIn(BaseModel):
 
 
 @router.post("/change-password", response_model=Token)
-def change_password(body: ChangePasswordIn, db: DbSession, user: CurrentUser, request: Request) -> Token:
+def change_password(body: ChangePasswordIn, db: DbSession, user: CurrentUser, request: Request, background: BackgroundTasks) -> Token:
     """Cambia la contraseña propia. Cierra las demás sesiones y devuelve un token nuevo para esta."""
     if get_settings().auth_provider != "local":
         raise HTTPException(status.HTTP_409_CONFLICT, "Las contraseñas se gestionan en el proveedor de autenticación externo")
@@ -241,7 +241,7 @@ def change_password(body: ChangePasswordIn, db: DbSession, user: CurrentUser, re
     audit.record(db, action="auth.change_password", entity_type="user", entity_id=user.id, actor_user_id=user.id, gym_id=user.gym_id)
     db.commit()
     if is_smtp_configured():
-        send_password_changed_email(user.email, user.first_name)
+        background.add_task(send_password_changed_email, user.email, user.first_name)   # tras responder: SMTP no bloquea la petición
     s = get_settings()
     return Token(
         access_token=create_access_token(user.id),
@@ -332,7 +332,7 @@ class PasswordResetConfirmIn(BaseModel):
 
 
 @router.post("/password-reset/request")
-def request_password_reset(body: PasswordResetRequestIn, request: Request, db: DbSession) -> dict[str, str]:
+def request_password_reset(body: PasswordResetRequestIn, request: Request, db: DbSession, background: BackgroundTasks) -> dict[str, str]:
     """Envía por SMTP un enlace de un solo uso para restablecer la contraseña.
 
     Responde siempre de forma genérica para no revelar si el correo existe.
@@ -382,7 +382,8 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request, db: D
         )
         db.commit()
         reset_url = f"{settings.app_base_url.rstrip('/')}/reset-password?token={raw_token}"
-        send_password_reset_email(user.email, user.first_name, reset_url, settings.password_reset_ttl_minutes)
+        # En segundo plano: con SMTP lento la respuesta tardaría más si la cuenta existe, y eso delataría qué correos están registrados
+        background.add_task(send_password_reset_email, user.email, user.first_name, reset_url, settings.password_reset_ttl_minutes)
 
     return {
         "status": "ok",
@@ -395,10 +396,13 @@ def _load_valid_reset_token(db: DbSession, raw_token: str) -> PasswordResetToken
         select(PasswordResetToken).where(PasswordResetToken.token_hash == _hash_reset_token(raw_token))
     )
     now = datetime.now(UTC)
+    # expires_at llega con zona horaria (timestamptz): `.replace(tzinfo=UTC)` movería el instante si la sesión de la BD no va en UTC
+    expires = row.expires_at if row is not None and row.expires_at.tzinfo else (row.expires_at.replace(tzinfo=UTC) if row is not None else None)
     if (
         row is None
         or row.used_at is not None
-        or row.expires_at.replace(tzinfo=UTC) <= now
+        or expires is None
+        or expires <= now
         or row.user is None
         or row.user.deleted_at is not None
         or not row.user.is_active
@@ -416,7 +420,7 @@ def validate_password_reset(token: str, db: DbSession) -> dict[str, object]:
 
 
 @router.post("/password-reset/confirm")
-def confirm_password_reset(body: PasswordResetConfirmIn, db: DbSession) -> dict[str, str]:
+def confirm_password_reset(body: PasswordResetConfirmIn, db: DbSession, background: BackgroundTasks) -> dict[str, str]:
     """Aplica la nueva contraseña, consume el token y cierra sesiones previas."""
     if get_settings().auth_provider != "local":
         raise HTTPException(status.HTTP_409_CONFLICT, "Las contraseñas se gestionan en el proveedor de autenticación externo")
@@ -437,5 +441,5 @@ def confirm_password_reset(body: PasswordResetConfirmIn, db: DbSession) -> dict[
     )
     db.commit()
     if is_smtp_configured():
-        send_password_changed_email(user.email, user.first_name)
+        background.add_task(send_password_changed_email, user.email, user.first_name)
     return {"status": "ok"}

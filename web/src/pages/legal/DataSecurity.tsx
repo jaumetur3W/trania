@@ -13,12 +13,14 @@ export default function DataSecurity() {
         <ul>
           <li><strong>Contraseñas</strong> almacenadas con un cifrado irreversible (Argon2id); nunca en claro. Se exige una longitud mínima de 12 caracteres.</li>
           <li><strong>Conexiones cifradas</strong>: el acceso a TranIA se sirve por HTTPS.</li>
+          <li><strong>Recuperar la contraseña</strong> por correo: enlace de un solo uso que caduca a los 30 minutos y se guarda cifrado; la respuesta es la misma exista o no la cuenta (no se revela qué correos están registrados), al usarlo se cierran todas tus sesiones y te avisamos por correo del cambio.</li>
           <li><strong>Sesiones</strong> con caducidad, posibilidad de cerrarlas y revocación del acceso al cerrar sesión o cambiar la contraseña.</li>
           <li><strong>Protección frente a ataques de fuerza bruta</strong>: límite de intentos de acceso por cuenta y por dirección, con bloqueo temporal, y el mismo mensaje de error si el usuario no existe o la contraseña es incorrecta.</li>
           <li><strong>Control de acceso por rol y aislamiento por gimnasio</strong>: cada persona solo accede a lo que su rol permite y los datos de un gimnasio no son visibles para otro. Quien entrena por su cuenta tiene un espacio personal privado.</li>
           <li><strong>Validación de datos de entrada</strong>, límite de tamaño de las peticiones y cabeceras de seguridad (CSP, X-Content-Type-Options, política de referencia y de permisos, protección frente a incrustación).</li>
           <li><strong>Fotos de perfil</strong>: se validan por contenido, se limitan en tamaño, se les elimina la información oculta (EXIF/ubicación) y solo se sirven a personas con sesión y permiso.</li>
-          <li><strong>Registro de auditoría</strong> de inicios de sesión, altas, cambios, bajas, exportaciones y supresiones, sin guardar contraseñas.</li>
+          <li><strong>Registro de auditoría</strong> de inicios de sesión, altas, cambios, bajas, exportaciones y supresiones, sin guardar contraseñas ni valores de salud.</li>
+          <li><strong>Datos de salud importados</strong> (Apple Salud / Health Connect): solo lectura, agregados por día, con consentimiento por categoría; el backend rechaza datos de una categoría sin consentimiento y los borra al retirarlo.</li>
           <li><strong>Datos de pago</strong>: no almacenamos números de tarjeta; los gestiona un proveedor de pagos certificado.</li>
           <li><strong>Minimización</strong>: los datos de salud son opcionales y solo se tratan con tu consentimiento explícito, que puedes retirar.</li>
           <li><strong>Supresión y portabilidad</strong>: puedes descargar tus datos y eliminar tu cuenta desde la aplicación.</li>

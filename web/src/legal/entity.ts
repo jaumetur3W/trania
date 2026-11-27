@@ -8,8 +8,8 @@
 
 /** Versión de los textos. Cámbiala al modificarlos: se guarda con la aceptación de cada persona.
  *  Debe coincidir con backend/app/core/legal.py y mobile/src/lib/legal.ts. */
-export const LEGAL_VERSION = "2026-11-26";
-export const LEGAL_DATE_LABEL = "26 de noviembre de 2026";
+export const LEGAL_VERSION = "2026-11-27";
+export const LEGAL_DATE_LABEL = "27 de noviembre de 2026";
 
 export const ENTITY = {
   /** Razón social, o nombre y apellidos si es una persona física. */

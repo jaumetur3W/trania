@@ -78,7 +78,7 @@ def send_password_reset_email(to_email: str, first_name: str, reset_url: str, tt
         f"<p>Hola {safe_name},</p>"
         "<p>Hemos recibido una solicitud para cambiar la contraseña de tu cuenta en <strong>TranIA</strong>.</p>"
         f"<p><a href=\"{safe_url}\" style=\"display:inline-block;padding:10px 18px;border-radius:8px;"
-        "background:#ff5a1f;color:#ffffff;text-decoration:none;font-weight:600\">Cambiar contraseña</a></p>"
+        "background:#B7F529;color:#101418;text-decoration:none;font-weight:700\">Cambiar contraseña</a></p>"
         f"<p style=\"font-size:14px;color:#4b5563\">Este enlace es de un solo uso y caduca en {ttl_minutes} minutos. "
         f"Si el botón no funciona, copia esta dirección:<br><span style=\"word-break:break-all\">{safe_url}</span></p>"
         "<p style=\"font-size:13px;color:#6b7280\">Si no solicitaste este cambio, puedes ignorar este correo.</p>"

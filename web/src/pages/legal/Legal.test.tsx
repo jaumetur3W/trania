@@ -54,14 +54,14 @@ describe("contenido imprescindible", () => {
   it("privacidad: responsable/encargado, datos de salud con consentimiento explícito, derechos, AEPD y cookies", () => {
     const { container } = at("/privacidad");
     const text = container.textContent ?? "";
-    for (const s of ["encargado del tratamiento", "consentimiento explícito", "retirar el consentimiento", "Eliminar mi cuenta", "Descargar mis datos", "Agencia Española de Protección de Datos", "No usamos cookies ni herramientas de analítica", "no necesitas aceptar un banner"]) expect(text).toContain(s);
+    for (const s of ["encargado del tratamiento", "consentimiento explícito", "retirar el consentimiento", "Eliminar mi cuenta", "Descargar mis datos", "Agencia Española de Protección de Datos", "No usamos cookies ni herramientas de analítica", "no necesitas aceptar un banner", "Apple Salud y Health Connect", "por separado para cada categoría", "borramos lo importado de esa categoría", "no los usamos para publicidad", "Enlaces de restablecimiento de contraseña"]) expect(text).toContain(s);
     expect(text).not.toMatch(/\b(lower_back|hypertrophy)\b/);
   });
 
   it("seguridad: medidas, roles, proveedores, incidentes en 72 h y contacto de vulnerabilidades", () => {
     const { container } = at("/seguridad-datos");
     const text = container.textContent ?? "";
-    for (const s of ["Argon2id", "72 horas", "Proveedores que intervienen", "vulnerabilidad"]) expect(text).toContain(s);
+    for (const s of ["Argon2id", "72 horas", "Proveedores que intervienen", "vulnerabilidad", "Recuperar la contraseña", "no se revela qué correos están registrados", "Datos de salud importados"]) expect(text).toContain(s);
     for (const p of SUBPROCESSORS) expect(text).toContain(p.purpose);
   });
 

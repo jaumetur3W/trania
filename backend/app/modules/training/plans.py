@@ -96,6 +96,27 @@ def set_schedule(plan_id: uuid.UUID, body: ScheduleIn, db: DbSession, actor: Cur
     return plan_out(db, plan)
 
 
+# OJO: «/sessions/order» (ruta fija) debe ir ANTES de «/sessions/{session_id}»; si no, FastAPI toma «order» por un id de sesión (422).
+@router.put("/workout-plans/{plan_id}/sessions/order", response_model=PlanOut)
+def reorder_sessions(plan_id: uuid.UUID, body: ReorderIn, db: DbSession, actor: CurrentUser) -> PlanOut:
+    """Reordena los días de una rutina activa. El socio la suya; el personal con permiso de generar, la de sus clientes.
+
+    Cambia `day_index` (y con él la etiqueta «Día n» y qué sesión toca después); no toca ejercicios ni series."""
+    plan = _plan_for(db, actor, plan_id)
+    if not (has_permission(actor, Permission.WORKOUTS_GENERATE) or has_permission(actor, Permission.WORKOUTS_SELF)):
+        raise HTTPException(403, "Permiso insuficiente")
+    if plan.status != "active":
+        raise HTTPException(409, "Solo se puede reordenar una rutina activa")
+    sessions = {s.id: s for s in db.scalars(select(WorkoutSession).where(WorkoutSession.plan_id == plan.id))}
+    if len(body.session_ids) != len(set(body.session_ids)) or set(body.session_ids) != set(sessions):
+        raise HTTPException(422, "Indica todos los días de la rutina exactamente una vez")
+    for i, sid in enumerate(body.session_ids, start=1):
+        sessions[sid].day_index = i
+    audit.record(db, action="workout.reorder", entity_type="workout_plan", entity_id=plan.id, actor_user_id=actor.id, gym_id=plan.gym_id)
+    db.commit()
+    return plan_out(db, plan)
+
+
 @router.put("/workout-plans/{plan_id}/sessions/{session_id}", response_model=PlanOut)
 def edit_plan_session(plan_id: uuid.UUID, session_id: uuid.UUID, body: SessionEditIn, db: DbSession, actor: CurrentUser) -> PlanOut:
     """Edita una sesión de la rutina activa: ejercicios (añadir, quitar, reordenar), series, repeticiones y día de la semana.
@@ -170,26 +191,6 @@ def get_mesocycle(plan_id: uuid.UUID, db: DbSession, actor: CurrentUser, weeks: 
     )
     meso = generate_mesocycle(base_plan, total_weeks=weeks, goal=plan.goal)
     return asdict(meso)
-
-
-@router.put("/workout-plans/{plan_id}/sessions/order", response_model=PlanOut)
-def reorder_sessions(plan_id: uuid.UUID, body: ReorderIn, db: DbSession, actor: CurrentUser) -> PlanOut:
-    """Reordena los días de una rutina activa. El socio la suya; el personal con permiso de generar, la de sus clientes.
-
-    Cambia `day_index` (y con él la etiqueta «Día n» y qué sesión toca después); no toca ejercicios ni series."""
-    plan = _plan_for(db, actor, plan_id)
-    if not (has_permission(actor, Permission.WORKOUTS_GENERATE) or has_permission(actor, Permission.WORKOUTS_SELF)):
-        raise HTTPException(403, "Permiso insuficiente")
-    if plan.status != "active":
-        raise HTTPException(409, "Solo se puede reordenar una rutina activa")
-    sessions = {s.id: s for s in db.scalars(select(WorkoutSession).where(WorkoutSession.plan_id == plan.id))}
-    if len(body.session_ids) != len(set(body.session_ids)) or set(body.session_ids) != set(sessions):
-        raise HTTPException(422, "Indica todos los días de la rutina exactamente una vez")
-    for i, sid in enumerate(body.session_ids, start=1):
-        sessions[sid].day_index = i
-    audit.record(db, action="workout.reorder", entity_type="workout_plan", entity_id=plan.id, actor_user_id=actor.id, gym_id=plan.gym_id)
-    db.commit()
-    return plan_out(db, plan)
 
 
 @router.post("/workout-plans/{plan_id}/archive", response_model=PlanSummary)
