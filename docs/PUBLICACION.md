@@ -1,6 +1,6 @@
 # Qué falta para publicar TranIA al público
 
-Revisión del 26-nov-2026 hecha sobre el código y la documentación del repositorio. **Veredicto: la app está lista para un piloto cerrado, pero no para abrirla al público general todavía.** Hay cinco bloqueantes (sección 1). Lo que no he podido comprobar (infraestructura real, cuentas de tienda, datos legales) lo marco como «decisión tuya».
+Revisión del 26-nov-2026, actualizada el 27-nov tras integrar la rama `versio2parts` (apps separadas, salud, recuperación de contraseña por SMTP). Hecha sobre el código y la documentación del repositorio. **Veredicto: la app está lista para un piloto cerrado, pero no para abrirla al público general todavía.** Hay cinco bloqueantes (sección 1). Lo que no he podido comprobar (infraestructura real, cuentas de tienda, datos legales) lo marco como «decisión tuya».
 
 Prioridad: **P0** = bloquea publicar · **P1** = hazlo antes del lanzamiento o en las primeras semanas · **P2** = mejora.
 
@@ -9,10 +9,10 @@ Prioridad: **P0** = bloquea publicar · **P1** = hazlo antes del lanzamiento o e
 | # | Bloqueante | Estado |
 |---|---|---|
 | 1 | Datos del titular y revisión jurídica de los textos legales | Textos escritos; faltan tus datos y la revisión (sección 2) |
-| 2 | Recuperación de contraseña y correo transaccional | **No existe** (no hay envío de emails en el backend) |
+| 2 | Recuperación de contraseña y correo transaccional | **Hecho en código (SMTP); falta configurarlo en producción** (sección 3) y verificar el email al registrarse |
 | 3 | Copias de seguridad y restauración probada | **No hay nada configurado en el repositorio** |
 | 4 | Dominio propio de producción (hoy `jaumetur.es/trania`) | Pendiente de decisión |
-| 5 | Registro y cuentas de las tiendas (Apple/Google) + build firmada | Sin configurar (`eas.json`, firma, fichas) |
+| 5 | Cuentas de las tiendas (Apple/Google) + build firmada | Ruta recomendada: Capacitor sobre la PWA (`docs/APPS.md`); no hay proyectos nativos ni firma (sección 5) |
 
 ## 1. Hecho en esta entrega
 
@@ -21,6 +21,16 @@ Prioridad: **P0** = bloquea publicar · **P1** = hazlo antes del lanzamiento o e
 - **Eliminación de la cuenta desde la app** (requisito de Apple y Google): web (tu foto → «Mi cuenta») y móvil (Perfil → «Privacidad y cuenta»), con confirmación escrita. Usa el endpoint de supresión que ya existía (`POST /me/anonymize`).
 - **Descarga de datos** (portabilidad): ya existía en la web; añadida al móvil.
 - **Arreglos detectados al revisar**: la activación de invitaciones y su redirección fallaban bajo la ruta `/trania` (usaban `window.location.pathname`).
+
+### Integración del 27-nov (revisión de lo del 26-nov 15–20 h)
+
+- **Producción estaba a medias desde las 16:35 del 26-nov**: la web nueva se publicó pero la API no, porque `alembic upgrade head` fallaba (`column "weekday" already exists`). Causa: la rama `versio2parts` numeró sus migraciones 0024-0026 y al fusionar se renumeraron las ya desplegadas (0024 `session_weekday`, 0025 `terms_acceptance`), que producción ya había aplicado con esos ids. Corregido: las dos desplegadas conservan su id y las de la otra rama pasan a 0026-0028; el head sigue siendo 0029. `backend/tests/test_migrations_chain.py` impide repetirlo (una sola cabeza, cadena lineal y ids desplegados fijados).
+- **Despliegue**: la web ya no se publica si falla la API (`needs: deploy-backend`).
+- La ruta `PUT /workout-plans/{id}/sessions/order` (reordenar días) quedaba tapada por `/sessions/{session_id}` (422): se declara antes.
+- Las altas en los tests de la otra rama no enviaban `accept_terms`: corregido.
+- Recuperación de contraseña: el correo sale en segundo plano (si no, el tiempo de respuesta delata qué correos existen) y la caducidad del token ya no depende de la zona horaria de la sesión de la BD.
+- Textos legales actualizados (versión 2026-11-27) con los datos de salud de Apple Salud/Health Connect, los objetivos de nutrición y la recuperación de contraseña.
+- Eliminado `nextSession.ts` (web y móvil): duplicaba `pickHomeSession`; sus casos de prueba pasaron a `schedule.test`.
 
 ## 2. Legal y protección de datos (RGPD / LOPDGDD / LSSI-CE)
 
@@ -42,7 +52,7 @@ Prioridad: **P0** = bloquea publicar · **P1** = hazlo antes del lanzamiento o e
 
 | Prio | Qué | Detalle |
 |---|---|---|
-| **P0** | **«He olvidado mi contraseña»** | No existe flujo de recuperación para el usuario final. El backend **no envía ningún correo** (las invitaciones solo devuelven un enlace que copia el administrador). Hace falta un proveedor de email transaccional (con SPF/DKIM/DMARC), plantillas y los endpoints de solicitud/restablecimiento con token de un solo uso y caducidad. |
+| **P0** | **Configurar el correo en producción** | El flujo «He olvidado mi contraseña» existe (web `/reset-password`, `POST /auth/password-reset/request|confirm`, token de un solo uso, hash, 30 min, cierra sesiones, aviso de cambio). Sin `TRANIA_SMTP_*` responde 503. Falta: contratar un proveedor SMTP (con SPF/DKIM/DMARC), poner `TRANIA_SMTP_HOST/USER/PASSWORD/FROM` en `/opt/trania/.env` y **`TRANIA_APP_BASE_URL` con la ruta completa** (hoy `https://jaumetur.es/trania`: si falta `/trania`, el enlace del correo da 404). Añadir el proveedor a la lista de subencargados. La app móvil Expo no tiene pantalla de recuperación (solo la web). Las invitaciones siguen devolviendo el enlace al administrador en vez de enviarlo por correo. |
 | P1 | **Verificación de email** | Hoy cualquiera puede registrarse con un email ajeno. Necesario también para evitar cuentas basura. |
 | P1 | **Anti-abuso en el registro** | `/auth/register` no tiene límite de intentos ni captcha. |
 | P1 | **Límites y revocación compartidos** | El límite de intentos de login y la lista de JWT revocados viven **en memoria de cada proceso**: con 2 workers (la configuración objetivo) el límite se duplica y un cierre de sesión puede no revocar en el otro worker; se pierden al reiniciar. Pasarlos a Redis o a la base de datos. Además, la IP se toma de `X-Forwarded-For` sin comprobar que venga del proxy: configura nginx para sobrescribirla. |
@@ -65,15 +75,16 @@ Prioridad: **P0** = bloquea publicar · **P1** = hazlo antes del lanzamiento o e
 
 ## 5. Publicación en tiendas
 
-La app móvil **no se ha probado nunca en un dispositivo ni emulador**: solo con tests. Hazlo antes de nada.
+Hay dos rutas (ver `docs/APPS.md`): **Capacitor sobre la PWA** (recomendada: un solo código para web, tiendas y trabajadores; solo existe `web/capacitor.config.ts`, sin proyectos nativos) y la app **Expo** de `mobile/` (solo socios, con Apple Salud/Health Connect). Decide cuál se publica; la declaración de datos de salud (`docs/HEALTH_DATA_DECLARATION.md`) está escrita para Expo. **Ninguna se ha probado nunca en un dispositivo ni emulador**: solo con tests. Hazlo antes de nada.
 
 | Prio | Qué |
 |---|---|
 | **P0** | Cuentas de desarrollador (Apple, 99 $/año; Google Play, 25 $ una vez) a nombre de la entidad titular. |
-| **P0** | **Configuración de compilación**: no hay `eas.json`, ni `extra.eas.projectId`, ni versión de compilación (`ios.buildNumber`, `android.versionCode`). Los identificadores `tech.trania.app` deben corresponder a un dominio que controles. |
+| **P0** | **Configuración de compilación**: con Expo no hay `eas.json`, ni `extra.eas.projectId`, ni `ios.buildNumber`/`android.versionCode`; con Capacitor no se han añadido las dependencias ni `cap add`. Los identificadores (`tech.trania.app` en Expo, `com.trania.app` en Capacitor: unifícalos) deben corresponder a un dominio que controles. La app de escritorio (`desktop/`, Electron) no está firmada (SmartScreen avisará). |
 | **P0** | Probar en dispositivos reales: tema oscuro, teclado, notificaciones locales del descanso (falta el plugin `expo-notifications` en `app.json`; comprueba el permiso de notificaciones en Android 13+), cámara/fotos, modo segundo plano. El icono de la app también requiere compilar. |
 | **P0** | **URL de política de privacidad** (ya existe `/privacidad`, cuando tenga dominio y datos reales) y de soporte. |
-| **P0** | **Eliminación de cuenta dentro de la app**: hecho. |
+| **P0** | **Eliminación de cuenta dentro de la app**: hecho (web y Expo). |
+| **P0** | **Datos de salud**: completar los `[COMPLETAR]` de `docs/HEALTH_DATA_DECLARATION.md` (formularios de Apple y Google y cuenta de demostración) y confirmar el cifrado en reposo. |
 | P1 | Fichas: nombre, descripción, capturas (móvil y tableta), icono, categoría (Salud y forma física), clasificación por edad. |
 | P1 | **Apple**: etiquetas de privacidad (App Privacy), cuenta de demostración para la revisión, y explicar que las membresías son servicios físicos (no requieren compra dentro de la app). Si más adelante vendes funciones digitales a particulares, entran en la compra integrada. |
 | P1 | **Google Play**: formulario de **Seguridad de los datos**, declaración de **apps de salud**, público objetivo y política de contenido. |

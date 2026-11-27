@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 
 from fastapi.testclient import TestClient
@@ -150,3 +150,33 @@ def test_password_reset_full_flow_and_single_use(client: TestClient, db, monkeyp
     db.commit()
     assert client.get(f"/auth/password-reset/validate?token={token}").status_code == 400
     get_settings.cache_clear()
+
+
+def test_la_caducidad_del_token_respeta_la_zona_horaria_del_valor():
+    """`expires_at` es timestamptz: con una sesión de BD que no vaya en UTC llega con otro offset, y tratarlo como UTC
+    movería el instante (aceptaría tokens caducados o rechazaría vigentes)."""
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from app.modules.auth.router import _load_valid_reset_token
+
+    user = SimpleNamespace(deleted_at=None, is_active=True, gym=None)
+    plus5 = timezone(timedelta(hours=5))
+
+    def load(expires_at):
+        row = SimpleNamespace(used_at=None, expires_at=expires_at, user=user)
+        db = SimpleNamespace(scalar=lambda *_a, **_k: row)
+        return _load_valid_reset_token(db, "token-cualquiera-0123456789")
+
+    # caducó hace 10 min, expresado con offset +05:00 (lectura local 16:50 si en UTC son las 11:50)
+    expired = (datetime.now(UTC) - timedelta(minutes=10)).astimezone(plus5)
+    try:
+        load(expired)
+        raise AssertionError("un token caducado se aceptó por tratar el offset como UTC")
+    except HTTPException as e:
+        assert e.status_code == 400
+    # vigente 10 min más, con offset +05:00
+    assert load((datetime.now(UTC) + timedelta(minutes=10)).astimezone(plus5)).used_at is None
+    # sin zona horaria (naive) se interpreta como UTC
+    assert load((datetime.now(UTC) + timedelta(minutes=10)).replace(tzinfo=None)).used_at is None

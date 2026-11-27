@@ -13,9 +13,22 @@ const users = {
 };
 const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
 
+// Resumen del panel con la forma real: con `[]` el Dashboard fallaba (`recent_activity.length`) cuando la respuesta llegaba
+// después de que el test ya hubiera comprobado la navegación, y el error no capturado rompía el test al azar.
+const SUMMARY = {
+  members_total: 0, members_active: 0, new_members_30d: 0, left_members_30d: 0, active_memberships: 0, expiring_memberships_7d: 0,
+  revenue_month_cents: 0, pending_payments_cents: 0, occupancy_now: 0, upcoming_sessions_7d: 0, bookings_upcoming: 0,
+  equipment_out_of_order: 0, recent_activity: [],
+};
+
 function mount(user: unknown | null) {
   if (user) localStorage.setItem("trania.token", "t");
-  vi.spyOn(globalThis, "fetch").mockImplementation((url) => (String(url).includes("/auth/me") ? json(user) : json([])));
+  vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+    const u = String(url);
+    if (u.includes("/auth/me")) return json(user);
+    if (u.includes("/dashboard/summary")) return json(SUMMARY);
+    return json([]);
+  });
   return render(<MemoryRouter><AuthProvider><App /></AuthProvider></MemoryRouter>);
 }
 

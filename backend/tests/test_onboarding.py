@@ -75,7 +75,7 @@ PW = "clave-larga-segura-1"
 
 def _personal_user_with_history(client, auth):
     """Cuenta libre con perfil, rutina, un entreno completado y una medida de peso."""
-    assert client.post("/auth/register", json={"email": "libre@example.com", "password": PW, "first_name": "Li", "last_name": "Bre",
+    assert client.post("/auth/register", json={"accept_terms": True, "email": "libre@example.com", "password": PW, "first_name": "Li", "last_name": "Bre",
                                                "account_type": "independent"}).status_code == 201
     h = auth("libre@example.com", PW)
     assert client.put("/me/sport-profile", json={"goal": "hypertrophy", "experience_level": "intermediate", "days_per_week": 3,
@@ -139,7 +139,7 @@ def test_gym_staff_and_other_users_cannot_read_someone_elses_checkout(client, ma
     plan = _plan(client, auth("admin@example.com"))
     h, _, _ = _personal_user_with_history(client, auth)
     co = client.post("/onboarding/join", json={"gym_id": str(gym.id), "plan_id": plan["id"]}, headers=h).json()
-    client.post("/auth/register", json={"email": "otro@example.com", "password": PW, "first_name": "O", "last_name": "T"})
+    client.post("/auth/register", json={"accept_terms": True, "email": "otro@example.com", "password": PW, "first_name": "O", "last_name": "T"})
     ho = auth("otro@example.com", PW)
     assert client.get(f"/me/checkout/{co['id']}", headers=ho).status_code in (403, 404)
     assert client.post(f"/me/checkout/{co['id']}/simulate", headers=ho).status_code in (403, 404)

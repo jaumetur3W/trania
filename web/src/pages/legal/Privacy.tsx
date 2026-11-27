@@ -25,6 +25,8 @@ export default function Privacy() {
           <tr><td>Cuenta y seguridad</td><td>Contraseña (almacenada con cifrado irreversible), fecha de aceptación de los términos, inicios de sesión, dirección IP y dispositivo para detectar accesos indebidos</td><td>Generados al usar el servicio</td></tr>
           <tr><td>Perfil deportivo</td><td>Objetivo, nivel, días y tiempo disponibles, material, historial deportivo, altura y peso</td><td>Tú</td></tr>
           <tr><td><strong>Datos de salud</strong> (categoría especial)</td><td>Zonas con molestias o limitaciones, notas sobre limitaciones, medidas corporales, y datos de bienestar diario (sueño, agujetas, estrés, energía, pulso en reposo)</td><td>Tú (siempre opcionales)</td></tr>
+          <tr><td><strong>Datos de salud importados</strong> (categoría especial, opcionales)</td><td>Si los conectas desde Apple Salud o Health Connect en el móvil: peso, % graso, masa magra, horas de sueño, pulso en reposo, variabilidad de la frecuencia cardiaca (HRV), pasos, calorías activas y datos de nutrición (calorías, proteína, carbohidratos, grasa, fibra, agua). Recibimos un valor por día y tipo de dato; nunca lecturas continuas ni ubicación</td><td>Tu móvil, con tu permiso</td></tr>
+          <tr><td>Objetivos de nutrición</td><td>Calorías y macros objetivo que fijas tú o tu entrenador</td><td>Tú o tu entrenador</td></tr>
           <tr><td>Entrenamiento</td><td>Rutinas, series, repeticiones, cargas, marcas personales, sensaciones, valoraciones</td><td>Tú y el motor de rutinas</td></tr>
           <tr><td>Gestión del gimnasio</td><td>Membresías, reservas de clases, accesos con QR, pagos y facturas</td><td>Tú y tu gimnasio</td></tr>
           <tr><td>Pagos</td><td>Importe, fecha, estado y referencia del pago. <strong>No guardamos el número de tu tarjeta</strong>: lo gestiona el proveedor de pagos</td><td>Proveedor de pagos</td></tr>
@@ -35,6 +37,7 @@ export default function Privacy() {
       <section aria-labelledby="p3">
         <h2 id="p3">3. Datos de salud: tu consentimiento explícito</h2>
         <p>Los datos sobre limitaciones físicas, medidas corporales y bienestar son datos de salud. Solo los tratamos si nos das tu <strong>consentimiento explícito</strong> (art. 9.2.a RGPD), que te pedimos al completar tu perfil deportivo y registramos con su fecha. Son opcionales: sin ellos puedes seguir usando TranIA, aunque las rutinas serán menos precisas. <strong>Puedes retirar el consentimiento en cualquier momento</strong> editando tu perfil o eliminando tu cuenta, sin que afecte a lo anterior. Con ellos adaptamos las rutinas, evitamos ejercicios que cargan zonas con molestias y ajustamos la carga según tu recuperación.</p>
+        <p><strong>Apple Salud y Health Connect.</strong> Si decides conectarlos, TranIA solo <strong>lee</strong> los datos (nunca escribe en tu salud) y te pide un consentimiento <strong>por separado para cada categoría</strong> (composición corporal, sueño y recuperación, actividad, nutrición). Puedes desactivar cualquiera cuando quieras desde el perfil deportivo; <strong>al desactivarla borramos lo importado de esa categoría</strong>. Los usamos para calcular tu recuperación diaria, mostrar tu evolución y tu adherencia a la dieta, y para que tu entrenador pueda ajustar tu plan. Son indicadores orientativos, no un diagnóstico, y <strong>no los usamos para publicidad, ni para entrenar modelos de inteligencia artificial, ni los cedemos a terceros</strong>.</p>
       </section>
 
       <section aria-labelledby="p4">
@@ -46,7 +49,7 @@ export default function Privacy() {
           <tr><td>Cobros, facturación y obligaciones fiscales y contables</td><td>Obligación legal (art. 6.1.c)</td></tr>
           <tr><td>Seguridad del servicio, prevención de fraude y de accesos indebidos, registro de acciones</td><td>Interés legítimo en proteger el servicio y a las personas usuarias (art. 6.1.f)</td></tr>
           <tr><td>Atender tus consultas y el ejercicio de tus derechos</td><td>Obligación legal (art. 6.1.c) e interés legítimo</td></tr>
-          <tr><td>Avisos relacionados con tu cuenta (cambios de términos, seguridad)</td><td>Ejecución del contrato y obligación legal</td></tr>
+          <tr><td>Avisos relacionados con tu cuenta: enlace para restablecer la contraseña, confirmación de cambio de contraseña, cambios de términos y seguridad</td><td>Ejecución del contrato y obligación legal</td></tr>
         </tbody></table>
         <p>No enviamos comunicaciones comerciales sin tu consentimiento previo.</p>
       </section>
@@ -54,7 +57,7 @@ export default function Privacy() {
       <section aria-labelledby="p5">
         <h2 id="p5">5. Con quién compartimos tus datos</h2>
         <ul>
-          <li><strong>Tu gimnasio</strong>, si eres socio: ve los datos de tu relación con él, según los permisos de cada rol (por ejemplo, un entrenador solo ve a sus clientes). Si entrenas por tu cuenta, <strong>ningún gimnasio ve tus datos</strong>.</li>
+          <li><strong>Tu gimnasio</strong>, si eres socio: ve los datos de tu relación con él, según los permisos de cada rol (por ejemplo, un entrenador solo ve a sus clientes asignados; tu entrenador y los administradores de tu gimnasio ven también tus datos de salud importados y tus objetivos de nutrición). Si entrenas por tu cuenta, <strong>ningún gimnasio ve tus datos</strong>.</li>
           <li><strong>Proveedores que nos prestan servicios</strong> (encargados del tratamiento) y que solo pueden usar los datos bajo nuestras instrucciones y con contrato conforme al art. 28 RGPD: alojamiento, procesamiento de pagos y envío de emails. Puedes ver la lista en <Link to="/seguridad-datos">Seguridad y tratamiento de datos</Link>.</li>
           <li><strong>Administraciones y autoridades</strong>, cuando una ley nos obligue.</li>
         </ul>
@@ -71,6 +74,8 @@ export default function Privacy() {
         <table className="table"><thead><tr><th>Datos</th><th>Plazo</th></tr></thead><tbody>
           <tr><td>Datos de tu cuenta, perfil, entrenamientos y bienestar</td><td>Mientras mantengas la cuenta. Al eliminarla, se anonimizan tus datos identificativos y se suprimen tus medidas corporales, tus registros de bienestar y tus limitaciones</td></tr>
           <tr><td>Pagos y facturas</td><td>Durante los plazos que exige la normativa fiscal y mercantil (en general, hasta 6 años), desvinculados de tus datos de contacto cuando eliminas la cuenta</td></tr>
+          <tr><td>Datos de salud importados</td><td>Mientras mantengas la cuenta y la categoría activa. Al desactivar una categoría se borra lo importado de ella; al eliminar la cuenta se suprimen las lecturas, los consentimientos y los objetivos de nutrición</td></tr>
+          <tr><td>Enlaces de restablecimiento de contraseña</td><td>Caducan a los 30 minutos y solo valen una vez; se guardan cifrados (nunca el enlace en claro)</td></tr>
           <tr><td>Registros de seguridad y auditoría</td><td>El tiempo necesario para garantizar la seguridad del servicio y atender posibles responsabilidades</td></tr>
           <tr><td>Datos bloqueados</td><td>Una vez cumplido el fin, los datos que deban conservarse por ley se mantienen bloqueados, sin uso, solo a disposición de jueces y autoridades durante los plazos de prescripción</td></tr>
         </tbody></table>
