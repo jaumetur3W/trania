@@ -1,7 +1,7 @@
 import { WEB_URL } from "../config";
 
 /** Versión de los textos legales. Debe coincidir con web/src/legal/entity.ts y backend/app/core/legal.py. */
-export const LEGAL_VERSION = "2026-11-27";
+export const LEGAL_VERSION = "2026-11-27.2";
 
 /** Los documentos viven en la web (única fuente de verdad); la app los abre en el navegador integrado. */
 export const LEGAL_LINKS = [

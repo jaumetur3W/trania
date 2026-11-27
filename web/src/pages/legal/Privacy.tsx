@@ -109,7 +109,7 @@ export default function Privacy() {
 
       <section aria-labelledby="p12">
         <h2 id="p12">12. Cookies y almacenamiento en tu dispositivo</h2>
-        <p>TranIA solo usa almacenamiento <strong>estrictamente necesario</strong> para funcionar: mantener tu sesión iniciada, recordar tus preferencias (por ejemplo, el temporizador de descanso) y no repetirte avisos. <strong>No usamos cookies ni herramientas de analítica, publicidad o seguimiento de terceros</strong>, por lo que no necesitas aceptar un banner de cookies. Si en el futuro añadimos alguna que no sea necesaria, te pediremos tu consentimiento antes. En la aplicación móvil, las credenciales se guardan en el almacén seguro del dispositivo.</p>
+        <p>TranIA solo usa almacenamiento <strong>estrictamente necesario</strong> para funcionar: mantener tu sesión iniciada, recordar tus preferencias (por ejemplo, el temporizador de descanso) y no repetirte avisos. <strong>No usamos cookies ni herramientas de analítica, publicidad o seguimiento de terceros</strong>, por lo que no necesitas aceptar un banner de cookies. Sí contamos cuántas veces se carga la web con un <strong>contador diario agregado y anónimo</strong>: sumamos un número al día, <strong>sin cookies, sin guardar tu dirección IP, tu navegador ni ningún identificador</strong>, sin recordar nada en tu dispositivo y sin poder reconocerte. No se cuenta si tu navegador envía «No rastrear» (Do Not Track) o Global Privacy Control, ni las visitas de robots. Si en el futuro añadimos alguna que no sea necesaria, te pediremos tu consentimiento antes. En la aplicación móvil, las credenciales se guardan en el almacén seguro del dispositivo.</p>
       </section>
 
       <section aria-labelledby="p13">

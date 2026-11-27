@@ -7,7 +7,7 @@ import { Alert, Button, Field, Input } from "../ui";
 
 const devSuperadminEmail = "admin@trania.local";
 
-export default function Login({ onBack, allowRegister = true, audience = "app" }: { onBack?: () => void; allowRegister?: boolean; audience?: "app" | "admin" } = {}) {
+export default function Login({ onBack, allowRegister = true, audience = "app", startRegistering = false }: { onBack?: () => void; allowRegister?: boolean; audience?: "app" | "admin"; startRegistering?: boolean } = {}) {
   const devSuperadminPassword = import.meta.env.DEV ? import.meta.env.VITE_DEV_SUPERADMIN_PASSWORD : undefined;
   const { login } = useAuth();
   const [email, setEmail] = useState("");
@@ -15,7 +15,7 @@ export default function Login({ onBack, allowRegister = true, audience = "app" }
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [registering, setRegistering] = useState(false);
+  const [registering, setRegistering] = useState(startRegistering && allowRegister);   // «Crear mi cuenta» de la portada abre ya el alta
   const [recovering, setRecovering] = useState(false);
   const [names, setNames] = useState({ first_name: "", last_name: "" });
   // independent = entrena ya, sin gimnasio · gym = se unirá a un gimnasio después

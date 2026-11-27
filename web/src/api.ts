@@ -397,6 +397,15 @@ export interface Summary {
   recent_activity: { action: string; entity_type: string; created_at: string }[];
 }
 export interface MonthPoint { month: string; revenue_cents: number; new_members: number }
+export interface DayPoint { day: string; value: number }
+/** Métricas de toda la plataforma (solo SUPERADMIN, solo agregados). */
+export interface PlatformSummary {
+  generated_at: string; days: number;
+  visits: { today: number; last_7d: number; last_30d: number; total: number; series: DayPoint[] };
+  users: { total: number; new_7d: number; new_30d: number; active_7d: number; personal: number; gym_members: number; staff: number; series: DayPoint[] };
+  gyms: { total: number; new_30d: number; by_plan: Record<string, number> };
+  training: { workouts_total: number; workouts_7d: number; workouts_30d: number; athletes_7d: number; sets_30d: number; routines_active: number; routines_30d: number; series: DayPoint[] };
+}
 export interface Member {
   access_code?: string;
   id: string;

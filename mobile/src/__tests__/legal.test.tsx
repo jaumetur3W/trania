@@ -68,7 +68,7 @@ describe("registro: términos y política de privacidad", () => {
   });
 
   it("la versión de los textos es la misma que la del servidor y la web", () => {
-    expect(LEGAL_VERSION).toBe("2026-11-27");
+    expect(LEGAL_VERSION).toBe("2026-11-27.2");
   });
 });
 

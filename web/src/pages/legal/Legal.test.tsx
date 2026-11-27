@@ -54,7 +54,7 @@ describe("contenido imprescindible", () => {
   it("privacidad: responsable/encargado, datos de salud con consentimiento explícito, derechos, AEPD y cookies", () => {
     const { container } = at("/privacidad");
     const text = container.textContent ?? "";
-    for (const s of ["encargado del tratamiento", "consentimiento explícito", "retirar el consentimiento", "Eliminar mi cuenta", "Descargar mis datos", "Agencia Española de Protección de Datos", "No usamos cookies ni herramientas de analítica", "no necesitas aceptar un banner", "Apple Salud y Health Connect", "por separado para cada categoría", "borramos lo importado de esa categoría", "no los usamos para publicidad", "Enlaces de restablecimiento de contraseña"]) expect(text).toContain(s);
+    for (const s of ["encargado del tratamiento", "consentimiento explícito", "retirar el consentimiento", "Eliminar mi cuenta", "Descargar mis datos", "Agencia Española de Protección de Datos", "No usamos cookies ni herramientas de analítica", "no necesitas aceptar un banner", "Apple Salud y Health Connect", "por separado para cada categoría", "borramos lo importado de esa categoría", "no los usamos para publicidad", "Enlaces de restablecimiento de contraseña", "contador diario agregado y anónimo", "sin cookies, sin guardar tu dirección IP"]) expect(text).toContain(s);
     expect(text).not.toMatch(/\b(lower_back|hypertrophy)\b/);
   });
 
