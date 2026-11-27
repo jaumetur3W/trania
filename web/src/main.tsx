@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { AuthProvider } from "./auth";
 import { BrandProvider } from "./brand";
+import { countVisit } from "./visit";
 import "./styles/base.css";
 import "./styles/ui.css";
 
@@ -18,6 +19,9 @@ createRoot(document.getElementById("root")!).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+// Visita anónima (solo un contador diario en el servidor; ver /privacidad)
+countVisit();
 
 // PWA: el service worker solo se registra en producción (y solo si el navegador lo soporta)
 if (import.meta.env.PROD && "serviceWorker" in navigator) {

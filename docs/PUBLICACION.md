@@ -31,6 +31,8 @@ Prioridad: **P0** = bloquea publicar · **P1** = hazlo antes del lanzamiento o e
 - Recuperación de contraseña: el correo sale en segundo plano (si no, el tiempo de respuesta delata qué correos existen) y la caducidad del token ya no depende de la zona horaria de la sesión de la BD.
 - Textos legales actualizados (versión 2026-11-27) con los datos de salud de Apple Salud/Health Connect, los objetivos de nutrición y la recuperación de contraseña.
 - Eliminado `nextSession.ts` (web y móvil): duplicaba `pickHomeSession`; sus casos de prueba pasaron a `schedule.test`.
+- **Panel de la plataforma** (SUPERADMIN sin gimnasio elegido): visitas a la web, usuarios nuevos y activos, entrenos, rutinas y gimnasios por plan (`GET /platform/summary`, solo agregados). Las visitas salen de un contador diario **anónimo** (`POST /public/visit`, tabla `site_visits` con solo día y número; sin cookies ni IP; respeta «No rastrear»; excluye robots y el panel de administración). La política de privacidad lo declara (versión `2026-11-27.2`).
+- **Portada pública rediseñada**: titular, demostración tocable de la tabla de series, tres funciones con su ilustración, «con gimnasio o sin él», pasos, preguntas frecuentes y enlaces legales. «Crear mi cuenta» abre el alta directamente.
 
 ## 2. Legal y protección de datos (RGPD / LOPDGDD / LSSI-CE)
 
@@ -98,7 +100,7 @@ Hay dos rutas (ver `docs/APPS.md`): **Capacitor sobre la PWA** (recomendada: un 
 | P1 | **Contenido**: la biblioteca tiene 53 ejercicios **sin imagen ni vídeo**; los usuarios nuevos lo notarán. |
 | P1 | **Onboarding y vacíos**: probar el primer uso completo (cuenta nueva sin gimnasio, con gimnasio, con invitación) en móvil real. |
 | P2 | Idiomas: solo español. Páginas de aterrizaje y SEO (ahora la portada es mínima). |
-| P2 | Medición de producto (con consentimiento si es analítica no esencial). |
+| P2 | Medición de producto más allá del contador anónimo de visitas (usuarios únicos, embudos, orígenes): exigiría consentimiento o una herramienta que no use identificadores. |
 
 ## 7. Cómo completar y mantener los textos legales
 

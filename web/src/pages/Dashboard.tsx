@@ -3,6 +3,7 @@ import type { MonthPoint, Summary } from "../api";
 import { useApi } from "../hooks";
 import { Alert, BarChart, Card, LineChart, StatCard, money } from "../ui";
 import { Loading, PageHead, dateTimeFmt, monthLabel } from "./common";
+import PlatformDashboard from "./PlatformDashboard";
 
 const ACTIONS: Record<string, string> = {
   "member.create": "Alta de socio", "member.update": "Socio modificado", "member.delete": "Baja de socio",
@@ -17,7 +18,8 @@ export default function Dashboard() {
   const needsGym = me?.role === "SUPERADMIN" && !gymId;
   const s = useApi<Summary>(needsGym ? null : "/dashboard/summary");
   const t = useApi<MonthPoint[]>(needsGym ? null : "/dashboard/trends?months=6");
-  if (needsGym) return <><PageHead title="Panel" /><Alert tone="info">Elige un gimnasio en la barra superior para ver su panel.</Alert></>;
+  // El SUPERADMIN sin gimnasio elegido ve la plataforma entera (visitas, altas, entrenos…), no un panel vacío
+  if (needsGym) return <PlatformDashboard />;
   const d = s.data;
   return (
     <>

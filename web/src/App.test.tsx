@@ -37,8 +37,8 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 describe("App", () => {
   it("muestra la portada pública sin sesión y permite abrir el login", async () => {
     renderApp();
-    expect(screen.getByRole("heading", { name: /tu gimnasio, mejor conectado/i })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /ver vista previa/i }));
+    expect(screen.getByRole("heading", { level: 1, name: /un plan de entrenamiento que te explica cada decisión/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /ver el panel por dentro/i }));
     expect(screen.getByRole("region", { name: /vista previa de la aplicación/i })).toHaveTextContent("datos de ejemplo");
     await userEvent.click(screen.getByRole("button", { name: /iniciar sesión para continuar/i }));
     expect(screen.getByRole("form", { name: /iniciar sesión/i })).toBeInTheDocument();
