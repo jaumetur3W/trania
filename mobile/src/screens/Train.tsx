@@ -16,6 +16,7 @@ import {
   Muted,
   ProgressBar,
   SegmentedNav,
+  Skeleton,
   StatCard,
   type SegmentItem,
 } from "../ui";
@@ -23,7 +24,7 @@ import { Screen } from "../ui/Screen";
 import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
 import { dateFmt } from "../lib/format";
-import { WEEKDAYS } from "../lib/schedule";
+import { WEEKDAYS, pickBadge, pickHomeSession } from "../lib/schedule";
 import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE_LABEL, PATTERN, ROLE, label } from "../lib/labels";
 import { useBrand } from "../brand";
 import { color, radius, space } from "../theme/tokens";
@@ -167,13 +168,14 @@ function ProfileForm({ profile, onSaved, onCancel }: { profile: SportProfile | n
 
 const range = (a: number, b: number) => (a === b ? String(a) : `${a}–${b}`);
 
-function SessionCard({ s, onStart, onEdit }: { s: PlanSession; onStart?: () => void; onEdit?: () => void }) {
+function SessionCard({ s, onStart, onEdit, highlight }: { s: PlanSession; onStart?: () => void; onEdit?: () => void; highlight?: string }) {
   const { colors } = useBrand();
   return (
     <Card
       title={`Día ${s.day_index} · ${s.name}`}
       action={
         <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+          {highlight ? <Badge tone="primary">{highlight}</Badge> : null}
           {s.weekday != null ? <Badge tone="info">{WEEKDAYS[s.weekday]}</Badge> : null}
           <Muted>{s.est_minutes} min</Muted>
           {onEdit ? <Button variant="ghost" size="sm" icon="edit-2" accessibilityLabel={`Editar ${s.name} (día ${s.day_index})`} onPress={onEdit} /> : null}
@@ -223,7 +225,7 @@ export function RegenerateButton({ hasPlan, busy, onConfirm }: { hasPlan: boolea
   );
 }
 
-export function PlanView({ plan, onStartSession, onEditSession }: { plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void; onEditSession?: (s: PlanSession) => void }) {
+export function PlanView({ plan, onStartSession, onEditSession, highlight }: { plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void; onEditSession?: (s: PlanSession) => void; highlight?: { id?: string; label: string } }) {
   const { colors } = useBrand();
 
   return (
@@ -241,6 +243,7 @@ export function PlanView({ plan, onStartSession, onEditSession }: { plan: Workou
           s={s}
           onStart={onStartSession ? () => onStartSession(s) : undefined}
           onEdit={onEditSession && plan.status === "active" && s.id ? () => onEditSession(s) : undefined}
+          highlight={highlight?.id && highlight.id === s.id ? highlight.label : undefined}
         />
       ))}
       <Card title="Series semanales por músculo">
@@ -374,6 +377,10 @@ export function TrainScreen() {
   const noProfile = !profile.loading && !profile.error && profile.data === null;
   const p = profile.data;
   const plan = full.data;
+  // Igual que en Inicio: la sesión que toca HOY según los días enlazados (o la siguiente si ya has entrenado), no la primera
+  const history = useLoad(() => (plan ? api.workoutHistory(60) : Promise.resolve([])), [api, plan?.id]);
+  const pick = plan ? pickHomeSession(plan.sessions, history.data ?? []) : null;
+  const pickPending = Boolean(plan) && history.loading && !history.data;
   // El lápiz de una sesión abre el editor: día de la semana, ejercicios, series y repeticiones
   const [editingSession, setEditingSession] = useState<PlanSession | null>(null);
 
@@ -485,6 +492,21 @@ export function TrainScreen() {
                     </Card>
                   ) : null}
 
+                  {plan && !currentWorkout.data && pickPending ? <Card><Skeleton width="60%" height={20} /><Skeleton width="40%" height={14} /></Card> : null}
+                  {plan && !currentWorkout.data && !pickPending && pick ? (
+                    <Card title={pick.mode === "today" ? "Tu entrenamiento de hoy" : "Tu siguiente sesión"}>
+                      <View style={{ gap: space[2] }}>
+                        {pickBadge(pick) ? <View style={{ flexDirection: "row" }}><Badge tone={pick.mode === "today" ? "primary" : "neutral"}>{pickBadge(pick)}</Badge></View> : null}
+                        <Heading level={3}>{pick.session.name}</Heading>
+                        <Muted>{pick.session.exercises.length} ejercicios · ~{pick.session.est_minutes} min estimados</Muted>
+                        {pick.mode === "next" ? <Muted>{pick.restDay ? "Hoy no tienes sesión programada." : "Hoy ya has entrenado. ¡Buen trabajo!"}</Muted> : null}
+                        <Button size="md" icon="play" variant={pick.mode === "today" ? "primary" : "secondary"} onPress={() => void startSession(pick.session)}>
+                          Comenzar sesión
+                        </Button>
+                      </View>
+                    </Card>
+                  ) : null}
+
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3] }}>
                     <StatCard tone="accent" label="Objetivo" value={GOALS[p.goal] ?? p.goal} />
                     <StatCard label="Experiencia" value={LEVELS[p.experience_level] ?? p.experience_level} />
@@ -503,7 +525,7 @@ export function TrainScreen() {
                   {full.loading && !plan && activeId ? (
                     <Loading />
                   ) : plan ? (
-                    <PlanView plan={plan} onStartSession={startSession} onEditSession={setEditingSession} />
+                    <PlanView plan={plan} onStartSession={startSession} onEditSession={setEditingSession} highlight={pick ? { id: pick.session.id, label: pick.mode === "today" ? "Hoy toca" : "Siguiente" } : undefined} />
                   ) : (
                     <Card><Empty icon="clipboard">Aún no tienes rutina. Genera la primera con el botón de arriba.</Empty></Card>
                   )}

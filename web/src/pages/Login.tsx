@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { http } from "../api";
 import { LEGAL_VERSION } from "../legal/entity";
 import { useAuth } from "../auth";
-import { Alert, Button, Field, Input } from "../ui";
+import { Alert, Button, Field, Input, PasswordInput } from "../ui";
 
 const devSuperadminEmail = "admin@trania.local";
 
@@ -62,7 +62,7 @@ export default function Login({ onBack, allowRegister = true, audience = "app", 
           </fieldset>
         )}
         <Field label="Email"><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" /></Field>
-        {!recovering && <Field label="Contraseña"><Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={registering ? "new-password" : "current-password"} minLength={registering ? 12 : undefined} /></Field>}
+        {!recovering && <Field label="Contraseña"><PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={registering ? "new-password" : "current-password"} minLength={registering ? 12 : undefined} /></Field>}
         {!registering && !recovering && devSuperadminPassword && (
           <aside className="alert warning" aria-label="Acceso temporal de desarrollo">
             <div>

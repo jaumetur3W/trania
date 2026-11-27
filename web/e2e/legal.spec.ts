@@ -28,7 +28,7 @@ test("registrarse exige aceptar términos y privacidad; la cuenta guarda la acep
   await page.getByLabel("Nombre").fill("Ana");
   await page.getByLabel("Apellidos").fill("Legal");
   await page.getByLabel("Email").fill(who.email);
-  await page.getByLabel("Contraseña").fill(who.password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(who.password);
   const crear = page.getByRole("button", { name: "Crear cuenta" });
   await expect(crear).toBeDisabled();                                                // sin casilla no se puede
   await page.getByLabel(/He leído y acepto los términos y condiciones/).check();

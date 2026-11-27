@@ -11,6 +11,7 @@ import {
   type PlanSummary,
   type SportProfile,
   type WorkoutLogData,
+  type WorkoutSummary,
   type WorkoutPlan,
 } from "../api";
 import { useApi } from "../hooks";
@@ -18,7 +19,7 @@ import { Alert, Badge, Button, Card, Field, Input, Modal, ProgressBar, Segmented
 import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
 import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE_LABEL, ROLE, label } from "./labels";
 import { ProgressPanel } from "./Progress";
-import { WEEKDAYS } from "../schedule";
+import { WEEKDAYS, pickBadge, pickHomeSession } from "../schedule";
 import { EditSessionModal } from "./EditSession";
 import { MemberClasses } from "./MemberViews";
 import { ExerciseCatalogView } from "./Exercises";
@@ -266,7 +267,7 @@ export function RegenerateButton({ active, busy, label, onConfirm }: { active: b
 }
 
 /** Rutina completa con las sesiones, series y justificación de las decisiones. */
-export function PlanView({ plan, onStart, onChanged }: { plan: WorkoutPlan; onStart?: (s: PlanSession) => void; onChanged?: () => void }) {
+export function PlanView({ plan, onStart, onChanged, highlight }: { plan: WorkoutPlan; onStart?: (s: PlanSession) => void; onChanged?: () => void; highlight?: { id: string; label: string } }) {
   const [showMesocycle, setShowMesocycle] = useState(false);
   const moving = useAction();
   const canMove = Boolean(onChanged) && plan.status === "active" && plan.sessions.length > 1;
@@ -302,6 +303,7 @@ export function PlanView({ plan, onStart, onChanged }: { plan: WorkoutPlan; onSt
         {plan.sessions.map((s, i) => (
           <Card key={s.id} title={<>Día {s.day_index} · {s.name}</>} action={
             <div className="row" style={{ gap: "var(--space-1)", alignItems: "center", flexWrap: "nowrap" }}>
+              {highlight?.id === s.id && <Badge tone="primary">{highlight.label}</Badge>}
               {s.weekday != null && <Badge tone="info">{WEEKDAYS[s.weekday]}</Badge>}
               <span className="muted num">{s.est_minutes} min</span>
               {canMove && <>
@@ -403,7 +405,11 @@ export function MyTraining() {
   const nav = useNavigate();
   const current = useApi<WorkoutLogData | null>("/me/workouts/current");
   const plan = t.full.data;
-  const next = plan?.sessions[0];
+  // Igual que en Inicio: la sesión que toca HOY según los días enlazados (o la siguiente si ya has entrenado), no la primera
+  const history = useApi<WorkoutSummary[]>(plan ? "/me/workouts" : null);
+  const pick = plan ? pickHomeSession(plan.sessions, history.data ?? []) : null;
+  // Pendiente hasta que llegue el historial (o falle): con `loading` habría un parpadeo tarjeta → esqueleto → tarjeta
+  const pickPending = Boolean(plan) && !history.data && !history.error;
   const startAct = useAction();
   const start = async (s: PlanSession) => {
     let id: string | null = null;
@@ -461,7 +467,18 @@ export function MyTraining() {
               {current.data && <Alert tone="info">Tienes una sesión en curso: <strong>{current.data.session_name}</strong>. <Button size="sm" onClick={() => nav(`/training/session/${current.data!.id}`)}>Continuar</Button></Alert>}
               {startAct.error && <Alert tone="danger">{startAct.error}</Alert>}
               <AutoregulationCard />
-              {next && <WorkoutCard title={next.name} exercises={next.exercises.length} minutes={next.est_minutes} action={<Button size="lg" onClick={() => start(next)}>Empezar sesión</Button>} />}
+              {pickPending && <Card className="workout"><Skeleton width="55%" height={22} /><Skeleton width="35%" height={14} style={{ marginTop: 8 }} /></Card>}
+              {!pickPending && pick && (
+                <WorkoutCard
+                  title={pick.session.name}
+                  badge={pickBadge(pick) || (pick.mode === "today" ? "Hoy" : "Siguiente")}
+                  badgeTone={pick.mode === "today" ? "primary" : "neutral"}
+                  exercises={pick.session.exercises.length}
+                  minutes={pick.session.est_minutes}
+                  note={pick.mode === "next" ? (pick.restDay ? "Hoy no tienes sesión programada." : "Hoy ya has entrenado. ¡Buen trabajo!") : undefined}
+                  action={<Button size="lg" variant={pick.mode === "today" ? "primary" : "secondary"} onClick={() => start(pick.session)}>Empezar sesión</Button>}
+                />
+              )}
               <div className="row">
                 <RegenerateButton active={Boolean(t.active)} busy={t.act.busy} onConfirm={t.generate} label={t.active ? "Regenerar mi rutina" : "Generar mi rutina"} />
                 <Button variant="secondary" icon="edit" onClick={() => setEditing(true)}>Editar perfil deportivo</Button>
@@ -476,7 +493,7 @@ export function MyTraining() {
                   ))}
                 </div>
               ) : plan ? (
-                <PlanView plan={plan} onStart={start} onChanged={t.full.reload} />
+                <PlanView plan={plan} onStart={start} onChanged={t.full.reload} highlight={pick ? { id: pick.session.id, label: pick.mode === "today" ? "Hoy toca" : "Siguiente" } : undefined} />
               ) : (
                 <Alert tone="info">Aún no tienes rutina. Genera la primera con el botón de arriba.</Alert>
               )}

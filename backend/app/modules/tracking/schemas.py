@@ -71,6 +71,9 @@ class ExerciseLogOut(BaseModel):
     best: dict[str, float]
     suggested_weight_kg: float | None
     suggestion_note: str | None
+    # Del plan (None en entrenos libres): papel del ejercicio en la sesión y por qué lo eligió el generador
+    role: str | None = None
+    justification: str | None = None
     # Etiquetas de material de este ejercicio que el gimnasio tiene sin servicio (avería/mantenimiento): activa Smart Swap
     equipment_issue: list[str] = []
 

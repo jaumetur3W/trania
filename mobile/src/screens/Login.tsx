@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Alert, Button, Card, Icon, Input, Muted } from "../ui";
+import { Alert, Button, Card, Icon, Input, Muted, PasswordInput } from "../ui";
 import { LEGAL_LINKS } from "../lib/legal";
 import { openLegal } from "../lib/openLegal";
 import { useSession } from "../session";
@@ -39,7 +39,7 @@ export function LoginScreen({ notice }: { notice?: string }) {
             </>
           ) : null}
           <Input label="Correo electrónico" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" returnKeyType="next" />
-          <Input label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete={creating ? "new-password" : "password"} textContentType={creating ? "newPassword" : "password"} hint={creating ? "Mínimo 12 caracteres" : undefined} returnKeyType="go" onSubmitEditing={submit} />
+          <PasswordInput label="Contraseña" value={password} onChangeText={setPassword} autoComplete={creating ? "new-password" : "password"} textContentType={creating ? "newPassword" : "password"} hint={creating ? "Mínimo 12 caracteres" : undefined} returnKeyType="go" onSubmitEditing={submit} />
           {creating ? (
             <Pressable
               accessibilityRole="checkbox"

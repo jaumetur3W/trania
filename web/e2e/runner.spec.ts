@@ -117,3 +117,29 @@ test("el lápiz de una sesión edita ejercicios, series y día, y queda guardado
   expect(s.exercises.map((e: { exercise_name: string }) => e.exercise_name)).not.toContain(second);
   expect(s.exercises.at(-1).role).toBe("accessory");
 });
+
+test("en móvil, ni la tabla de series ni el editor de la rutina tienen campos por debajo de 16 px", async ({ page, request }) => {
+  const who = { email: `e2e-zoom-${Date.now()}@example.com`, password: PASSWORD };
+  expect((await request.post(`${API}/auth/register`, { data: { ...who, accept_terms: true, first_name: "Ana", last_name: "Zoom", account_type: "independent" } })).status()).toBe(201);
+  const h = { Authorization: `Bearer ${await apiToken(request, who)}` };
+  await request.put(`${API}/me/sport-profile`, { data: PROFILE, headers: h });
+  const plan = await (await request.post(`${API}/me/workout-plans/generate`, { headers: h })).json();
+  const log = await (await request.post(`${API}/me/workouts/start`, { data: { session_id: plan.sessions[0].id }, headers: h })).json();
+
+  const small = () => page.evaluate(() =>
+    [...document.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea")]
+      .filter((el) => el.getBoundingClientRect().width > 0)
+      .map((el) => ({ field: el.getAttribute("aria-label") ?? el.tagName, px: parseFloat(getComputedStyle(el).fontSize) }))
+      .filter((f) => f.px < 16));
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, who);
+  await page.goto(`/training/session/${log.id}`);
+  await expect(page.getByLabel("Peso serie 1").first()).toBeVisible();
+  expect(await small(), "tabla de series").toEqual([]);
+
+  await page.goto("/training");
+  await page.getByRole("button", { name: `Editar ${plan.sessions[0].name} (día ${plan.sessions[0].day_index})` }).click();
+  await expect(page.getByLabel("Día de la semana")).toBeVisible();
+  expect(await small(), "editor de la sesión").toEqual([]);
+});

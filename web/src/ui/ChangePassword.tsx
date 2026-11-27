@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { http, tokenStore } from "../api";
-import { Alert, Button, Field, Input } from ".";
+import { Alert, Button, Field, PasswordInput } from ".";
 
 /** Cambio de la contraseña propia. Guarda el token nuevo que devuelve el servidor (las demás sesiones se cierran). */
 export function ChangePassword() {
@@ -21,9 +21,9 @@ export function ChangePassword() {
   };
   return (
     <form className="stack" onSubmit={submit} aria-label="Cambiar contraseña">
-      <Field label="Contraseña actual"><Input type="password" required autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></Field>
-      <Field label="Nueva contraseña (mín. 12 caracteres)"><Input type="password" required minLength={12} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /></Field>
-      <Field label="Repite la nueva contraseña" error={mismatch ? "No coincide" : null}><Input type="password" required autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} /></Field>
+      <Field label="Contraseña actual"><PasswordInput required autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></Field>
+      <Field label="Nueva contraseña (mín. 12 caracteres)"><PasswordInput required minLength={12} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /></Field>
+      <Field label="Repite la nueva contraseña" error={mismatch ? "No coincide" : null}><PasswordInput required autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} /></Field>
       {msg && <Alert tone={msg.ok ? "success" : "danger"}>{msg.text}</Alert>}
       <Button type="submit" disabled={busy || mismatch}>{busy ? "Guardando…" : "Cambiar contraseña"}</Button>
     </form>

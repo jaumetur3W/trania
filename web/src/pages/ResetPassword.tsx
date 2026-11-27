@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { http } from "../api";
-import { Alert, Button, Card, Field, Input } from "../ui";
+import { Alert, Button, Card, Field, Input, PasswordInput } from "../ui";
 import { FormBody, Loading, useAction } from "./common";
 
 /** Restablecimiento de contraseña desde el enlace enviado por correo SMTP. */
@@ -90,10 +90,10 @@ export default function ResetPassword() {
             <FormBody onSubmit={handleSubmit} busy={busy} error={localError ?? error} submitLabel="Guardar nueva contraseña">
               {firstName && <p className="muted" style={{ margin: 0 }}>Hola, <strong>{firstName}</strong>. Introduce tu nueva contraseña de acceso.</p>}
               <Field label="Nueva contraseña (mín. 12 caracteres)">
-                <Input type="password" required minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+                <PasswordInput required minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
               </Field>
               <Field label="Confirmar nueva contraseña">
-                <Input type="password" required minLength={12} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
+                <PasswordInput required minLength={12} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
               </Field>
             </FormBody>
           </Card>

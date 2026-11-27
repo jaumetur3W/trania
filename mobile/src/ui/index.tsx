@@ -140,6 +140,31 @@ export function Input({ label, error, hint, style, ...p }: TextInputProps & { la
     </Field>
   );
 }
+/** Campo de contraseña con un ojo para verla u ocultarla mientras se escribe. Oculta por defecto. */
+export function PasswordInput({ label, error, hint, style, ...p }: Omit<TextInputProps, "secureTextEntry"> & { label?: string; error?: string | null; hint?: string | null }) {
+  const [visible, setVisible] = useState(false);
+  const field = (
+    <View>
+      <Input {...p} accessibilityLabel={label ?? "Contraseña"} secureTextEntry={!visible} autoCorrect={false} autoCapitalize="none" style={[{ paddingRight: 52 }, style]} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
+        hitSlop={6}
+        onPress={() => setVisible((v) => !v)}
+        style={{ position: "absolute", right: 2, top: 0, bottom: 0, width: 48, alignItems: "center", justifyContent: "center" }}
+      >
+        <Icon name={visible ? "eye-off" : "eye"} size={20} />
+      </Pressable>
+    </View>
+  );
+  if (!label) return field;
+  return (
+    <Field label={label} error={error}>
+      {field}
+      {hint ? <Text style={{ color: color["text-secondary"], fontSize: 12, marginTop: 2 }}>{hint}</Text> : null}
+    </Field>
+  );
+}
 const f = StyleSheet.create({
   label: { color: color["text-secondary"], fontFamily: fontFamily.bodyMedium, fontSize: 13 },
   err: { color: color.danger, fontFamily: fontFamily.body, fontSize: 13 },

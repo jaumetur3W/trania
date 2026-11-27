@@ -19,3 +19,7 @@ Componentes (`web/src/ui/`): Button, Card, StatCard, Field/Input/Select/Textarea
 
 Accesibilidad: foco visible, ARIA en progress/charts/dialog, `prefers-reduced-motion`, contraste: texto primario sobre fondo ≈ 17:1; texto secundario ≈ 6:1; texto oscuro sobre lima ≈ 14:1 (estimado, no medido con herramienta).
 Estado: tokens y componentes implementados; **la app móvil solo comparte tokens** (pantallas reales pendientes).
+
+## Campos de formulario en móvil
+
+Todo `input`, `select` y `textarea` mide **16 px o más** en pantallas pequeñas o táctiles (`ui.css`, final del archivo). Safari de iPhone amplía la página al enfocar un campo con letra menor y no la devuelve a su tamaño, así que la app se quedaba «ligeramente ampliada» tras escribir en el acceso. No se usa `maximum-scale` ni `user-scalable=no`: impedirían hacer zoom a quien lo necesita. Dos tests E2E (`landing.spec.ts`, `runner.spec.ts`) miden la letra real de los campos a 390 px. Las contraseñas usan `PasswordInput` (web `ui/index.tsx`, móvil `ui/index.tsx`): un ojo que las muestra u oculta mientras se escriben; vuelven a estar ocultas al reabrir el formulario.

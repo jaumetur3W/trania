@@ -13,7 +13,7 @@ export async function login(page: Page, who: { email: string; password: string }
     await page.getByRole("button", { name: /iniciar sesión|entrar|acceder/i }).first().click();
   }
   await page.getByLabel("Email").fill(who.email);
-  await page.getByLabel("Contraseña").fill(who.password);
+  await page.getByLabel("Contraseña", { exact: true }).fill(who.password);
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("form", { name: "Iniciar sesión" })).toBeHidden();
 }

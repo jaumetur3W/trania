@@ -91,6 +91,19 @@ export function Field({ label, error, children }: { label: string; error?: strin
   );
 }
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input className={cx("input", className)} {...p} />;
+
+/** Campo de contraseña con un ojo para verla u ocultarla mientras se escribe. Oculta por defecto (y de nuevo al desmontarse). */
+export function PasswordInput({ className, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <span className="pw-field">
+      <input {...p} type={visible ? "text" : "password"} className={cx("input", className)} />
+      <button type="button" className="pw-toggle" aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"} onClick={() => setVisible((v) => !v)}>
+        <Icon name={visible ? "eye-off" : "eye"} size={18} />
+      </button>
+    </span>
+  );
+}
 export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cx("select", className)} {...p} />;
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cx("textarea", className)} {...p} />;
 
@@ -328,11 +341,16 @@ export function LineChart({
 }
 
 /* ---------- WorkoutCard (se alimentará con datos reales en la Fase 3/4) ---------- */
-export function WorkoutCard({ title, exercises, minutes, progress, action }: { title: string; exercises: number; minutes: number; progress?: number; action?: ReactNode }) {
+export function WorkoutCard({ title, exercises, minutes, progress, action, badge = "Hoy", badgeTone = "primary", note }: {
+  title: string; exercises: number; minutes: number; progress?: number; action?: ReactNode;
+  /** Texto de la insignia: «Hoy · Viernes», «Mañana · Sábado»… (por defecto «Hoy»). */
+  badge?: string; badgeTone?: "primary" | "neutral"; note?: ReactNode;
+}) {
   return (
     <div className="card workout">
-      <div className="row between"><h3>{title}</h3><Badge tone="primary">Hoy</Badge></div>
+      <div className="row between"><h3>{title}</h3><Badge tone={badgeTone}>{badge}</Badge></div>
       <div className="meta"><span><b className="num">{exercises}</b> ejercicios</span><span><b className="num">{minutes}</b> min</span></div>
+      {note && <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>{note}</p>}
       {progress !== undefined && <ProgressBar value={progress} label={`Progreso de ${title}`} />}
       {action}
     </div>

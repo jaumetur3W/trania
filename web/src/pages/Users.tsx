@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { http, type InvitationResendOut, type Role, type UserAccount } from "../api";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, Field, Icon, Input, Modal, Select, Table } from "../ui";
+import { Alert, Badge, Button, Card, Field, Icon, Input, Modal, Select, Table, PasswordInput } from "../ui";
 import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
 
 const ROLES: Record<string, string> = {
@@ -189,8 +189,7 @@ function UserForm({
 
             {f.authMode === "password" && (
               <Field label="Contraseña inicial (mín. 12 caracteres)">
-                <Input
-                  type="password"
+                <PasswordInput
                   required
                   minLength={12}
                   autoComplete="new-password"
@@ -346,8 +345,7 @@ function ResetPasswordModal({ user, onClose }: { user: UserAccount; onClose: () 
           submitLabel={pw ? "Fijar contraseña" : "Generar contraseña temporal"}
         >
           <Field label="Nueva contraseña (vacío = generar una temporal)">
-            <Input
-              type="password"
+            <PasswordInput
               minLength={12}
               autoComplete="new-password"
               value={pw}
