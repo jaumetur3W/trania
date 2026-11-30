@@ -230,9 +230,25 @@ button.avatar:hover { border-color: var(--color-primary); }
 .sessionedit-fields .input { width: 100%; min-width: 0; text-align: center; }
 .sessionedit-actions { display: flex; gap: 2px; }
 @media (max-width: 480px) { .sessionedit-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sessionedit-actions { grid-column: 1 / -1; justify-content: flex-end; } }
-.rest-bar { position: sticky; top: 64px; z-index: 15; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); border: 2px solid var(--color-primary); }
-.rest-bar .timer { font: 800 2.4rem var(--font-heading); font-variant-numeric: tabular-nums; color: var(--color-primary); }
-@media (max-width: 860px) { .rest-bar { top: 56px; } }
+.rest-slot { min-height: 52px; display: grid; align-content: center; margin-bottom: var(--space-3); }
+.rest-slot.running { position: sticky; top: 64px; z-index: 15; }
+.rest-bar { height: 52px; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-3); border-radius: var(--radius-lg); background: var(--color-surface); border: 2px solid var(--color-primary); }
+.rest-bar .row { flex-wrap: nowrap; gap: var(--space-1); }
+.rest-bar .timer { font: 800 1.7rem var(--font-heading); font-variant-numeric: tabular-nums; color: var(--color-primary); }
+@media (max-width: 860px) { .rest-slot.running { top: 56px; } }
+@media (max-width: 420px) { .rest-bar > .muted { display: none; } }
+
+/* Pantalla de entrenamiento: tarjetas compactas */
+.workout { gap: var(--space-3); }
+.workout .card { padding: var(--space-3); }
+.workout h2 { font-size: 1.05rem; }
+.workout .row.between .muted { font-size: .8rem; }
+.workout .progress { height: 5px; margin-top: var(--space-2); }
+.workout .settable { gap: 3px; margin: var(--space-2) 0; }
+.workout .settable-row { padding: 2px var(--space-2); }
+.workout .settable-input { min-height: 34px; }
+.workout .settable-check, .workout .settable-remove { height: 34px; }
+.workout .alert { padding: var(--space-2) var(--space-3); margin-bottom: var(--space-2); font-size: .82rem; }
 
 /* ---------- Segmented Navigation (Sub-apartados) ---------- */
 .segmented-nav {

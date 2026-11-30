@@ -247,16 +247,21 @@ export default function WorkoutRunner() {
     <>
       <PageHead title={data?.session_name ?? "Sesión"} subtitle={data ? `Tiempo: ${mmss(elapsed)}` : undefined}
         action={data && !closed && <div className="row"><Button variant="ghost" size="sm" onClick={async () => { if (confirm("¿Abandonar la sesión? Se conserva lo registrado, pero no se evaluará.") && await act.run(() => http.post(`/me/workouts/${logId}/abandon`))) nav("/training"); }}>Abandonar</Button><Button size="sm" onClick={() => setFinishing(true)}>Terminar</Button></div>} />
-      <Loading error={error} loading={loading} />
+      {/* solo en la primera carga: al recargar tras cada serie, un «Cargando…» movería toda la pantalla */}
+      <Loading error={error} loading={loading && !data} />
       {act.error && <Alert tone="danger">{act.error}</Alert>}
       {closed && <Alert tone="info">Esta sesión ya está cerrada ({data.status === "completed" ? "completada" : "abandonada"}).</Alert>}
-      {timer.running && (
-        <div className="rest-bar" role="timer" aria-live="off" aria-label="Descanso">
-          <span className="muted">Descanso</span><span className="timer">{mmss(timer.left)}</span>
-          <div className="row"><Button variant="secondary" size="sm" onClick={() => timer.add(-15)}>−15 s</Button><Button variant="secondary" size="sm" onClick={() => timer.add(30)}>+30 s</Button><Button variant="ghost" size="sm" onClick={timer.stop}>Saltar</Button></div>
+      {/* mismo hueco con y sin descanso: empezar o acabar el contador no desplaza las tarjetas */}
+      {!closed && (
+        <div className={`rest-slot${timer.running ? " running" : ""}`}>
+          {timer.running ? (
+            <div className="rest-bar" role="timer" aria-live="off" aria-label="Descanso">
+              <span className="muted">Descanso</span><span className="timer">{mmss(timer.left)}</span>
+              <div className="row"><Button variant="secondary" size="sm" onClick={() => timer.add(-15)}>−15 s</Button><Button variant="secondary" size="sm" onClick={() => timer.add(30)}>+30 s</Button><Button variant="ghost" size="sm" onClick={timer.stop}>Saltar</Button></div>
+            </div>
+          ) : <RestSettings prefs={prefs} onChange={updatePrefs} />}
         </div>)}
-      {!closed && <RestSettings prefs={prefs} onChange={updatePrefs} />}
-      <div className="stack">{data?.exercises.map((el) => <ExerciseCard key={el.id + el.exercise_id} el={el} logId={data.id} onChange={reload} onLogged={onLogged} />)}</div>
+      <div className="stack workout">{data?.exercises.map((el) => <ExerciseCard key={el.id + el.exercise_id} el={el} logId={data.id} onChange={reload} onLogged={onLogged} />)}</div>
       {finishing && <FinishModal logId={logId!} onDone={setDone} onClose={() => setFinishing(false)} />}
     </>
   );
