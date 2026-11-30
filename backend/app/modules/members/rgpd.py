@@ -2,13 +2,14 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.core import audit, media
 from app.models import (
     BodyMeasurement,
     Booking,
+    Exercise,
     HealthSample,
     HealthSyncConsent,
     Invoice,
@@ -180,6 +181,13 @@ def export_member_data(db: Session, member: Member) -> dict[str, Any]:
         for inv in invoices
     ]
 
+    # Ejercicios que ha creado y siguen siendo suyos (los aprobados pasan al catálogo general sin autor)
+    custom_data = [
+        {"name": e.name, "description": e.description, "primary_muscle": e.primary_muscle, "equipment": e.equipment,
+         "review_status": e.review_status, "created_at": e.created_at.isoformat()}
+        for e in db.scalars(select(Exercise).where(Exercise.owner_member_id == member.id).order_by(Exercise.created_at))
+    ]
+
     return {
         "export_metadata": {
             "exported_at": datetime.now(UTC).isoformat(),
@@ -204,6 +212,7 @@ def export_member_data(db: Session, member: Member) -> dict[str, Any]:
             "is_active": user.is_active if user else None,
         } if user else None,
         "sport_profile": sport_data,
+        "custom_exercises": custom_data,
         "body_measurements": measurements_data,
         "recovery_checkins": recovery_data,
         "health_samples": health_data,
@@ -249,6 +258,11 @@ def anonymize_member(db: Session, member: Member, actor_id: uuid.UUID) -> dict[s
     db.execute(delete(HealthSample).where(HealthSample.member_id == member.id))
     db.execute(delete(HealthSyncConsent).where(HealthSyncConsent.member_id == member.id))
     db.execute(delete(NutritionTarget).where(NutritionTarget.member_id == member.id))
+
+    # Ejercicios propios: se conserva el nombre (el historial lo usa), se borra el texto libre y salen de la revisión
+    db.execute(update(Exercise).where(Exercise.owner_member_id == member.id).values(description=None))
+    db.execute(update(Exercise).where(Exercise.owner_member_id == member.id, Exercise.review_status == "pending")
+               .values(review_status="rejected"))
 
     # Revocar y anonimizar perfil deportivo
     sport_prof = db.scalar(select(SportProfile).where(SportProfile.member_id == member.id))

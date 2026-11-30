@@ -17,11 +17,11 @@ from app.modules.training.service import visible_exercises
 router = APIRouter(tags=["sport-profile"])
 
 
-def _validate_exercise_refs(db, gym_id, ids: list[uuid.UUID]) -> None:
+def _validate_exercise_refs(db, gym_id, member_id, ids: list[uuid.UUID]) -> None:
     if not ids:
         return
     found = db.scalar(select(func.count(Exercise.id)).where(Exercise.id.in_(ids), Exercise.id.in_(
-        visible_exercises(gym_id).with_only_columns(Exercise.id))))
+        visible_exercises(gym_id, member_id).with_only_columns(Exercise.id))))
     if found != len(set(ids)):
         raise HTTPException(422, "Algún ejercicio indicado no existe o no está disponible en tu gimnasio")
 
@@ -30,7 +30,7 @@ def _save(db, member: Member, body: SportProfileIn, actor: User) -> SportProfile
     ensure_plan_feature(db, member.gym_id, "intelligence")
     if set(body.disliked_exercise_ids) & set(body.preferred_exercise_ids):
         raise HTTPException(422, "Un ejercicio no puede ser a la vez preferido y no deseado")
-    _validate_exercise_refs(db, member.gym_id, [*body.disliked_exercise_ids, *body.preferred_exercise_ids])
+    _validate_exercise_refs(db, member.gym_id, member.id, [*body.disliked_exercise_ids, *body.preferred_exercise_ids])
     data = body.model_dump(exclude={"health_data_consent"})
     prof = db.scalar(select(SportProfile).where(SportProfile.member_id == member.id))
     created = prof is None

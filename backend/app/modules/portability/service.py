@@ -57,8 +57,8 @@ def _key(member_id: uuid.UUID, started: datetime, workout: str) -> str:
 def import_history(db: Session, member: Member, data: bytes, unit: str, exercise_map: dict[str, str] | None) -> ImportResult:
     sets, row_errors = parse_history_csv(data, unit)
 
-    # Solo catálogo global + propio del gimnasio del socio (aislamiento multi-tenant)
-    visible = list(db.scalars(visible_exercises(member.gym_id)))
+    # Solo catálogo global, propio del gimnasio y los que creó el socio (aislamiento multi-tenant)
+    visible = list(db.scalars(visible_exercises(member.gym_id, member.id)))
     by_id = {str(e.id): e for e in visible}
     table = _lookup(visible)
     forced: dict[str, Exercise] = {}

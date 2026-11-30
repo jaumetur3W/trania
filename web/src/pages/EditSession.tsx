@@ -3,16 +3,22 @@ import { http, type Exercise, type PlanSession, type WorkoutPlan } from "../api"
 import { useApi } from "../hooks";
 import { Alert, Badge, Button, Field, Input, Modal, Select } from "../ui";
 import { useAction } from "./common";
+import { CustomExerciseForm } from "./CustomExercise";
 import { MUSCLE_LABEL, ROLE, label } from "./labels";
 import { WEEKDAYS } from "../schedule";
-import { addLine, buildEditBody, linesFrom, moveLine, removeLine, validateLines, type EditLine } from "../planEdit";
+import { MAX_EXERCISES, addLine, buildEditBody, linesFrom, moveLine, removeLine, validateLines, type EditLine } from "../planEdit";
 
 /** Editar una sesión de la rutina (botón del lápiz): día de la semana, ejercicios (añadir, quitar, reordenar), series y repeticiones. */
-export function EditSessionModal({ plan, session, onClose, onSaved }: { plan: WorkoutPlan; session: PlanSession; onClose: () => void; onSaved: () => void }) {
+export function EditSessionModal({ plan, session, onClose, onSaved, canCreate = false }: {
+  plan: WorkoutPlan; session: PlanSession; onClose: () => void; onSaved: () => void;
+  /** Solo en la rutina propia: crear ejercicios que no están en la biblioteca. */
+  canCreate?: boolean;
+}) {
   const [lines, setLines] = useState<EditLine[]>(() => linesFrom(session));
   const [weekday, setWeekday] = useState(session.weekday == null ? "" : String(session.weekday));
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState("");
+  const [creating, setCreating] = useState(false);
   const catalog = useApi<Exercise[]>(adding ? "/exercises?limit=300" : null);
   const act = useAction();
   const problem = validateLines(lines);
@@ -67,7 +73,10 @@ export function EditSessionModal({ plan, session, onClose, onSaved }: { plan: Wo
           ))}
         </ol>
 
-        {adding ? (
+        {creating ? (
+          <CustomExerciseForm initialName={q.trim()} onCancel={() => setCreating(false)}
+            onCreated={(e) => { setLines((ls) => addLine(ls, e)); setQ(""); setCreating(false); setAdding(false); }} />
+        ) : adding ? (
           <div className="stack" style={{ gap: "var(--space-2)" }}>
             <Input aria-label="Buscar ejercicio" placeholder="Nombre o músculo" value={q} onChange={(e) => setQ(e.target.value)} />
             {catalog.error && <Alert tone="danger">{catalog.error}</Alert>}
@@ -75,10 +84,11 @@ export function EditSessionModal({ plan, session, onClose, onSaved }: { plan: Wo
             <div className="stack" style={{ gap: "var(--space-1)" }}>
               {matches.map((e) => (
                 <Button key={e.id} variant="secondary" size="sm" style={{ justifyContent: "flex-start" }} onClick={() => { setLines((ls) => addLine(ls, e)); setQ(""); setAdding(false); }}>
-                  {e.name} · {label(MUSCLE_LABEL, e.primary_muscle)}
+                  {e.name} · {label(MUSCLE_LABEL, e.primary_muscle)}{e.is_custom ? " · tuyo" : ""}
                 </Button>
               ))}
             </div>
+            {canCreate && <div><Button variant="ghost" size="sm" icon="plus" disabled={lines.length >= MAX_EXERCISES} onClick={() => setCreating(true)}>¿No está? Crear ejercicio propio</Button></div>}
           </div>
         ) : (
           <div><Button variant="secondary" size="sm" icon="plus" onClick={() => setAdding(true)}>Añadir ejercicio</Button></div>

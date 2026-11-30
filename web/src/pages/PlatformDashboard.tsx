@@ -3,6 +3,7 @@ import type { DayPoint, PlatformSummary } from "../api";
 import { useApi } from "../hooks";
 import { Alert, BarChart, Card, LineChart, ProgressBar, SegmentedNav, Skeleton, StatCard } from "../ui";
 import { PageHead } from "./common";
+import { ExerciseProposals } from "./ExerciseProposals";
 
 const RANGES = [{ key: "7", label: "7 días" }, { key: "30", label: "30 días" }, { key: "90", label: "90 días" }] as const;
 type Range = (typeof RANGES)[number]["key"];
@@ -63,6 +64,7 @@ export default function PlatformDashboard() {
           {d ? <Audience d={d} /> : <Skeleton height={200} />}
         </Card>
       </div>
+      <ExerciseProposals />
     </>
   );
 }

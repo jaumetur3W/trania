@@ -28,6 +28,7 @@ export default function Privacy() {
           <tr><td><strong>Datos de salud importados</strong> (categoría especial, opcionales)</td><td>Si los conectas desde Apple Salud o Health Connect en el móvil: peso, % graso, masa magra, horas de sueño, pulso en reposo, variabilidad de la frecuencia cardiaca (HRV), pasos, calorías activas y datos de nutrición (calorías, proteína, carbohidratos, grasa, fibra, agua). Recibimos un valor por día y tipo de dato; nunca lecturas continuas ni ubicación</td><td>Tu móvil, con tu permiso</td></tr>
           <tr><td>Objetivos de nutrición</td><td>Calorías y macros objetivo que fijas tú o tu entrenador</td><td>Tú o tu entrenador</td></tr>
           <tr><td>Entrenamiento</td><td>Rutinas, series, repeticiones, cargas, marcas personales, sensaciones, valoraciones</td><td>Tú y el motor de rutinas</td></tr>
+          <tr><td>Ejercicios propios</td><td>Nombre, músculo, material y descripción de los ejercicios que creas</td><td>Tú</td></tr>
           <tr><td>Gestión del gimnasio</td><td>Membresías, reservas de clases, accesos con QR, pagos y facturas</td><td>Tú y tu gimnasio</td></tr>
           <tr><td>Pagos</td><td>Importe, fecha, estado y referencia del pago. <strong>No guardamos el número de tu tarjeta</strong>: lo gestiona el proveedor de pagos</td><td>Proveedor de pagos</td></tr>
         </tbody></table>
@@ -51,6 +52,7 @@ export default function Privacy() {
           <tr><td>Atender tus consultas y el ejercicio de tus derechos</td><td>Obligación legal (art. 6.1.c) e interés legítimo</td></tr>
           <tr><td>Avisos relacionados con tu cuenta: enlace para restablecer la contraseña, confirmación de cambio de contraseña, cambios de términos y seguridad</td><td>Ejecución del contrato y obligación legal</td></tr>
         </tbody></table>
+        <p><strong>Ejercicios que creas.</strong> Son privados: solo los ves tú. TranIA revisa su contenido, sin ver quién lo creó, para mejorar y ampliar su catálogo general (interés legítimo, art. 6.1.f). Si publicamos uno, pasa a formar parte del catálogo sin ningún vínculo contigo y lo verán otras personas. No incluyas datos personales en el nombre ni en la descripción. Puedes oponerte escribiendo a la dirección del apartado 8.</p>
         <p>No enviamos comunicaciones comerciales sin tu consentimiento previo.</p>
       </section>
 

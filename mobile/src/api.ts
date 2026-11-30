@@ -260,6 +260,16 @@ export interface ExerciseCatalogItem {
   movement_pattern: string;
   reps_min?: number;
   reps_max?: number;
+  /** Creado por ti y todavía privado. */
+  is_custom?: boolean;
+}
+
+export interface CustomExerciseInput {
+  name: string;
+  primary_muscle: string;
+  exercise_type: "compound" | "isolation";
+  equipment: string[];
+  description: string | null;
 }
 
 export interface SwapOption {
@@ -501,6 +511,8 @@ export function createClient(opts: ClientOptions = {}) {
       try { return await request<NutritionSummary>(`/me/nutrition?days=${days}`); } catch (e) { if (e instanceof ApiError && (e.status === 404 || e.status === 409)) return null; throw e; }
     },
     saveNutritionTarget: (t: NutritionTarget) => request<NutritionTarget>("/me/nutrition/target", send("PUT", t)),
+    /** Crea un ejercicio propio (privado); TranIA lo revisa para ampliar el catálogo general. */
+    createExercise: (body: CustomExerciseInput) => request<ExerciseCatalogItem>("/me/exercises", send("POST", body)),
     exercisesCatalog: (muscle?: string, equipment?: string) => {
       const q = new URLSearchParams();
       if (muscle) q.set("muscle", muscle);
