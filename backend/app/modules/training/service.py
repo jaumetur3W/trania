@@ -6,6 +6,8 @@ from fastapi import HTTPException
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 from trania_engines.catalog import AthleteProfile, ExerciseSpec, prettify
+from trania_engines.conditioning import build_cardio, build_warmup
+from trania_engines.notes import effective_limitations, interpret_note
 from trania_engines.rest import recommended_rest
 from trania_engines.routine import generate_plan
 from trania_engines.timing import estimate_minutes
@@ -18,7 +20,14 @@ from app.models import (
     WorkoutPlan,
     WorkoutSession,
 )
-from app.modules.training.schemas import PlanExerciseOut, PlanOut, PlanSessionOut, SessionEditIn
+from app.modules.training.schemas import (
+    CardioOut,
+    PlanExerciseOut,
+    PlanOut,
+    PlanSessionOut,
+    SessionEditIn,
+    WarmupMoveOut,
+)
 
 # Días de la semana (0 = lunes) por defecto según cuántas sesiones tiene la rutina; el usuario puede cambiarlos.
 _DEFAULT_WEEKDAYS = {1: (0,), 2: (0, 3), 3: (0, 2, 4), 4: (0, 1, 3, 4), 5: (0, 1, 2, 3, 4), 6: (0, 1, 2, 3, 4, 5)}
@@ -112,6 +121,47 @@ def _shown_minutes(session: WorkoutSession, exercises: list[PlanExerciseOut]) ->
     return estimate_minutes((e.sets, e.reps_min, e.reps_max, e.rest_seconds) for e in exercises)
 
 
+def conditioning_for(db: Session, plan: WorkoutPlan, muscles: set[str],
+                     strength_minutes: int) -> tuple[list[WarmupMoveOut], CardioOut | None]:
+    """Calentamiento y cardio de una sesión. No se guardan: se calculan al mostrarla, así reflejan los cambios que se
+    hagan en la rutina. Se protegen las zonas limitadas al generarla Y las que diga hoy el perfil."""
+    if not muscles:
+        return [], None
+    params = plan.params or {}
+    prof = db.scalar(select(SportProfile).where(SportProfile.member_id == plan.member_id))
+    notes = [n for n in (params.get("limitations_note"), prof.limitations_note if prof else None) if n]
+    limitations = set(params.get("limitations") or []) | set(prof.limitations if prof else [])
+    for note in notes:
+        limitations = set(effective_limitations(limitations, note))
+    cardio = build_cardio(
+        goal=plan.goal, session_minutes=params.get("session_minutes"), strength_minutes=strength_minutes,
+        level=params.get("level"), age=params.get("age"), limitations=limitations,
+        medical_warning=any(interpret_note(n).red_flags for n in notes))
+    return ([WarmupMoveOut.model_validate(m) for m in build_warmup(muscles, limitations)],
+            CardioOut.model_validate(cardio) if cardio else None)
+
+
+def session_conditioning(db: Session, session_id: uuid.UUID) -> tuple[list[WarmupMoveOut], CardioOut | None]:
+    """Lo mismo a partir de una sesión de la rutina (para la pantalla de entrenamiento)."""
+    session = db.get(WorkoutSession, session_id)
+    if session is None:
+        return [], None
+    rows = db.execute(
+        select(WorkoutExercise, Exercise.primary_muscle).join(Exercise, Exercise.id == WorkoutExercise.exercise_id)
+        .where(WorkoutExercise.session_id == session.id)).all()
+    if not rows:
+        return [], None
+    minutes = estimate_minutes((we.sets, we.reps_min, we.reps_max, we.rest_seconds) for we, _ in rows)
+    return conditioning_for(db, db.get(WorkoutPlan, session.plan_id), {m for _, m in rows}, minutes)
+
+
+def _session_out(db: Session, plan: WorkoutPlan, s: WorkoutSession, exercises: list[PlanExerciseOut]) -> PlanSessionOut:
+    minutes = _shown_minutes(s, exercises)
+    warmup, cardio = conditioning_for(db, plan, {e.primary_muscle for e in exercises}, minutes)
+    return PlanSessionOut(id=s.id, day_index=s.day_index, weekday=s.weekday, name=s.name, focus=s.focus,
+                          est_minutes=minutes, status=s.status, exercises=exercises, warmup=warmup, cardio=cardio)
+
+
 def plan_out(db: Session, plan: WorkoutPlan) -> PlanOut:
     sessions = list(db.scalars(select(WorkoutSession).where(WorkoutSession.plan_id == plan.id)
                                .order_by(WorkoutSession.day_index)))
@@ -131,10 +181,7 @@ def plan_out(db: Session, plan: WorkoutPlan) -> PlanOut:
         generator_version=plan.generator_version, created_at=plan.created_at,
         rationale=[{**d, "message": prettify(d.get("message"))} for d in plan.rationale],
         warnings=[prettify(w) for w in plan.warnings or []], weekly_sets=plan.weekly_sets, params=plan.params,
-        sessions=[PlanSessionOut(id=s.id, day_index=s.day_index, weekday=s.weekday, name=s.name, focus=s.focus,
-                                 est_minutes=_shown_minutes(s, by_session.get(s.id, [])), status=s.status,
-                                 exercises=by_session.get(s.id, []))
-                  for s in sessions])
+        sessions=[_session_out(db, plan, s, by_session.get(s.id, [])) for s in sessions])
 
 
 def edit_session(db: Session, plan: WorkoutPlan, session: WorkoutSession, body: SessionEditIn) -> None:

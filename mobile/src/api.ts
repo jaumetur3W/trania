@@ -30,7 +30,9 @@ export interface SportProfile {
 }
 export type SportProfileInput = Omit<SportProfile, "health_data_consent_at"> & { health_data_consent: true };
 export interface PlanExercise { id?: string; exercise_id?: string; exercise_name: string; role: string; sets: number; reps_min: number; reps_max: number; rest_seconds: number; rir_target: number }
-export interface PlanSession { id?: string; day_index: number; weekday?: number | null; name: string; est_minutes: number; exercises: PlanExercise[] }
+export interface PlanSession { id?: string; day_index: number; weekday?: number | null; name: string; est_minutes: number; exercises: PlanExercise[]; warmup?: WarmupMove[]; cardio?: CardioBlock | null }
+export interface WarmupMove { name: string; detail: string }
+export interface CardioBlock { minutes: number; intensity: "suave" | "moderada"; how: string; options: string[] }
 export interface WorkoutPlan {
   id: string; name: string; goal: string; status: string; generator_version?: string; created_at: string;
   rationale: { code?: string; message: string }[]; warnings: string[]; weekly_sets: Record<string, number>; sessions: PlanSession[];
@@ -97,6 +99,8 @@ export interface WorkoutLog {
   feeling: number | null;
   notes: string | null;
   exercises: ExerciseLog[];
+  warmup?: WarmupMove[];
+  cardio?: CardioBlock | null;
   recommendations: Recommendation[];
   new_records: string[];
   source?: "app" | "free" | "import" | string;

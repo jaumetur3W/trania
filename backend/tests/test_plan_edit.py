@@ -68,7 +68,7 @@ def test_quitar_reordenar_y_anadir_recalcula_duracion_y_series_semanales(client,
     assert stored.est_minutes % 5 == 0 and got["est_minutes"] == stored.est_minutes
     assert new["primary_muscle"] in got["focus"] and new["primary_muscle"] in stored.focus
     assert body["weekly_sets"][new["primary_muscle"]] >= 4
-    assert sum(body["weekly_sets"].values()) != sum(plan["weekly_sets"].values())
+    assert body["weekly_sets"] != plan["weekly_sets"]      # reparto por músculo (el total puede coincidir)
 
 
 def test_dia_ocupado_intercambia_las_sesiones(client, auth):

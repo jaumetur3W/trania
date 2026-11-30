@@ -32,6 +32,7 @@ import type { ExerciseCatalogItem, PlanSession, SportProfile, SportProfileInput,
 import { WorkoutRunner } from "./WorkoutRunner";
 import { ClassesView } from "./Classes";
 import { SessionEditorModal } from "./SessionEditor";
+import { CardioSection, WarmupSection } from "./SessionExtras";
 
 export const MEDICAL_NOTICE = "Las rutinas son orientativas y no sustituyen a un profesional sanitario. TranIA no realiza diagnósticos.";
 
@@ -175,11 +176,12 @@ function SessionCard({ s, onStart, onEdit }: { s: PlanSession; onStart?: () => v
       action={
         <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
           {s.weekday != null ? <Badge tone="info">{WEEKDAYS[s.weekday]}</Badge> : null}
-          <Muted>{s.est_minutes} min</Muted>
+          <Muted>{`${s.est_minutes} min${s.cardio ? ` + ${s.cardio.minutes} cardio` : ""}`}</Muted>
           {onEdit ? <Button variant="ghost" size="sm" icon="edit-2" accessibilityLabel={`Editar ${s.name} (día ${s.day_index})`} onPress={onEdit} /> : null}
         </View>
       }
     >
+      <WarmupSection items={s.warmup} />
       {s.exercises.map((e, i) => (
         <View key={`${e.exercise_name}-${i}`} style={{ gap: 2 }} accessible accessibilityLabel={`${e.exercise_name}, ${e.sets} series de ${range(e.reps_min, e.reps_max)} repeticiones`}>
           {/* El nombre puede ocupar dos líneas; la etiqueta de rol queda siempre a la derecha y en la primera */}
@@ -194,6 +196,7 @@ function SessionCard({ s, onStart, onEdit }: { s: PlanSession; onStart?: () => v
           </Muted>
         </View>
       ))}
+      <CardioSection cardio={s.cardio} />
       {onStart ? (
         <Button size="md" icon="play" onPress={onStart} style={{ marginTop: space[2] }}>
           Comenzar sesión

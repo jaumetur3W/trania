@@ -226,6 +226,20 @@ class PlanExerciseOut(BaseModel):
     justification: str | None
 
 
+class WarmupMoveOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    name: str
+    detail: str
+
+
+class CardioOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    minutes: int
+    intensity: str  # suave | moderada
+    how: str
+    options: list[str]
+
+
 class PlanSessionOut(BaseModel):
     id: uuid.UUID
     day_index: int
@@ -235,6 +249,8 @@ class PlanSessionOut(BaseModel):
     est_minutes: int
     status: str
     exercises: list[PlanExerciseOut]
+    warmup: list[WarmupMoveOut] = []  # calentamiento y activación (incluido en est_minutes)
+    cardio: CardioOut | None = None   # al final, con el tiempo que sobra; NO incluido en est_minutes
 
 
 class ScheduleSessionIn(BaseModel):

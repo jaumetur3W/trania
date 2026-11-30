@@ -23,6 +23,7 @@ import { REST_PRESETS, restSecondsFor, useRestPrefs, useRestTimer, type RestPref
 import { AddExerciseModal } from "./AddExerciseModal";
 import { PlateCalculatorModal } from "./PlateCalculatorModal";
 import { SmartSwapModal } from "./SmartSwapModal";
+import { CardioSection, WarmupSection } from "./SessionExtras";
 import { WorkoutSummaryView } from "./WorkoutSummary";
 import { MUSCLE_LABEL, label } from "../lib/labels";
 import { color, radius, space } from "../theme/tokens";
@@ -524,6 +525,8 @@ export function WorkoutRunner({
         )}
       </View>
 
+      <WarmupSection items={log.warmup} />
+
       {log.exercises.map((el) => (
         <ExerciseRunnerCard
           key={el.id}
@@ -534,6 +537,8 @@ export function WorkoutRunner({
           canRemove={log.source === "free"}
         />
       ))}
+
+      <CardioSection cardio={log.cardio} />
 
       {log.source === "free" ? (
         <Button variant="secondary" size="sm" icon="plus" onPress={() => setShowAdd(true)}>

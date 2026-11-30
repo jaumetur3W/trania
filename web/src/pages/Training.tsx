@@ -20,6 +20,7 @@ import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE_LABEL, ROLE, label } from "./l
 import { ProgressPanel } from "./Progress";
 import { WEEKDAYS } from "../schedule";
 import { EditSessionModal } from "./EditSession";
+import { CardioSection, WarmupSection } from "./SessionExtras";
 import { MemberClasses } from "./MemberViews";
 import { ExerciseCatalogView } from "./Exercises";
 
@@ -303,7 +304,7 @@ export function PlanView({ plan, onStart, onChanged, own }: { plan: WorkoutPlan;
           <Card key={s.id} title={<>Día {s.day_index} · {s.name}</>} action={
             <div className="row" style={{ gap: "var(--space-1)", alignItems: "center", flexWrap: "nowrap" }}>
               {s.weekday != null && <Badge tone="info">{WEEKDAYS[s.weekday]}</Badge>}
-              <span className="muted num">{s.est_minutes} min</span>
+              <span className="muted num">{s.est_minutes} min{s.cardio ? ` + ${s.cardio.minutes} cardio` : ""}</span>
               {canMove && <>
                 <Button variant="ghost" size="sm" icon="arrow-up" disabled={moving.busy || i === 0} aria-label={`Subir ${s.name} un día`} onClick={() => move(i, -1)} />
                 <Button variant="ghost" size="sm" icon="arrow-down" disabled={moving.busy || i === plan.sessions.length - 1} aria-label={`Bajar ${s.name} un día`} onClick={() => move(i, 1)} />
@@ -311,6 +312,7 @@ export function PlanView({ plan, onStart, onChanged, own }: { plan: WorkoutPlan;
               {canEdit && <Button variant="ghost" size="sm" icon="edit" aria-label={`Editar ${s.name} (día ${s.day_index})`} title="Editar ejercicios, series y día" onClick={() => setEditing(s)} />}
             </div>}>
             {onStart && plan.status === "active" && <Button style={{ marginBottom: "var(--space-3)" }} onClick={() => onStart(s)}>Empezar sesión</Button>}
+            <WarmupSection items={s.warmup} />
             <ol style={{ margin: 0, paddingLeft: "1.1rem", display: "grid", gap: "var(--space-3)" }}>
               {s.exercises.map((e) => (
                 <li key={e.id}>
@@ -318,6 +320,7 @@ export function PlanView({ plan, onStart, onChanged, own }: { plan: WorkoutPlan;
                   <div className="muted" style={{ fontSize: ".85rem" }}><span className="num" style={{ color: "var(--color-text-primary)" }}>{e.sets} × {e.reps_min === e.reps_max ? e.reps_min : `${e.reps_min}–${e.reps_max}`}</span> · descanso {e.rest_seconds}s · RIR {e.rir_target}</div>
                 </li>))}
             </ol>
+            <CardioSection cardio={s.cardio} />
           </Card>))}
       </div>
       <Card title="Series semanales por músculo">
