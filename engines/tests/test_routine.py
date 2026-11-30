@@ -5,6 +5,7 @@ from trania_engines.catalog import (
     EQUIPMENT,
     GOALS,
     LEVELS,
+    SMALL_MUSCLES,
     AthleteProfile,
     load_default_catalog,
 )
@@ -12,6 +13,7 @@ from trania_engines.routine import (
     MAX_DIFFICULTY,
     MAX_EXERCISES_PER_SESSION,
     MAX_SETS_PER_EXERCISE,
+    MAX_MUSCLE_SETS_PER_SESSION,
     MIN_SETS_PER_EXERCISE,
     generate_plan,
 )
@@ -270,3 +272,43 @@ def test_red_flags_and_unreadable_notes_are_surfaced_not_silenced():
     q = _plan(60, note="Prefiero entrenar por las mañanas")
     assert any("No se pudo interpretar" in w and "mañanas" in w for w in q.warnings)
     assert not any("No se pudo interpretar" in w for w in _plan(60, note="Sin molestias").warnings)
+
+
+# ---------------------------------------------------------------- tiempo disponible y ejercicios por músculo
+def _by_muscle(session):
+    out: dict[str, int] = {}
+    for pe in session.exercises:
+        out[BY_ID[pe.exercise_id].primary] = out.get(BY_ID[pe.exercise_id].primary, 0) + 1
+    return out
+
+
+@pytest.mark.parametrize("days,minutes", [(3, 60), (3, 75), (4, 60), (4, 75), (5, 60)])
+def test_sessions_last_about_what_was_asked(days, minutes):
+    for s in generate_plan(prof(days_per_week=days, session_minutes=minutes), CAT).sessions:
+        assert minutes - 10 <= s.est_minutes <= minutes, (s.name, s.est_minutes)
+
+
+def test_big_muscles_get_two_exercises_when_there_is_time():
+    plan = generate_plan(prof(days_per_week=3, session_minutes=90), CAT)
+    for s in plan.sessions:
+        big = {m: n for m, n in _by_muscle(s).items() if m not in SMALL_MUSCLES}
+        assert all(n >= 2 for n in big.values()), (s.name, big)
+    assert any(d.code == "second_exercise" for d in plan.rationale)
+
+
+@pytest.mark.parametrize(
+    "goal,level,days,minutes",
+    list(itertools.product(GOALS, LEVELS, (2, 3, 4, 6), (45, 75, 120))),
+)
+def test_extra_time_never_means_unlimited_volume(goal, level, days, minutes):
+    p = prof(goal=goal, level=level, days_per_week=days, session_minutes=minutes)
+    plan = generate_plan(p, CAT)
+    for s in plan.sessions:
+        sets: dict[str, int] = {}
+        for pe in s.exercises:
+            sets[BY_ID[pe.exercise_id].primary] = sets.get(BY_ID[pe.exercise_id].primary, 0) + pe.sets
+        # solo la plantilla puede pasar de ahí, con sus ejercicios de partida; el relleno nunca añade por encima
+        for m, n in sets.items():
+            if any("Añadido para" in pe.justification or "Segundo ejercicio" in pe.justification
+                   for pe in s.exercises if BY_ID[pe.exercise_id].primary == m):
+                assert n <= MAX_MUSCLE_SETS_PER_SESSION, (s.name, m, n)
