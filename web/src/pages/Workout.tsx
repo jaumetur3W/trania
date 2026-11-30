@@ -6,6 +6,7 @@ import { Alert, Badge, Button, Card, Field, Icon, Input, Modal, ProgressBar } fr
 import { kg, mmss, REST_PRESETS, restSecondsFor, useCountdown, useRestPrefs, type RestPrefs } from "../lib";
 import { buildRows, extraAfterRemove, parseDraft, pendingDraft, type Draft, type LoadHint, type TableRow } from "../setTable";
 import { Loading, PageHead, useAction } from "./common";
+import { CardioSection, WarmupSection } from "./SessionExtras";
 import { RecommendationCard } from "./Progress";
 import { MUSCLE_LABEL, label } from "./labels";
 
@@ -261,7 +262,11 @@ export default function WorkoutRunner() {
             </div>
           ) : <RestSettings prefs={prefs} onChange={updatePrefs} />}
         </div>)}
-      <div className="stack workout">{data?.exercises.map((el) => <ExerciseCard key={el.id + el.exercise_id} el={el} logId={data.id} onChange={reload} onLogged={onLogged} />)}</div>
+      <div className="stack workout">
+        <WarmupSection items={data?.warmup} />
+        {data?.exercises.map((el) => <ExerciseCard key={el.id + el.exercise_id} el={el} logId={data.id} onChange={reload} onLogged={onLogged} />)}
+        <CardioSection cardio={data?.cardio} />
+      </div>
       {finishing && <FinishModal logId={logId!} onDone={setDone} onClose={() => setFinishing(false)} />}
     </>
   );
