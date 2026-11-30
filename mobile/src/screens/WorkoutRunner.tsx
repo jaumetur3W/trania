@@ -18,7 +18,7 @@ import {
 import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
 import { kg, mmss } from "../lib/format";
-import { buildRows, parseDraft, pendingDraft, type Draft, type LoadHint, type TableRow } from "../lib/setTable";
+import { buildRows, extraAfterRemove, parseDraft, pendingDraft, type Draft, type LoadHint, type TableRow } from "../lib/setTable";
 import { REST_PRESETS, restSecondsFor, useRestPrefs, useRestTimer, type RestPrefs } from "../lib/restTimer";
 import { AddExerciseModal } from "./AddExerciseModal";
 import { PlateCalculatorModal } from "./PlateCalculatorModal";
@@ -45,10 +45,12 @@ interface RowProps {
   /** Fila pendiente: registra la serie. Fila hecha: guarda la corrección. Devuelve si se guardó. */
   onCommit: (row: TableRow, draft: Draft) => Promise<boolean>;
   onUndo: (row: TableRow) => void;
+  /** Quita la fila de la tabla; si la serie estaba hecha, también la borra. Devuelve si se quitó. */
+  onRemove: (row: TableRow) => Promise<boolean>;
 }
 
-/** Una fila de la tabla: SERIE · ANTERIOR · KG · REPS · RIR · ✓. Lo escrito se conserva aunque cambien los valores por defecto. */
-function SetRow({ row, defaults, busy, invalid, onCommit, onUndo }: RowProps) {
+/** Una fila de la tabla: SERIE · ANTERIOR · KG · REPS · RIR · ✓ · eliminar. Lo escrito se conserva aunque cambien los valores por defecto. */
+function SetRow({ row, defaults, busy, invalid, onCommit, onUndo, onRemove }: RowProps) {
   const [touched, setTouched] = useState<Partial<Draft>>({});
   const logged = row.kind === "logged";
   const what = row.warmup ? "calentamiento" : `serie ${row.label}`;
@@ -99,6 +101,18 @@ function SetRow({ row, defaults, busy, invalid, onCommit, onUndo }: RowProps) {
       >
         <Icon name="check" size={18} tint={logged ? color["primary-contrast"] : color["text-secondary"]} />
       </Pressable>
+      <Pressable
+        style={tbl.remove}
+        disabled={busy}
+        hitSlop={4}
+        accessibilityRole="button"
+        accessibilityLabel={`Eliminar ${what}`}
+        accessibilityState={{ disabled: busy }}
+        // las filas se identifican por posición: lo escrito aquí no debe pasar a la que ocupe su sitio
+        onPress={async () => { if (await onRemove(row)) setTouched({}); }}
+      >
+        <Icon name="trash-2" size={16} tint={color["text-secondary"]} />
+      </Pressable>
     </View>
   );
 }
@@ -117,6 +131,7 @@ const tbl = StyleSheet.create({
   inputOff: { opacity: 0.5 },
   check: { width: 38, height: 40, alignItems: "center", justifyContent: "center", borderRadius: radius.md, borderWidth: 1, borderColor: color.border, backgroundColor: color.background },
   checkOn: { backgroundColor: color.success, borderColor: color.success },
+  remove: { width: 24, height: 40, alignItems: "center", justifyContent: "center" },
 });
 
 function ExerciseRunnerCard({
@@ -186,6 +201,19 @@ function ExerciseRunnerCard({
     }
   };
 
+  const remove = async (row: TableRow): Promise<boolean> => {
+    if (row.kind === "logged") {
+      if (!(await act.run(() => api.deleteSet(workoutId, row.set!.id)))) return false;
+      setHint(null);
+      onChange();
+    }
+    setBadRow(null);
+    if (row.warmup) {
+      if (row.kind === "pending") setPendingWarm((n) => Math.max(0, n - 1));
+    } else setExtra((n) => extraAfterRemove(el, row, n));
+    return true;
+  };
+
   const removeExercise = async () => {
     if (await act.run(() => api.removeExerciseFromWorkout(workoutId, el.id))) onChange();
   };
@@ -239,6 +267,7 @@ function ExerciseRunnerCard({
           <Text style={[tbl.headText, { width: 50 }]}>Reps</Text>
           <Text style={[tbl.headText, { width: 40 }]}>RIR</Text>
           <View style={{ width: 38 }} />
+          <View style={{ width: 24 }} />
         </View>
         {rows.map((row) => (
           <SetRow
@@ -248,6 +277,7 @@ function ExerciseRunnerCard({
             invalid={badRow === row.key}
             onCommit={commit}
             onUndo={undo}
+            onRemove={remove}
             defaults={
               row.kind === "logged"
                 ? { weight: String(row.set!.weight_kg), reps: String(row.set!.reps), rir: row.set!.rir === null ? "" : String(row.set!.rir) }

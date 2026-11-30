@@ -199,7 +199,7 @@ button.avatar:hover { border-color: var(--color-primary); }
 .chip.on { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-contrast); }
 /* Tabla de series (estilo Hevy): SERIE · ANTERIOR · KG · REPS · RIR · ✓ */
 .settable { display: grid; gap: 6px; margin: var(--space-3) 0; min-width: 0; }
-.settable-head, .settable-row { display: grid; grid-template-columns: 1.7rem minmax(2.6rem, 1fr) minmax(3.4rem, 4.8rem) minmax(2.8rem, 3.8rem) minmax(2.2rem, 3rem) 2.4rem; align-items: center; gap: 4px; }
+.settable-head, .settable-row { display: grid; grid-template-columns: 1.7rem minmax(2.6rem, 1fr) minmax(3.4rem, 4.8rem) minmax(2.8rem, 3.8rem) minmax(2.2rem, 3rem) 2.4rem 1.8rem; align-items: center; gap: 4px; }
 .settable-head { padding: 0 var(--space-2); font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-secondary); text-align: center; }
 .settable-head span:nth-child(2) { text-align: left; }
 .settable-row { min-width: 0; padding: 6px var(--space-2); border-radius: var(--radius-md); background: var(--color-surface-raised); border: 1px solid transparent; transition: background var(--motion-fast), border-color var(--motion-fast); }
@@ -215,6 +215,9 @@ button.avatar:hover { border-color: var(--color-primary); }
 .settable-check:hover:not(:disabled) { border-color: var(--color-success); color: var(--color-success); }
 .settable-check.on { background: var(--color-success); border-color: var(--color-success); color: var(--color-primary-contrast); }
 .settable-check:disabled { opacity: .6; cursor: default; }
+.settable-remove { width: 100%; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-sm, 8px); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.settable-remove:hover:not(:disabled) { color: var(--color-danger); }
+.settable-remove:disabled { opacity: .6; cursor: default; }
 /* Nombre del ejercicio a la izquierda y su etiqueta (Principal / Complementario / Accesorio) SIEMPRE a la derecha, nunca debajo */
 .exercise-line { display: flex; flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); min-width: 0; }
 .exercise-line > strong { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
