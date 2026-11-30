@@ -25,7 +25,8 @@ export interface Draft { weight: string; reps: string; rir: string }
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
 const working = (el: ExerciseLike) => el.sets.filter((s) => !s.is_warmup);
 
-/** Filas: calentamientos pendientes → series hechas (en orden) → series de trabajo pendientes (hasta el objetivo + las añadidas). */
+/** Filas: calentamientos pendientes → series hechas (en orden) → series de trabajo pendientes (hasta el objetivo + las añadidas
+ *  − las eliminadas: `extraWork` es negativo si se han quitado más de las que se han añadido). */
 export function buildRows(el: ExerciseLike, extraWork = 0, pendingWarm = 0): TableRow[] {
   const prev = el.last_session?.sets ?? [];
   const rows: TableRow[] = [];
@@ -35,13 +36,20 @@ export function buildRows(el: ExerciseLike, extraWork = 0, pendingWarm = 0): Tab
     if (s.is_warmup) rows.push({ key: `c${c++}`, kind: "logged", warmup: true, label: "C", set: s, previous: null });
     else { const p = prev[w]; rows.push({ key: `w${w}`, kind: "logged", warmup: false, label: String(w + 1), set: s, previous: p ? `${fmt(p.weight_kg)}×${p.reps}` : null }); w++; }
   }
-  const pending = Math.max(0, el.target_sets - working(el).length) + extraWork;
+  const pending = Math.max(0, Math.max(0, el.target_sets - working(el).length) + extraWork);
   for (let i = 0; i < pending; i++) {
     const p = prev[w];
     rows.push({ key: `w${w}`, kind: "pending", warmup: false, label: String(w + 1), previous: p ? `${fmt(p.weight_kg)}×${p.reps}` : null });
     w++;
   }
   return rows;
+}
+
+/** Nuevo `extraWork` al eliminar una serie de trabajo, para que su fila desaparezca de la tabla. Al borrar una ya hecha
+ *  dentro del objetivo, esta no debe reaparecer como pendiente; por encima del objetivo no hay nada que descontar. */
+export function extraAfterRemove(el: ExerciseLike, row: TableRow, extraWork: number): number {
+  if (row.warmup) return extraWork;
+  return row.kind === "pending" || working(el).length <= el.target_sets ? extraWork - 1 : extraWork;
 }
 
 /** Valores con los que se rellena una fila pendiente (el usuario los puede cambiar):
