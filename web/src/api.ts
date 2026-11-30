@@ -469,6 +469,12 @@ export interface Exercise {
   secondary_muscles: string[]; movement_pattern: string; exercise_type: "compound" | "isolation"; equipment: string[];
   difficulty: number; joint_stress: string[]; technique: string | null; common_mistakes: string[];
   sets_min: number; sets_max: number; reps_min: number; reps_max: number; rest_seconds: number; rir_recommended: number;
+  /** Creado por ti y todavía privado. */
+  is_custom?: boolean; review_status?: "pending" | "approved" | "rejected" | null;
+}
+export interface ExerciseProposal {
+  id: string; name: string; description: string | null; primary_muscle: string; equipment: string[];
+  exercise_type: "compound" | "isolation"; created_at: string; same_name_count: number;
 }
 export interface SportProfile {
   member_id: string; goal: string; experience_level: string; days_per_week: number; session_minutes: number;

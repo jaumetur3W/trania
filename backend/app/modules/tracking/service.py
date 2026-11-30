@@ -76,7 +76,7 @@ def add_free_exercise(db: Session, log: WorkoutLog, exercise_id: uuid.UUID) -> E
     if log.source != "free":
         raise HTTPException(409, "Solo se pueden añadir ejercicios a un entrenamiento libre")
     # Aislamiento multi-tenant: catálogo global o propio del gimnasio de la sesión
-    ex = db.scalar(visible_exercises(log.gym_id).where(Exercise.id == exercise_id))
+    ex = db.scalar(visible_exercises(log.gym_id, log.member_id).where(Exercise.id == exercise_id))
     if ex is None:
         raise HTTPException(404, "Ejercicio no encontrado")
     pos = (db.scalar(select(func.max(ExerciseLog.position)).where(ExerciseLog.workout_log_id == log.id)) or 0) + 1

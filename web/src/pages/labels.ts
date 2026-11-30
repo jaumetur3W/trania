@@ -9,6 +9,7 @@ export const ROLE: Record<string, string> = { main: "Principal", secondary: "Com
 /** Músculos tal y como se MUESTRAN: incluye la zona lumbar, que solo cuenta como músculo secundario (no se elige como principal). */
 export const MUSCLE_LABEL: Record<string, string> = { ...MUSCLE, lower_back: "Zona lumbar" };
 export const PATTERN: Record<string, string> = {
+  custom: "Sin clasificar",
   horizontal_push: "Empuje horizontal", vertical_push: "Empuje vertical", horizontal_pull: "Tirón horizontal", vertical_pull: "Tirón vertical",
   squat: "Sentadilla", hinge: "Bisagra de cadera", lunge: "Zancada", fly: "Aperturas", elbow_flexion: "Flexión de codo",
   elbow_extension: "Extensión de codo", knee_extension: "Extensión de rodilla", knee_flexion: "Flexión de rodilla",

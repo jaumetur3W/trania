@@ -94,6 +94,7 @@ function SetRow({ row, defaults, busy, invalid, onCommit, onUndo, onRemove }: Ro
       <Pressable
         style={[tbl.check, logged && tbl.checkOn]}
         disabled={busy}
+        hitSlop={3}
         accessibilityRole="button"
         accessibilityLabel={logged ? `Deshacer ${what}` : `Registrar ${what}`}
         accessibilityState={{ checked: logged, disabled: busy }}
@@ -120,18 +121,18 @@ function SetRow({ row, defaults, busy, invalid, onCommit, onUndo, onRemove }: Ro
 const tbl = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: space[2] },
   headText: { color: color["text-secondary"], fontFamily: fontFamily.bodyBold, fontSize: 10, letterSpacing: 0.5, textTransform: "uppercase", textAlign: "center" },
-  row: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: space[2], paddingVertical: 6, borderRadius: radius.md, backgroundColor: color["surface-raised"], borderWidth: 1, borderColor: "transparent" },
+  row: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: space[2], paddingVertical: 2, borderRadius: radius.md, backgroundColor: color["surface-raised"], borderWidth: 1, borderColor: "transparent" },
   rowDone: { borderColor: color.success, backgroundColor: color["surface-raised"] },
   n: { width: 22, textAlign: "center", color: color["text-primary"], fontFamily: fontFamily.heading, fontSize: 15 },
   nWarm: { color: color.warning },
   prev: { flex: 1, minWidth: 40, color: color["text-secondary"], fontFamily: fontFamily.body, fontSize: 12 },
-  input: { height: 40, paddingHorizontal: 2, textAlign: "center", color: color["text-primary"], fontFamily: fontFamily.heading, fontSize: 16, backgroundColor: color.background, borderColor: color.border, borderWidth: 1, borderRadius: radius.md },
+  input: { height: 36, paddingHorizontal: 2, textAlign: "center", color: color["text-primary"], fontFamily: fontFamily.heading, fontSize: 16, backgroundColor: color.background, borderColor: color.border, borderWidth: 1, borderRadius: radius.md },
   inputDone: { backgroundColor: "transparent", borderColor: "transparent" },
   inputInvalid: { borderColor: color.danger },
   inputOff: { opacity: 0.5 },
-  check: { width: 38, height: 40, alignItems: "center", justifyContent: "center", borderRadius: radius.md, borderWidth: 1, borderColor: color.border, backgroundColor: color.background },
+  check: { width: 38, height: 36, alignItems: "center", justifyContent: "center", borderRadius: radius.md, borderWidth: 1, borderColor: color.border, backgroundColor: color.background },
   checkOn: { backgroundColor: color.success, borderColor: color.success },
-  remove: { width: 24, height: 40, alignItems: "center", justifyContent: "center" },
+  remove: { width: 24, height: 36, alignItems: "center", justifyContent: "center" },
 });
 
 function ExerciseRunnerCard({
@@ -219,11 +220,11 @@ function ExerciseRunnerCard({
   };
 
   return (
-    <Card>
+    <Card style={exStyle.card}>
       <View style={exStyle.header}>
         <View style={{ flex: 1 }}>
-          <Heading level={2}>{el.exercise_name}</Heading>
-          <Muted>
+          <Heading level={2} style={exStyle.title}>{el.exercise_name}</Heading>
+          <Muted style={exStyle.subtitle}>
             {label(MUSCLE_LABEL, el.primary_muscle)} · objetivo{" "}
             {el.target_sets} × {el.reps_min}–{el.reps_max} · RIR {el.rir_target} · {el.rest_seconds}s descanso
           </Muted>
@@ -354,9 +355,12 @@ function ExerciseRunnerCard({
 }
 
 const exStyle = StyleSheet.create({
+  card: { padding: space[3], gap: space[2] },
+  title: { fontSize: 16, lineHeight: 20 },
+  subtitle: { fontSize: 12 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: space[2] },
-  metaBox: { backgroundColor: color["surface-raised"], padding: space[3], borderRadius: radius.md, gap: 4 },
-  table: { gap: 6, marginTop: space[1] },
+  metaBox: { backgroundColor: color["surface-raised"], padding: space[2], borderRadius: radius.md, gap: 4 },
+  table: { gap: 3 },
   hintActions: { flexDirection: "row", gap: space[2] },
   addRow: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
 });
@@ -479,7 +483,7 @@ export function WorkoutRunner({
   );
 
   return (
-    <View style={{ gap: space[4] }}>
+    <View style={{ gap: space[3] }}>
       <View style={runStyle.topBar}>
         <View style={{ flex: 1 }}>
           <Heading level={2}>{log.session_name}</Heading>
@@ -498,13 +502,11 @@ export function WorkoutRunner({
         max={Math.max(1, totalTargetSets)}
       />
 
-      {rest.secondsLeft > 0 ? (
-        <Card style={runStyle.timerCard}>
+      {/* mismo hueco con y sin descanso: empezar o acabar el contador no desplaza las tarjetas */}
+      <View style={runStyle.restSlot}>
+        {rest.secondsLeft > 0 ? (
           <View style={runStyle.timerRow}>
-            <View>
-              <Muted>Tiempo de descanso</Muted>
-              <Text style={runStyle.timerText} accessibilityLiveRegion="polite">{mmss(rest.secondsLeft)}</Text>
-            </View>
+            <Text style={runStyle.timerText} accessibilityLabel={`Tiempo de descanso ${mmss(rest.secondsLeft)}`} accessibilityLiveRegion="polite">{mmss(rest.secondsLeft)}</Text>
             <View style={runStyle.timerButtons}>
               <Button size="xs" variant="secondary" onPress={() => rest.add(-15)}>
                 -15s
@@ -517,9 +519,10 @@ export function WorkoutRunner({
               </Button>
             </View>
           </View>
-        </Card>
-      ) : null}
-      <RestSettings prefs={prefs} onChange={updatePrefs} />
+        ) : (
+          <RestSettings prefs={prefs} onChange={updatePrefs} />
+        )}
+      </View>
 
       {log.exercises.map((el) => (
         <ExerciseRunnerCard
@@ -586,9 +589,9 @@ function RestSettings({ prefs, onChange }: { prefs: RestPrefs; onChange: (p: Res
 
 const runStyle = StyleSheet.create({
   topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space[2] },
-  timerCard: { backgroundColor: color["surface-raised"], borderColor: color.secondary, borderWidth: 1 },
-  timerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  timerText: { color: color.secondary, fontFamily: fontFamily.heading, fontSize: 28 },
+  restSlot: { minHeight: 52, justifyContent: "center" },
+  timerRow: { height: 52, flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: space[3], borderRadius: radius.lg, borderWidth: 1, borderColor: color.secondary, backgroundColor: color["surface-raised"] },
+  timerText: { color: color.secondary, fontFamily: fontFamily.heading, fontSize: 24, fontVariant: ["tabular-nums"] },
   timerButtons: { flexDirection: "row", gap: space[2] },
   bottomActions: { gap: space[3], marginTop: space[4], marginBottom: space[6] },
 });

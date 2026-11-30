@@ -16,7 +16,7 @@ from app.core import audit
 from app.core.db import Base
 from app.core.deps import role_of
 from app.core.permissions import Role
-from app.models import CheckoutSession, Gym, Member, Payment, User
+from app.models import CheckoutSession, Exercise, Gym, Member, Payment, User
 
 
 def new_access_code() -> str:
@@ -93,6 +93,8 @@ def move_personal_space_to_gym(db: Session, user: User, member: Member, target_g
     for table in Base.metadata.sorted_tables:
         if table.name in MOVED_TABLES:
             db.execute(update(table).where(table.c.gym_id == personal.id).values(gym_id=target_gym_id))
+    # Los ejercicios que creó la persona son suyos y viajan con ella (el resto de `exercises` es del tenant)
+    db.execute(update(Exercise).where(Exercise.owner_member_id == member.id).values(gym_id=target_gym_id))
     db.expire(member)
     member.status, member.joined_at = "active", date.today()
     user.gym_id = target_gym_id

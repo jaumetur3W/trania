@@ -266,7 +266,7 @@ export function RegenerateButton({ active, busy, label, onConfirm }: { active: b
 }
 
 /** Rutina completa con las sesiones, series y justificación de las decisiones. */
-export function PlanView({ plan, onStart, onChanged }: { plan: WorkoutPlan; onStart?: (s: PlanSession) => void; onChanged?: () => void }) {
+export function PlanView({ plan, onStart, onChanged, own }: { plan: WorkoutPlan; onStart?: (s: PlanSession) => void; onChanged?: () => void; own?: boolean }) {
   const [showMesocycle, setShowMesocycle] = useState(false);
   const moving = useAction();
   const canMove = Boolean(onChanged) && plan.status === "active" && plan.sessions.length > 1;
@@ -330,7 +330,7 @@ export function PlanView({ plan, onStart, onChanged }: { plan: WorkoutPlan; onSt
       {plan.warnings.length > 0 && <div className="stack" style={{ gap: "var(--space-2)" }}>{plan.warnings.map((w, i) => <Alert key={i} tone={i === plan.warnings.length - 1 ? "info" : "warning"}>{w}</Alert>)}</div>}
       {showMesocycle && <MesocycleModal planId={plan.id} onClose={() => setShowMesocycle(false)} />}
       {showExplain && <ExplainRoutineModal onClose={() => setShowExplain(false)} />}
-      {editing && <EditSessionModal plan={plan} session={editing} onClose={() => setEditing(null)} onSaved={() => onChanged?.()} />}
+      {editing && <EditSessionModal canCreate={own} plan={plan} session={editing} onClose={() => setEditing(null)} onSaved={() => onChanged?.()} />}
     </div>
   );
 }
@@ -476,7 +476,7 @@ export function MyTraining() {
                   ))}
                 </div>
               ) : plan ? (
-                <PlanView plan={plan} onStart={start} onChanged={t.full.reload} />
+                <PlanView own plan={plan} onStart={start} onChanged={t.full.reload} />
               ) : (
                 <Alert tone="info">Aún no tienes rutina. Genera la primera con el botón de arriba.</Alert>
               )}

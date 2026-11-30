@@ -32,10 +32,14 @@ GOAL_LABEL = {"hypertrophy": "Hipertrofia", "strength": "Fuerza", "fat_loss": "P
               "reconditioning": "Reacondicionamiento", "maintenance": "Mantenimiento"}
 
 
-def visible_exercises(gym_id: uuid.UUID | None):
-    """Catálogo global + ejercicios propios del gimnasio (si se indica)."""
+def visible_exercises(gym_id: uuid.UUID | None, member_id: uuid.UUID | None = None):
+    """Catálogo global + ejercicios propios del gimnasio (si se indica) + los que creó el socio `member_id`.
+    Sin `member_id` no entra ningún ejercicio privado: así el generador y las sustituciones nunca los proponen."""
     cond = Exercise.gym_id.is_(None) if gym_id is None else or_(Exercise.gym_id.is_(None), Exercise.gym_id == gym_id)
-    return select(Exercise).where(cond, Exercise.is_active.is_(True))
+    owner = Exercise.owner_member_id.is_(None)
+    if member_id is not None:
+        owner = or_(owner, Exercise.owner_member_id == member_id)
+    return select(Exercise).where(cond, owner, Exercise.is_active.is_(True))
 
 
 def to_spec(e: Exercise) -> ExerciseSpec:
@@ -141,7 +145,7 @@ def edit_session(db: Session, plan: WorkoutPlan, session: WorkoutSession, body: 
     if len(set(kept)) != len(kept) or not set(kept) <= existing.keys():
         raise HTTPException(422, "Algún ejercicio no pertenece a esta sesión")
     new_ids = [e.exercise_id for e in body.exercises if e.id is None]
-    catalog = {x.id: x for x in db.scalars(visible_exercises(plan.gym_id).where(Exercise.id.in_(new_ids)))} if new_ids else {}
+    catalog = {x.id: x for x in db.scalars(visible_exercises(plan.gym_id, plan.member_id).where(Exercise.id.in_(new_ids)))} if new_ids else {}
     if set(new_ids) - catalog.keys():
         raise HTTPException(422, "Algún ejercicio no existe en tu biblioteca")
     final = [existing[e.id].exercise_id if e.id is not None else e.exercise_id for e in body.exercises]

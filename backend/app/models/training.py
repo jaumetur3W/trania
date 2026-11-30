@@ -32,7 +32,8 @@ class MuscleGroup(Base):
 
 
 class Exercise(UUIDPrimaryKeyMixin, TimestampMixin, Base):
-    """Ejercicio de la biblioteca. gym_id NULL = catálogo global; con valor = ejercicio propio del gimnasio."""
+    """Ejercicio de la biblioteca. gym_id NULL = catálogo global; con valor = ejercicio propio del gimnasio.
+    Con `owner_member_id` además es privado de ese socio (lo creó él): ver `modules/training/custom.py`."""
 
     __tablename__ = "exercises"
     __table_args__ = (
@@ -42,9 +43,12 @@ class Exercise(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("sets_min > 0 AND sets_max >= sets_min", name="sets_valid"),
         Index("uq_exercises_global_slug", "slug", unique=True, postgresql_where=text("gym_id IS NULL")),
         Index("uq_exercises_gym_slug", "gym_id", "slug", unique=True, postgresql_where=text("gym_id IS NOT NULL")),
+        CheckConstraint("review_status IN ('pending','approved','rejected')", name="review_status_valid"),
         Index("ix_exercises_primary", "primary_muscle"),
     )
     gym_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gyms.id", ondelete="CASCADE"), index=True)
+    owner_member_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"), index=True)
+    review_status: Mapped[str | None] = mapped_column(String(10))  # None = no lo propuso un socio
     slug: Mapped[str] = mapped_column(String(80), nullable=False)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
@@ -64,6 +68,11 @@ class Exercise(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     rest_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
     rir_recommended: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+
+    @property
+    def is_custom(self) -> bool:
+        """Creado por un socio y todavía privado."""
+        return self.owner_member_id is not None
 
 
 class SportProfile(UUIDPrimaryKeyMixin, TimestampMixin, Base):

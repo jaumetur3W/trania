@@ -5,8 +5,9 @@ import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
 import { MUSCLE_LABEL, ROLE, label } from "../lib/labels";
 import { WEEKDAYS } from "../lib/schedule";
-import { addLine, buildEditBody, linesFrom, moveLine, removeLine, validateLines, type EditLine } from "../lib/planEdit";
+import { MAX_EXERCISES, addLine, buildEditBody, linesFrom, moveLine, removeLine, validateLines, type EditLine } from "../lib/planEdit";
 import { useBrand } from "../brand";
+import { CustomExerciseForm } from "./CustomExerciseForm";
 import { space } from "../theme/tokens";
 import { fontFamily } from "../theme/typography";
 import type { PlanSession, WorkoutPlan } from "../api";
@@ -19,6 +20,7 @@ export function SessionEditorModal({ plan, session, onClose, onSaved }: { plan: 
   const [weekday, setWeekday] = useState<number | null>(session.weekday ?? null);
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState("");
+  const [creating, setCreating] = useState(false);
   const catalog = useLoad(() => (adding ? api.exercisesCatalog() : Promise.resolve([])), [api, adding]);
   const act = useAction();
   const problem = validateLines(lines);
@@ -77,7 +79,18 @@ export function SessionEditorModal({ plan, session, onClose, onSaved }: { plan: 
           </View>
         ))}
 
-        {adding ? (
+        {creating ? (
+          <CustomExerciseForm
+            initialName={q.trim()}
+            onCancel={() => setCreating(false)}
+            onCreated={(e) => {
+              setLines((ls) => addLine(ls, { id: e.id, name: e.name, reps_min: e.reps_min ?? 8, reps_max: e.reps_max ?? 12 }));
+              setQ("");
+              setCreating(false);
+              setAdding(false);
+            }}
+          />
+        ) : adding ? (
           <View style={{ gap: space[2] }}>
             <Input accessibilityLabel="Buscar ejercicio" placeholder="Nombre o músculo" value={q} onChangeText={setQ} />
             {catalog.loading && !catalog.data ? <Loading /> : null}
@@ -94,9 +107,12 @@ export function SessionEditorModal({ plan, session, onClose, onSaved }: { plan: 
                   setAdding(false);
                 }}
               >
-                {`${e.name} · ${label(MUSCLE_LABEL, e.primary_muscle)}`}
+                {`${e.name} · ${label(MUSCLE_LABEL, e.primary_muscle)}${e.is_custom ? " · tuyo" : ""}`}
               </Button>
             ))}
+            <Button variant="ghost" size="sm" icon="plus" disabled={lines.length >= MAX_EXERCISES} onPress={() => setCreating(true)}>
+              ¿No está? Crear ejercicio propio
+            </Button>
           </View>
         ) : (
           <Button variant="secondary" size="md" icon="plus" onPress={() => setAdding(true)}>
