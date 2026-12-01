@@ -177,7 +177,8 @@ def fill_gym(db, gym: Gym, role_ids: dict, rng: random.Random, domain: str, n_me
                 t = datetime.combine(TODAY - timedelta(days=back), datetime.min.time(), UTC) + timedelta(hours=rng.choice([7, 8, 9, 12, 17, 18, 19, 20]), minutes=rng.randint(0, 59))
                 db.add(AccessLog(gym_id=gym.id, member_id=m.id, direction="in", result="granted", method="qr", created_at=t))
                 acc_n += 1
-    for m in rng.sample([x for x in members if x.status == "inactive"] or members, 4):
+    denied_pool = [x for x in members if x.status == "inactive"] or members
+    for m in rng.sample(denied_pool, min(4, len(denied_pool))):
         db.add(AccessLog(gym_id=gym.id, member_id=m.id, direction="in", result="denied", reason="membership_expired", method="qr",
                          created_at=NOW - timedelta(days=rng.randint(0, 6), hours=rng.randint(0, 8))))
     # ---- actividad reciente (la lista del panel sale de la auditoría)

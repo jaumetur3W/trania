@@ -49,7 +49,7 @@ def test_member_role_cannot_use_management_endpoints(client, world):
     assert client.get("/dashboard/summary", headers=h).status_code == 403
 
 
-def test_employees_trainer_assignment_and_trainer_scope(client, world, db):
+def test_employees_trainer_assignment_and_general_trainer_scope(client, world, db):
     h = world.h["admin"]
     emp = client.post("/employees", json={"first_name": "Tomás", "last_name": "R", "is_trainer": True,
                                           "specialties": ["fuerza"], "user_id": str(world.users["trainer"].id)}, headers=h)
@@ -62,8 +62,8 @@ def test_employees_trainer_assignment_and_trainer_scope(client, world, db):
                        headers=h).status_code == 422
     ht = world.h["trainer"]
     ids = {m["id"] for m in client.get("/members", headers=ht).json()}
-    assert ids == {mine["id"]}                                    # solo sus clientes
-    assert client.get(f"/members/{other['id']}", headers=ht).status_code == 404
+    assert ids == {mine["id"], other["id"]}                       # entrenador general: ve a todos los socios de su gimnasio
+    assert client.get(f"/members/{other['id']}", headers=ht).status_code == 200
     assert client.patch(f"/members/{mine['id']}", json={"notes": "x"}, headers=ht).status_code == 403
     # al dejar de ser entrenador se desasignan sus clientes
     client.patch(f"/employees/{eid}", json={"is_trainer": False}, headers=h)

@@ -8,20 +8,21 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core import audit
-from app.core.deps import CurrentUser, DbSession, can_access_gym, has_permission, require, role_of
+from app.core.deps import CurrentUser, DbSession, can_access_gym, has_permission, require
 from app.core.permissions import Permission, Role
 from app.core.plans_config import get_plan_definition
 from app.core.plans_guard import ensure_can_add_member
 from app.core.security import hash_password
-from app.core.tenancy import GymId, employee_of, get_in_gym, get_scoped
-from app.models import Employee, Gym, Invoice, Member, Membership, MembershipPlan, Payment, Role as RoleModel, User
+from app.core.tenancy import GymId, get_in_gym, get_scoped
+from app.models import Employee, Gym, Invoice, Member, Membership, MembershipPlan, Payment, User
+from app.models import Role as RoleModel
 from app.modules.members.importer import parse_members_csv
 from app.modules.members.rgpd import anonymize_member, export_member_data
-from app.modules.portability.parser import CsvFormatError
 from app.modules.members.schemas import MemberCreate, MemberOut, MemberUpdate, QrOut
 from app.modules.memberships.logic import end_date_for
 from app.modules.payments.invoice_render import build_invoice_detail
 from app.modules.payments.schemas import InvoiceDetailOut
+from app.modules.portability.parser import CsvFormatError
 
 router = APIRouter(prefix="/members", tags=["members"])
 
@@ -31,11 +32,10 @@ def new_access_code() -> str:
 
 
 def _trainer_scope_ok(db, actor: User, member: Member) -> bool:
-    """TRAINER solo accede a sus clientes asignados; el resto de roles con permiso, a todos los del gym."""
-    if role_of(actor) is not Role.TRAINER:
-        return True
-    emp = employee_of(db, actor)
-    return emp is not None and member.trainer_id == emp.id
+    """Los entrenadores son generales (dan las clases y atienden a cualquier socio): ven a todos los del gimnasio.
+    `trainer_id` es solo una referencia opcional («su entrenador habitual»); ya no restringe la visibilidad.
+    El aislamiento entre gimnasios lo garantiza `get_scoped`."""
+    return True
 
 
 def _visible(db, actor: User, member_id: uuid.UUID) -> Member:
@@ -248,10 +248,7 @@ def list_members(
     trainer_id: uuid.UUID | None = None, limit: int = 50, offset: int = 0,
 ) -> list[Member]:
     stmt = select(Member).where(Member.gym_id == gym_id, Member.deleted_at.is_(None))
-    if role_of(actor) is Role.TRAINER:
-        emp = employee_of(db, actor)
-        stmt = stmt.where(Member.trainer_id == (emp.id if emp else None))
-    elif trainer_id:
+    if trainer_id:
         stmt = stmt.where(Member.trainer_id == trainer_id)
     if status_:
         stmt = stmt.where(Member.status == status_)

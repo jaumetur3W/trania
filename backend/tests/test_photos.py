@@ -119,7 +119,7 @@ def test_permissions_and_tenant_isolation(client, world, mem):
     assert upload(client, url, png(), headers=world.h["root"]).status_code == 204        # SUPERADMIN: acceso a todos los gimnasios
 
 
-def test_trainer_sees_only_assigned_clients_photo(client, world):
+def test_trainer_sees_any_client_photo_of_their_gym(client, world):
     h = world.h["admin"]
     emp = client.post("/employees", json={"first_name": "T", "last_name": "P", "is_trainer": True, "user_id": str(world.users["trainer"].id)}, headers=h).json()
     mine = client.post("/members", json={"first_name": "Mio", "last_name": "L", "trainer_id": emp["id"]}, headers=h).json()
@@ -127,7 +127,7 @@ def test_trainer_sees_only_assigned_clients_photo(client, world):
     for m in (mine, other):
         upload(client, f"/members/{m['id']}/photo", png(), headers=h)
     assert client.get(f"/members/{mine['id']}/photo", headers=world.h["trainer"]).status_code == 200
-    assert client.get(f"/members/{other['id']}/photo", headers=world.h["trainer"]).status_code == 404
+    assert client.get(f"/members/{other['id']}/photo", headers=world.h["trainer"]).status_code == 200   # entrenador general
 
 
 def test_own_photo_is_shared_with_linked_member(client, world):

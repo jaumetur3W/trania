@@ -248,7 +248,7 @@ def test_progress_history_and_staff_views(client, me, world):
     assert client.get(f"/members/{mid}/recommendations", headers=h).json()
     assert len(client.get(f"/members/{mid}/exercises/{ex_id}/progress", headers=h).json()) == 2
     assert client.get(f"/members/{mid}/workouts", headers=world.h["admin_b"]).status_code == 404
-    assert client.get(f"/members/{mid}/workouts", headers=world.h["trainer"]).status_code == 404     # no es su cliente
+    assert client.get(f"/members/{mid}/workouts", headers=world.h["trainer"]).status_code == 200     # los entrenadores son generales
     assert client.get(f"/members/{mid}/workouts", headers=me.hm).status_code == 403
 
 

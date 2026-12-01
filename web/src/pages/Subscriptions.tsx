@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import { useApi } from "../hooks";
 import { Alert, Badge, Button, Card, Skeleton, SkeletonLines, Table, money } from "../ui";
 import { Loading, PageHead, dateFmt, dateTimeFmt, packSavings, useAction } from "./common";
+import { MyGymsCard } from "./MyGyms";
 import { CATEGORY } from "./Plans";
 
 /** Suscripciones del socio: lo que tiene vigente y lo que puede contratar online. */
@@ -38,6 +39,7 @@ export function MemberSubscriptions({ embedded = false }: { embedded?: boolean }
       {!embedded && <PageHead title="Suscripciones" subtitle="Contrata o renueva online" />}
       {(ms.error ?? plans.error) && <Alert tone="danger">{ms.error ?? plans.error}</Alert>}
       {act.error && <Alert tone="danger">{act.error}</Alert>}
+      <MyGymsCard />
       {current.length > 0 && <div className="grid kpis">{current.map((m) => (
         <Card key={m.id}>
           <div className="row between"><h3>{planName(m.plan_id)}</h3><Badge tone={m.status === "active" ? "success" : m.status === "cancelling" ? "warning" : "info"}>{statusLabel[m.status as keyof typeof statusLabel]}</Badge></div>

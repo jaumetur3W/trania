@@ -5,6 +5,7 @@ import { useBrand } from "../brand";
 import { useApi } from "../hooks";
 import { http, type Gym, type PlanUsage } from "../api";
 import { Alert, Avatar, Button, ChangePassword, Icon, Input, Modal, PhotoUploader, QrCode, Select, type IconName } from "../ui";
+import { GymSwitcher } from "../pages/MyGyms";
 
 export interface NavItem { to: string; label: string; icon: IconName; permission?: string }
 
@@ -292,6 +293,7 @@ export function MemberShell({ items, children }: { items: NavItem[]; children: R
           </nav>
         </div>
         <div className="row">
+          <GymSwitcher />
           <button className="avatar" aria-label="Mi cuenta y privacidad" onClick={() => setPhoto(true)} style={{ background: "none", border: "none", padding: 0, cursor: "pointer" }}>
             {me && <Avatar name={`${me.first_name} ${me.last_name}`} path={me.has_photo ? "/me/photo" : null} size={32} />}
           </button>

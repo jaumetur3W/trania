@@ -24,9 +24,10 @@ router = APIRouter(prefix="/onboarding", tags=["onboarding"])
 
 
 def unaffiliated(user: CurrentUser):
-    """Sin gimnasio, o entrenando por su cuenta en su espacio personal (puede unirse a un gimnasio cuando quiera)."""
-    if role_of(user) is not Role.MEMBER or not (user.gym_id is None or is_personal_space(user)):
-        raise HTTPException(403, "Solo disponible para usuarios que aún no pertenecen a un gimnasio")
+    """Cualquier socio puede unirse a un gimnasio: sin gimnasio, entrenando por su cuenta en su espacio personal, o
+    siendo ya socio de otro gimnasio (una cuenta puede estar en varios a la vez, cada uno con su cuota)."""
+    if role_of(user) is not Role.MEMBER:
+        raise HTTPException(403, "Solo disponible para socios")
     return user
 
 
@@ -36,6 +37,7 @@ class GymCard(BaseModel):
     city: str | None
     # El plan comercial del gimnasio incluye perfil deportivo y rutinas inteligentes (si no, no podrá generarlas allí)
     training_included: bool = True
+    already_member: bool = False  # ya soy socio activo de este gimnasio
 
 
 class PlanCard(BaseModel):
@@ -54,9 +56,10 @@ class JoinIn(BaseModel):
 
 
 @router.get("/gyms", response_model=list[GymCard])
-def gyms(db: DbSession, _=Depends(unaffiliated)) -> list[GymCard]:
+def gyms(db: DbSession, user=Depends(unaffiliated)) -> list[GymCard]:
     rows = db.scalars(select(Gym).where(Gym.is_active.is_(True), Gym.kind == "gym").order_by(Gym.city, Gym.name).limit(200))
-    return [GymCard(id=g.id, name=g.name, city=g.city,
+    mine = set(db.scalars(select(Member.gym_id).where(Member.user_id == user.id, Member.deleted_at.is_(None), Member.status == "active")))
+    return [GymCard(id=g.id, name=g.name, city=g.city, already_member=g.id in mine,
                     training_included="intelligence" in get_plan_definition(g.plan_tier).features) for g in rows]
 
 
@@ -80,7 +83,10 @@ def join(body: JoinIn, request: Request, db: DbSession, user=Depends(unaffiliate
     if (gym is None or not gym.is_active or gym.kind != "gym" or plan is None or plan.gym_id != gym.id or not plan.is_active
             or plan.category != "access" or plan.price_cents <= 0):
         raise HTTPException(404, "Gimnasio o tarifa no encontrados")
-    member = db.scalar(select(Member).where(Member.user_id == user.id, Member.deleted_at.is_(None)))
+    in_other_gym = user.gym_id is not None and not is_personal_space(user)
+    # Ya socio de otro gimnasio: la ficha que cuenta es la de ESTE gimnasio (cada uno tiene la suya)
+    member = db.scalar(select(Member).where(Member.user_id == user.id, Member.deleted_at.is_(None),
+                                            *([Member.gym_id == gym.id] if in_other_gym else [])))
     if is_personal_space(user):
         # Conserva su ficha (y todo su historial): pasa al gimnasio cuando se confirma el pago (checkout.fulfill)
         if member is None or member.status != "active":
@@ -94,7 +100,7 @@ def join(body: JoinIn, request: Request, db: DbSession, user=Depends(unaffiliate
                         email=user.email, phone=user.phone, status="inactive", access_code=new_access_code())
         db.add(member)
     elif member.status == "active":
-        raise HTTPException(409, "Ya eres socio de un gimnasio")
+        raise HTTPException(409, "Ya eres socio de este gimnasio: renueva tu cuota desde Suscripciones")
     else:  # un intento anterior abandonado: se reasigna (no tiene historial) y se anulan sus pagos abiertos
         for old in db.scalars(select(CheckoutSession).where(CheckoutSession.member_id == member.id,
                                                             CheckoutSession.status == "open")):

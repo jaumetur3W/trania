@@ -65,8 +65,8 @@ def test_el_usuario_libre_se_une_a_un_gimnasio_y_conserva_su_historial(client, a
     assert db.get(Gym, personal_gym_id).is_active is False
     assert db.scalar(select(func.count(Member.id)).where(Member.gym_id == personal_gym_id)) == 0
     assert str(member_id) in {m["id"] for m in client.get("/members", headers=ha).json()}
-    # ya es socio de un gimnasio: no puede volver a usar el alta
-    assert client.get("/onboarding/gyms", headers=h).status_code == 403
+    # ya es socio de un gimnasio, pero puede seguir viendo el catálogo para unirse a otro (una cuenta, varios gimnasios)
+    assert [g["already_member"] for g in client.get("/onboarding/gyms", headers=h).json()] == [True]
 
 
 def test_si_el_pago_se_rechaza_no_se_mueve_nada(client, auth, make_gym, make_user, db):
@@ -90,10 +90,13 @@ def test_unirse_a_un_gimnasio_free_avisa_de_que_no_incluye_rutinas(client, auth,
     assert [g["training_included"] for g in client.get("/onboarding/gyms", headers=h).json()] == [False]
 
 
-def test_un_socio_de_gimnasio_no_puede_usar_el_alta_de_usuario_libre(client, make_gym, make_user, auth):
+def test_un_socio_de_gimnasio_puede_ver_el_catalogo_pero_el_personal_no(client, make_gym, make_user, auth):
+    """Una cuenta puede estar en varios gimnasios (ver test_multi_gym.py): el catálogo sigue cerrado al staff."""
     gym = make_gym()
     make_user("socio@example.com", Role.MEMBER, gym)
-    assert client.get("/onboarding/gyms", headers=auth("socio@example.com")).status_code == 403
+    make_user("admin@example.com", Role.ADMIN, gym)
+    assert client.get("/onboarding/gyms", headers=auth("socio@example.com")).status_code == 200
+    assert client.get("/onboarding/gyms", headers=auth("admin@example.com")).status_code == 403
 
 
 def test_cada_tabla_con_gym_id_esta_clasificada_para_el_traspaso():
