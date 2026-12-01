@@ -28,7 +28,7 @@ class Permission(StrEnum):
     AUDIT_READ = "audit:read"
     # --- Fase 2 ---
     MEMBERS_CREATE = "members:create"
-    MEMBERS_READ = "members:read"        # TRAINER: solo sus clientes asignados
+    MEMBERS_READ = "members:read"        # TRAINER: todos los socios de su gimnasio (entrenadores generales)
     MEMBERS_UPDATE = "members:update"
     MEMBERS_DELETE = "members:delete"
     EMPLOYEES_READ = "employees:read"

@@ -3,10 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { http, type Checkout, type Plan } from "../api";
 import { useApi } from "../hooks";
-import { Alert, Button, Card, Input, money } from "../ui";
+import { Alert, Badge, Button, Card, Input, money } from "../ui";
 import { Loading, PageHead, packSavings, useAction } from "./common";
 
-interface GymCard { id: string; name: string; city: string | null; training_included?: boolean }
+interface GymCard { id: string; name: string; city: string | null; training_included?: boolean; already_member?: boolean }
 /** Compara sin mayúsculas ni tildes: «Málaga» = «malaga». */
 const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 type PlanCard = Pick<Plan, "id" | "name" | "description" | "category" | "price_cents" | "currency" | "duration_days">;
@@ -21,6 +21,8 @@ export default function JoinGym() {
   const { me, refreshMe } = useAuth();
   // Quien ya entrena por su cuenta (espacio personal) llega aquí desde su QR: solo busca gimnasio, no «entrenar sin gimnasio».
   const personal = me?.account_type === "personal";
+  // Ya socio de otro gimnasio: añade uno más (una cuenta puede estar en varios a la vez, cada uno con su cuota)
+  const another = me?.role === "MEMBER" && me.account_type === "gym";
   const [q, setQ] = useState("");
   const shown = (gyms.data ?? []).filter((g) => !q.trim() || norm(`${g.name} ${g.city ?? ""}`).includes(norm(q.trim())));
   const startAlone = async () => {
@@ -37,15 +39,15 @@ export default function JoinGym() {
   return (
     <>
       <PageHead
-        title={personal ? "Gimnasios cercanos" : "Únete a un gimnasio"}
-        subtitle="Elige tu gimnasio y tu tarifa. Serás socio en cuanto se confirme el pago."
+        title={another ? "Añadir otro gimnasio" : personal ? "Gimnasios cercanos" : "Únete a un gimnasio"}
+        subtitle={another ? "Sigues siendo socio de los tuyos: cada gimnasio tiene su cuota y podrás cambiar de uno a otro desde la barra superior." : "Elige tu gimnasio y tu tarifa. Serás socio en cuanto se confirme el pago."}
       />
       {personal && (
         <Alert tone="info">
           Tu historial se viene contigo: si te unes a un gimnasio conservas todo tu historial de entrenamientos, rutinas, marcas, medidas y datos de salud; pasarán al gimnasio cuando se confirme el pago y tu espacio personal se cerrará. Hasta entonces sigues entrenando como hasta ahora.
         </Alert>
       )}
-      {!personal && <>
+      {!personal && !another && <>
       <Card title="¿No tienes gimnasio?">
         <div className="row between" style={{ alignItems: "center", flexWrap: "wrap", gap: "var(--space-3)" }}>
           <p className="muted" style={{ margin: 0 }}>
@@ -76,7 +78,7 @@ export default function JoinGym() {
           {(gyms.data?.length ?? 0) > 0 && shown.length === 0 && <p className="muted">Ningún gimnasio coincide con «{q}».</p>}
           <div className="stack">
             {shown.map((g) => (
-              <Card key={g.id}><div className="row between"><div><h3>{g.name}</h3><span className="muted">{g.city ?? ""}</span></div><Button onClick={() => setGym(g)}>Ver tarifas</Button></div></Card>
+              <Card key={g.id}><div className="row between"><div><h3>{g.name}</h3><span className="muted">{g.city ?? ""}</span></div>{g.already_member ? <Badge tone="success">Ya eres socio</Badge> : <Button onClick={() => setGym(g)}>Ver tarifas</Button>}</div></Card>
             ))}
           </div>
         </>

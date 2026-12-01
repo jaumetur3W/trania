@@ -68,12 +68,14 @@ def fulfill(db, c: CheckoutSession, *, reference: str | None, amount_cents: int 
     member = db.get(Member, c.member_id)
     if member.status == "inactive" and member.user_id is not None:  # alta autónoma: el pago confirma la unión al gimnasio
         owner = db.get(User, member.user_id)
-        if owner.gym_id is None:
-            owner.gym_id, member.status, member.joined_at = c.gym_id, "active", date.today()
-            db.flush()
-            db.refresh(owner)
-            audit.record(db, action="member.self_joined", entity_type="member", entity_id=member.id,
-                         actor_user_id=owner.id, gym_id=c.gym_id)
+        # Sin gimnasio, o ya socio de otro (una cuenta puede estar en varios): entra como socio activo y su gimnasio
+        # activo pasa a ser este, que es el que acaba de contratar.
+        member.status, member.joined_at = "active", date.today()
+        owner.gym_id = c.gym_id
+        db.flush()
+        db.refresh(owner)
+        audit.record(db, action="member.self_joined", entity_type="member", entity_id=member.id,
+                     actor_user_id=owner.id, gym_id=c.gym_id)
     elif member.user_id is not None and member.gym_id != c.gym_id:  # alta de quien entrenaba en su espacio personal
         owner = db.get(User, member.user_id)
         if owner is not None and is_personal_space(owner):

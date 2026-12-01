@@ -114,7 +114,7 @@ def test_staff_scope_and_tenant_isolation(client, consented):
     assert client.get(f"/members/{mid}/adaptation", headers=w.h["admin_b"]).status_code == 404
     emp = client.post("/employees", json={"first_name": "T", "last_name": "P", "is_trainer": True,
                                           "user_id": str(w.users["trainer"].id)}, headers=w.h["admin"]).json()
-    assert client.get(f"/members/{mid}/measurements", headers=w.h["trainer"]).status_code == 404
+    assert client.get(f"/members/{mid}/measurements", headers=w.h["trainer"]).status_code == 200   # entrenador general
     client.patch(f"/members/{mid}", json={"trainer_id": emp["id"]}, headers=w.h["admin"])
     assert client.get(f"/members/{mid}/measurements", headers=w.h["trainer"]).status_code == 200
     # el entrenador asignado puede registrar una medida de su cliente; un socio no puede usar el endpoint de personal

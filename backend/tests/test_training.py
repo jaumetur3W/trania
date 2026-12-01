@@ -102,13 +102,12 @@ def test_profile_scope_trainer_tenant_and_audit_has_no_health_data(client, world
     mine = new_member(client, h, "Mio", trainer_id=emp["id"])
     other = new_member(client, h, "Otro")
     assert client.put(f"/members/{mine['id']}/sport-profile", json={**PROFILE, "limitations_note": "dolor lumbar", "weight_kg": 91}, headers=ht).status_code == 200
-    assert client.put(f"/members/{other['id']}/sport-profile", json=PROFILE, headers=ht).status_code == 404
+    assert client.put(f"/members/{other['id']}/sport-profile", json=PROFILE, headers=ht).status_code == 200   # entrenador general
     assert client.get(f"/members/{mine['id']}/sport-profile", headers=world.h["admin_b"]).status_code == 404
     assert client.get(f"/members/{mine['id']}/sport-profile", headers=world.h["member"]).status_code == 403
     profile_logs = [a for a in db.scalars(select(AuditLog)) if a.action == "sport_profile.create"]
-    assert len(profile_logs) == 1
-    assert "dolor lumbar" not in str(profile_logs[0].details)
-    assert "weight_kg" not in profile_logs[0].details
+    assert len(profile_logs) == 2                                   # «mine» y «other» (el entrenador es general)
+    assert all("dolor lumbar" not in str(a.details) and "weight_kg" not in a.details for a in profile_logs)
 
 
 def test_profile_rejects_foreign_or_conflicting_exercises(client, world):
@@ -185,11 +184,11 @@ def test_plan_access_rules(client, world):
     for m in (mine, other, third):
         client.put(f"/members/{m['id']}/sport-profile", json=PROFILE, headers=h)
     p_mine = client.post(f"/members/{mine['id']}/workout-plans/generate", headers=ht).json()
-    assert client.post(f"/members/{third['id']}/workout-plans/generate", headers=ht).status_code == 404   # no es su cliente
+    assert client.post(f"/members/{third['id']}/workout-plans/generate", headers=ht).status_code == 201   # entrenador general
     p_other = client.post(f"/members/{other['id']}/workout-plans/generate", headers=h).json()
     p_third = client.post(f"/members/{third['id']}/workout-plans/generate", headers=h).json()
     assert client.get(f"/workout-plans/{p_mine['id']}", headers=ht).status_code == 200
-    assert client.get(f"/workout-plans/{p_third['id']}", headers=ht).status_code == 404
+    assert client.get(f"/workout-plans/{p_third['id']}", headers=ht).status_code == 200      # entrenador general
     assert client.get(f"/workout-plans/{p_other['id']}", headers=hm).status_code == 200          # la suya
     assert client.get(f"/workout-plans/{p_mine['id']}", headers=hm).status_code == 404           # la de otro socio
     assert client.get(f"/workout-plans/{p_mine['id']}", headers=world.h["admin_b"]).status_code == 404

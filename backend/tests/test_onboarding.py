@@ -38,7 +38,7 @@ def test_register_join_by_payment_and_isolation(client, make_gym, make_user, aut
     assert done["status"] == "completed"
     me = client.get("/auth/me", headers=h).json()
     assert me["gym_id"] == str(gym.id) and me["gym_name"]
-    assert client.get("/onboarding/gyms", headers=h).status_code == 403  # ya es socio
+    assert client.get("/onboarding/gyms", headers=h).status_code == 200  # puede seguir mirando otros gimnasios (varios a la vez)
     assert client.get("/me/memberships", headers=h).status_code == 200
 
 
@@ -130,7 +130,7 @@ def test_personal_user_can_join_a_gym_and_keeps_their_history(client, make_gym, 
     live = list(db.scalars(select(Member).where(Member.user_id == me["id"], Member.deleted_at.is_(None))))
     assert len(live) == 1 and live[0].gym_id == gym.id and live[0].status == "active"
     assert db.get(Gym, personal_gym_id).is_active is False
-    assert client.get("/onboarding/gyms", headers=h).status_code == 403  # ya es socio de un gimnasio
+    assert client.get("/onboarding/gyms", headers=h).status_code == 200  # varios gimnasios a la vez
 
 
 def test_gym_staff_and_other_users_cannot_read_someone_elses_checkout(client, make_gym, make_user, auth):

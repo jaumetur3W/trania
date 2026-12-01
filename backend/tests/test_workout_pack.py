@@ -117,7 +117,7 @@ def test_weekly_volume_effective_vs_planned_and_trainer_scope(client, me, db, wo
     mid = me.member["id"]
     assert client.get(f"/members/{mid}/volume/weekly", headers=me.h).json()["total_effective_sets"] == body["total_effective_sets"]
     assert client.get(f"/members/{mid}/volume/weekly", headers=world.h["admin_b"]).status_code == 404
-    assert client.get(f"/members/{mid}/volume/weekly", headers=world.h["trainer"]).status_code == 404
+    assert client.get(f"/members/{mid}/volume/weekly", headers=world.h["trainer"]).status_code == 200   # entrenador general
     assert client.get(f"/members/{mid}/volume/weekly", headers=me.hm).status_code == 403
 
 
