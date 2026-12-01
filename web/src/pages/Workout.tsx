@@ -11,8 +11,7 @@ import { RecommendationCard } from "./Progress";
 import { MUSCLE_LABEL, label } from "./labels";
 import { ExerciseHelp } from "./ExerciseHelp";
 import { ExerciseThumb } from "../figures/ExerciseThumb";
-
-const FEELING = ["Fatal", "Mal", "Normal", "Bien", "Genial"];
+import { durationLabel, FEELING, summarize } from "../summary";
 
 function SubstituteModal({ el, logId, onDone, onClose }: { el: ExerciseLog; logId: string; onDone: () => void; onClose: () => void }) {
   const alts = useApi<Exercise[]>(`/exercises/${el.exercise_id}/alternatives`);
@@ -198,15 +197,75 @@ const FormLike = ({ children }: { children: React.ReactNode }) => <div className
 function Summary({ log }: { log: WorkoutLogData }) {
   const nav = useNavigate();
   const [recs, setRecs] = useState(log.recommendations);
+  const sum = summarize(log);
+  const date = new Date(log.finished_at ?? log.started_at).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+  const stats = [
+    { label: "Duración", value: durationLabel(sum.seconds), icon: "clock" as const },
+    { label: "Volumen", value: `${sum.volume.toLocaleString("es-ES")} kg`, icon: "dumbbell" as const },
+    { label: "Series", value: String(sum.sets), icon: "check" as const },
+    { label: "Repeticiones", value: String(sum.reps), icon: "activity" as const },
+  ];
   return (
-    <>
-      <PageHead title="¡Sesión completada!" subtitle={log.session_name} />
-      {log.new_records.length > 0 && <Card title="Nuevas marcas"><ul>{log.new_records.map((r) => <li key={r}>{r}</li>)}</ul></Card>}
-      <h2>Qué hacer la próxima vez</h2>
-      <p className="muted">Son recomendaciones: nada cambia hasta que las aceptes.</p>
-      <div className="grid two">{recs.map((r) => <RecommendationCard key={r.id} r={r} canResolve onChange={() => setRecs(recs.filter((x) => x.id !== r.id))} />)}</div>
-      <Button size="lg" onClick={() => nav("/training")}>Volver a Entrenar</Button>
-    </>
+    <div className="summary">
+      <section className="summary-hero">
+        <span className="eyebrow">{log.session_name}</span>
+        <h1>¡Sesión completada!</h1>
+        <p className="muted" style={{ margin: 0 }}>{date}{log.feeling ? ` · Te has sentido ${FEELING[log.feeling - 1]?.toLowerCase()}` : ""}</p>
+        <div className="summary-stats">
+          {stats.map((x) => (
+            <div key={x.label} className="sum-stat"><span className="sum-label"><Icon name={x.icon} size={14} />{x.label}</span><b className="num">{x.value}</b></div>
+          ))}
+        </div>
+        <div className="summary-bar">
+          <ProgressBar label="Series completadas" value={sum.completion} max={100} />
+          <span className="num">{sum.completion}% del plan</span>
+        </div>
+      </section>
+
+      {log.new_records.length > 0 && (
+        <Card className="summary-prs" title={<><Icon name="trophy" size={20} /> {log.new_records.length === 1 ? "Nueva marca personal" : `${log.new_records.length} marcas personales`}</>}>
+          <ul>{log.new_records.map((r) => <li key={r}>{r}</li>)}</ul>
+        </Card>
+      )}
+
+      {sum.exercises.length > 0 && (
+        <Card title="Ejercicio a ejercicio">
+          <ul className="sum-list">
+            {sum.exercises.map((e) => (
+              <li key={e.id} className="sum-ex">
+                <ExerciseThumb id={log.exercises.find((x) => x.id === e.id)?.exercise_id ?? ""} muscle={e.muscle} size="sm" />
+                <div className="sum-ex-body">
+                  <div className="row between" style={{ gap: "var(--space-2)" }}>
+                    <strong>{e.name}</strong>
+                    <Badge tone={e.complete ? "success" : "warning"}>{e.done}/{e.target} series</Badge>
+                  </div>
+                  <span className="muted">
+                    {label(MUSCLE_LABEL, e.muscle)} · mejor serie <span className="num" style={{ color: "var(--color-text-primary)" }}>{e.top ? `${kg(e.top.weight_kg)} × ${e.top.reps}` : "—"}</span> · {e.volume.toLocaleString("es-ES")} kg
+                  </span>
+                  {e.deltaKg !== null && e.deltaKg !== 0 && (
+                    <span className={`sum-delta ${e.deltaKg > 0 ? "up" : "down"}`}>{e.deltaKg > 0 ? "▲" : "▼"} {Math.abs(e.deltaKg)} kg respecto a la última vez</span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {sum.skipped.length > 0 && <p className="muted" style={{ margin: "var(--space-3) 0 0", fontSize: ".85rem" }}>Sin registrar: {sum.skipped.join(", ")}.</p>}
+        </Card>
+      )}
+
+      {recs.length > 0 && (
+        <>
+          <h2>Qué hacer la próxima vez</h2>
+          <p className="muted" style={{ margin: 0 }}>Son recomendaciones: nada cambia hasta que las aceptes.</p>
+          <div className="grid two">{recs.map((r) => <RecommendationCard key={r.id} r={r} canResolve onChange={() => setRecs(recs.filter((x) => x.id !== r.id))} />)}</div>
+        </>
+      )}
+      {recs.length === 0 && <p className="muted" style={{ margin: 0 }}>Son recomendaciones: nada cambia hasta que las aceptes.</p>}
+      <div className="row" style={{ gap: "var(--space-3)" }}>
+        <Button size="lg" onClick={() => nav("/training")}>Volver a Entrenar</Button>
+        <Button size="lg" variant="secondary" onClick={() => nav("/progress")}>Ver mi progreso</Button>
+      </div>
+    </div>
   );
 }
 

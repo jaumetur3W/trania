@@ -22,7 +22,8 @@ import {
 import { Screen } from "../ui/Screen";
 import { useSession, useUser } from "../session";
 import { useLoad } from "../lib/useLoad";
-import { pickBadge, pickHomeSession } from "../lib/schedule";
+import { doneThisWeek, pickBadge, pickHomeSession } from "../lib/schedule";
+import { WeekStrip } from "./Train";
 import { WEB_URL } from "../config";
 import { currentMembership, daysLeft, elapsedDays, totalDays } from "../lib/membership";
 import { dateFmt, dateTimeFmt } from "../lib/format";
@@ -157,6 +158,14 @@ export function HomeScreen() {
                 {pickBadge(pick) ? <View style={{ flexDirection: "row" }}><Badge tone={pick.mode === "today" ? "primary" : "neutral"}>{pickBadge(pick)}</Badge></View> : null}
                 <Heading level={3}>{pick.session.name}</Heading>
                 <Muted>{pick.session.exercises.length} ejercicios · ~{pick.session.est_minutes} min estimados</Muted>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }} accessibilityLabel="Ejercicios de la sesión">
+                  {pick.session.exercises.slice(0, 4).map((e, i) => (
+                    <View key={i} style={{ maxWidth: "100%", paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, borderWidth: 1, borderColor: color.border, backgroundColor: color.surface }}>
+                      <Text numberOfLines={1} style={{ fontSize: 12, color: color["text-secondary"], fontFamily: fontFamily.body }}>{e.exercise_name}</Text>
+                    </View>
+                  ))}
+                  {pick.session.exercises.length > 4 ? <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, borderWidth: 1, borderStyle: "dashed", borderColor: color.border }}><Text style={{ fontSize: 12, color: color["text-secondary"], fontFamily: fontFamily.body }}>{`+${pick.session.exercises.length - 4} más`}</Text></View> : null}
+                </View>
                 {pick.mode === "next" ? (
                   <Muted>{pick.restDay ? "Hoy no tienes sesión programada." : "Hoy ya has entrenado. ¡Buen trabajo!"}</Muted>
                 ) : null}
@@ -209,6 +218,19 @@ export function HomeScreen() {
         </Card>
       )}
 
+      {/* 2. TU SEMANA */}
+      {fullPlan.data && fullPlan.data.sessions.some((x) => x.weekday != null) ? (() => {
+        const done = doneThisWeek(history.data ?? []);
+        const sessions = fullPlan.data!.sessions;
+        const count = sessions.filter((x) => (x.id && done.has(x.id)) || done.has(x.name)).length;
+        return (
+          <Card title="Tu semana" action={<Muted>{`${count}/${sessions.length} sesiones`}</Muted>}>
+            <WeekStrip sessions={sessions} done={done} openId={null} onPick={() => nav.navigate("Entrenar", { tab: "routine" })} />
+            <ProgressBar label="Sesiones de la semana" value={count} max={Math.max(1, sessions.length)} />
+          </Card>
+        );
+      })() : null}
+
       {/* 3. ESTADO DE MEMBRESÍA (solo con gimnasio) */}
       {!personal && (<>
       {ms.loading && !ms.data ? (
@@ -223,22 +245,11 @@ export function HomeScreen() {
           </Card>
         </>
       ) : cur ? (
-        <>
-          <View style={s.row}>
-            <StatCard
-              tone="accent"
-              icon="award"
-              label="Membresía"
-              value={planName ?? ""}
-              hint={`${CATEGORY[cur.category] ?? cur.category} · hasta el ${dateFmt(cur.end_date)}`}
-            />
-            <StatCard tone="info" icon="clock" label="Días restantes" value={daysLeft(cur.end_date)} />
-          </View>
-          <Card title="Tu periodo de abono">
-            <ProgressBar tone="info" label="Periodo de membresía consumido" value={elapsedDays(cur)} max={totalDays(cur)} />
-            <Muted>{elapsedDays(cur)} de {totalDays(cur)} días consumidos</Muted>
-          </Card>
-        </>
+        <Card title={planName ?? "Tu membresía"} action={<Badge tone="success">Activa</Badge>}>
+          <Muted>{`${CATEGORY[cur.category] ?? cur.category} · hasta el ${dateFmt(cur.end_date)} · ${daysLeft(cur.end_date)} días restantes`}</Muted>
+          <ProgressBar tone="info" label="Periodo de membresía consumido" value={elapsedDays(cur)} max={totalDays(cur)} />
+          <Muted>{elapsedDays(cur)} de {totalDays(cur)} días consumidos</Muted>
+        </Card>
       ) : (
         <Card title="Membresía">
           <Empty icon="credit-card">

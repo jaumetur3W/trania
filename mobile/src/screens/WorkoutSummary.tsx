@@ -2,10 +2,13 @@ import { useRef, useState } from "react";
 import { Image, Share, StyleSheet, Text, View } from "react-native";
 import * as Sharing from "expo-sharing";
 import { captureRef } from "react-native-view-shot";
-import { Alert, Badge, Button, Card, Muted } from "../ui";
+import { Alert, Badge, Button, Card, Muted, ProgressBar } from "../ui";
 import { useBrand } from "../brand";
 import { shareMessage, workoutStats } from "../lib/liveWorkout";
-import { space } from "../theme/tokens";
+import { durationLabel, FEELING, summarize } from "../lib/summary";
+import { ExerciseThumb } from "../figures/ExerciseThumb";
+import { MUSCLE_LABEL, label } from "../lib/labels";
+import { color, space } from "../theme/tokens";
 import { fontFamily } from "../theme/typography";
 import type { WorkoutLog } from "../api";
 
@@ -71,6 +74,7 @@ const card = StyleSheet.create({
 export function WorkoutSummaryView({ log, onClose }: { log: WorkoutLog; onClose: () => void }) {
   const { brandName } = useBrand();
   const stats = workoutStats(log);
+  const sum = summarize(log);
   const shot = useRef<View>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +110,40 @@ export function WorkoutSummaryView({ log, onClose }: { log: WorkoutLog; onClose:
           {stats.durationMin != null ? <Badge tone="neutral">{`${stats.durationMin} min`}</Badge> : null}
           {log.new_records.length > 0 ? <Badge tone="success">{`${log.new_records.length} PR`}</Badge> : null}
         </View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2], marginTop: space[2] }}>
+          <Badge tone="neutral">{`${durationLabel(sum.seconds)} · ${sum.reps} repeticiones`}</Badge>
+          {log.feeling ? <Badge tone="neutral">{`Te has sentido ${FEELING[log.feeling - 1]?.toLowerCase() ?? ""}`}</Badge> : null}
+        </View>
+        <View style={{ gap: 4, marginTop: space[3] }}>
+          <ProgressBar label="Series completadas" value={sum.completion} max={100} />
+          <Muted>{`${sum.completion}% de las series previstas`}</Muted>
+        </View>
       </Card>
+
+      {sum.exercises.length > 0 ? (
+        <Card title="Ejercicio a ejercicio">
+          <View style={{ gap: space[3] }}>
+            {sum.exercises.map((e) => (
+              <View key={e.id} style={{ flexDirection: "row", gap: space[3], alignItems: "flex-start" }}>
+                <ExerciseThumb id={log.exercises.find((x) => x.id === e.id)?.exercise_id} muscle={e.muscle} width={64} />
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: space[2] }}>
+                    <Text style={{ flex: 1, fontFamily: fontFamily.bodyBold, fontSize: 15 }}>{e.name}</Text>
+                    <Badge tone={e.complete ? "success" : "warning"}>{`${e.done}/${e.target}`}</Badge>
+                  </View>
+                  <Muted>{`${label(MUSCLE_LABEL, e.muscle)} · mejor serie ${e.top ? `${e.top.weight_kg} kg × ${e.top.reps}` : "—"} · ${e.volume.toLocaleString("es-ES")} kg`}</Muted>
+                  {e.deltaKg !== null && e.deltaKg !== 0 ? (
+                    <Text style={{ fontFamily: fontFamily.bodyBold, fontSize: 12, color: e.deltaKg > 0 ? color.success : color.warning }}>
+                      {`${e.deltaKg > 0 ? "▲" : "▼"} ${Math.abs(e.deltaKg)} kg respecto a la última vez`}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            ))}
+            {sum.skipped.length > 0 ? <Muted>{`Sin registrar: ${sum.skipped.join(", ")}.`}</Muted> : null}
+          </View>
+        </Card>
+      ) : null}
 
       {log.new_records.length > 0 ? (
         <Card title="Marcas personales">

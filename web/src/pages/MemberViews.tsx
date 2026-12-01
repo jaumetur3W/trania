@@ -20,7 +20,7 @@ import {
 } from "../api";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
-import { pickBadge, pickHomeSession } from "../schedule";
+import { doneThisWeek, pickBadge, pickHomeSession } from "../schedule";
 import {
   Alert,
   Badge,
@@ -36,12 +36,13 @@ import {
   Skeleton,
   SkeletonLines,
   StatCard,
+  WorkoutCard,
   type SegmentItem,
 } from "../ui";
 import { Loading, PageHead, dateFmt, dateTimeFmt, useAction } from "./common";
 import { GOALS, JOINTS, LEVELS, label } from "./labels";
 import { MemberSubscriptions } from "./Subscriptions";
-import { ProfileForm } from "./Training";
+import { ProfileForm, WeekStrip } from "./Training";
 
 const daysLeft = (end: string) => Math.max(0, Math.ceil((new Date(`${end}T23:59:59`).getTime() - Date.now()) / 86400000));
 
@@ -87,6 +88,10 @@ export function MemberHome() {
   const planLoading = plans.loading || history.loading || (Boolean(activePlanId) && !fullPlan.data && !fullPlan.error);
   const pick = fullPlan.data ? pickHomeSession(fullPlan.data.sessions, history.data ?? []) : null;
   const completedSessions = (history.data ?? []).filter((w) => w.status === "completed");
+  // Sesiones de la rutina ya hechas esta semana (lunes–domingo)
+  const weekDone = doneThisWeek(history.data ?? []);
+  const planSessions = fullPlan.data?.sessions ?? [];
+  const weekCount = planSessions.filter((x) => weekDone.has(x.id) || weekDone.has(x.name)).length;
 
   const weightPoints = [...(measurements.data ?? [])]
     .filter((m) => m.weight_kg !== null)
@@ -118,10 +123,11 @@ export function MemberHome() {
         subtitle={subtitle}
       />
 
-      {ms.error && <Alert tone="danger">{ms.error}</Alert>}
+      <div className="home-grid">
+      {ms.error && <div className="home-alert"><Alert tone="danger">{ms.error}</Alert></div>}
 
       {!personal && ms.data && !activeMembership && (
-        <Card title="Asistente de configuración de perfil">
+        <Card className="home-alert" title="Asistente de configuración de perfil">
           <div className="row between" style={{ alignItems: "center" }}>
             <p className="muted" style={{ margin: 0 }}>
               No tienes una membresía vigente. Completa la configuración de tu cuenta y elige tu tarifa con el asistente paso a paso.
@@ -133,23 +139,25 @@ export function MemberHome() {
         </Card>
       )}
 
-      {/* --- PRIORIDAD 1: RUTINA DE HOY / SESIÓN ACTIVA --- */}
+      {/* --- 1. RUTINA DE HOY / SESIÓN EN CURSO --- */}
+      <div className="home-hero">
       {currentWorkout.data ? (
-        <Card className="hero-workout-card">
-          <div className="row between" style={{ alignItems: "center", flexWrap: "wrap", gap: "var(--space-3)" }}>
-            <div>
-              <Badge tone="primary">En curso</Badge>
-              <h2 style={{ margin: "var(--space-2) 0 4px" }}>{currentWorkout.data.session_name}</h2>
-              <p className="muted" style={{ margin: 0 }}>Tienes una sesión de entrenamiento iniciada.</p>
+        <div className="card workout">
+          <div className="row between" style={{ alignItems: "flex-start" }}>
+            <div className="stack" style={{ gap: 2 }}>
+              <span className="eyebrow">Sesión en curso</span>
+              <h3>{currentWorkout.data.session_name}</h3>
             </div>
-            <Button size="lg" onClick={() => nav(`/training/session/${currentWorkout.data!.id}`)}>
-              Continuar entrenamiento
-            </Button>
+            <Badge tone="primary">En curso</Badge>
           </div>
-        </Card>
+          <p className="muted" style={{ margin: 0 }}>Tienes una sesión de entrenamiento iniciada. Continúa registrando tus series.</p>
+          <Button size="lg" icon="play" onClick={() => nav(`/training/session/${currentWorkout.data!.id}`)}>
+            Continuar entrenamiento
+          </Button>
+        </div>
       ) : (currentWorkout.loading && !currentWorkout.data) || planLoading ? (
         <Card
-          className="hero-workout-card"
+          className="workout"
           title={<Skeleton width={190} height={22} />}
           action={<Skeleton width={130} height={30} />}
         >
@@ -168,37 +176,21 @@ export function MemberHome() {
           </div>
         </Card>
       ) : pick ? (
-        <Card
-          className="hero-workout-card"
-          title={pick.mode === "today" ? "Tu entrenamiento de hoy" : "Tu siguiente sesión"}
-          action={<Link className="btn ghost sm" to="/training">Ver rutina completa</Link>}
-        >
-          <div className="row between" style={{ alignItems: "center", marginBottom: "var(--space-3)", flexWrap: "wrap", gap: "var(--space-3)" }}>
-            <div>
-              {pickBadge(pick) && <Badge tone={pick.mode === "today" ? "primary" : "neutral"}>{pickBadge(pick)}</Badge>}
-              <h3 style={{ margin: "var(--space-1) 0 4px" }}>{pick.session.name}</h3>
-              <span className="muted" style={{ fontSize: "0.85rem" }}>
-                {pick.session.exercises.length} ejercicios · ~{pick.session.est_minutes} min estimados
-              </span>
-              {pick.mode === "next" && (
-                <p className="muted" style={{ fontSize: "0.85rem", margin: "4px 0 0" }}>
-                  {pick.restDay ? "Hoy no tienes sesión programada." : "Hoy ya has entrenado. ¡Buen trabajo!"}
-                </p>
-              )}
-            </div>
-            <Button size="lg" variant={pick.mode === "today" ? "primary" : "secondary"} onClick={() => startSession(pick.session)} disabled={startAct.busy}>
-              Empezar sesión
-            </Button>
-          </div>
+        <>
+          <WorkoutCard
+            eyebrow={pick.mode === "today" ? "Tu entrenamiento de hoy" : "Tu siguiente sesión"}
+            link={<Link className="btn ghost sm" to="/training">Ver rutina completa</Link>}
+            title={pick.session.name}
+            badge={pickBadge(pick) || (pick.mode === "today" ? "Hoy" : "Siguiente")}
+            badgeTone={pick.mode === "today" ? "primary" : "neutral"}
+            exercises={pick.session.exercises.length}
+            minutes={pick.session.est_minutes}
+            note={pick.mode === "next" ? (pick.restDay ? "Hoy no tienes sesión programada." : "Hoy ya has entrenado. ¡Buen trabajo!") : undefined}
+            preview={pick.session.exercises.map((e) => e.exercise_name)}
+            action={<Button size="lg" icon="play" variant="primary" onClick={() => startSession(pick.session)} disabled={startAct.busy}>Empezar sesión</Button>}
+          />
           {startAct.error && <Alert tone="danger">{startAct.error}</Alert>}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
-            {pick.session.exercises.map((e, idx) => (
-              <Badge key={idx} tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>
-                {e.exercise_name} ({e.sets}×{e.reps_min}{e.reps_min !== e.reps_max ? `–${e.reps_max}` : ""})
-              </Badge>
-            ))}
-          </div>
-        </Card>
+        </>
       ) : activePlanId ? (
         // Hay rutina activa pero no se pudo leer (o aún carga): no decir que no existe
         <Card title="Tu entrenamiento de hoy" action={<Link className="btn ghost sm" to="/training">Ver rutina</Link>}>
@@ -206,7 +198,7 @@ export function MemberHome() {
         </Card>
       ) : (
         <Card
-          className="hero-workout-card"
+          className="workout"
           title="Tu entrenamiento de hoy"
           action={<Link className="btn primary" to="/training">Configurar rutina</Link>}
         >
@@ -215,9 +207,18 @@ export function MemberHome() {
           </p>
         </Card>
       )}
+      </div>
 
-      {/* --- PRIORIDAD 2: ESTADÍSTICAS Y SEGUIMIENTO DE PESO --- */}
-      <div className="grid kpis">
+      {/* --- 2. TU SEMANA --- */}
+      {planSessions.some((x) => x.weekday != null) && (
+        <Card className="home-week" title="Tu semana" action={<span className="muted num">{weekCount}/{planSessions.length} sesiones</span>}>
+          <WeekStrip sessions={planSessions} done={weekDone} openId={null} onPick={() => nav("/training")} />
+          <ProgressBar label="Sesiones de la semana" value={weekCount} max={Math.max(1, planSessions.length)} />
+        </Card>
+      )}
+
+      {/* --- 3. ESTADÍSTICAS --- */}
+      <div className="grid kpis home-stats">
         <StatCard
           tone="accent"
           icon="activity"
@@ -233,10 +234,10 @@ export function MemberHome() {
         <StatCard
           tone="info"
           icon="dumbbell"
-          label="Entrenamientos"
+          label="Esta semana"
           loading={history.loading && !history.data}
-          value={completedSessions.length}
-          hint={history.data?.length ? `${history.data.length} sesiones iniciadas` : "Sin sesiones aún"}
+          value={planSessions.length ? `${weekCount}/${planSessions.length}` : completedSessions.length}
+          hint={completedSessions.length ? `${completedSessions.length} entrenos en total` : "Sin sesiones aún"}
         />
         <StatCard
           icon="chart"
@@ -257,11 +258,12 @@ export function MemberHome() {
       </div>
 
       {measurements.loading && !measurements.data ? (
-        <Card title="Seguimiento de peso corporal">
+        <Card className="home-chart" title="Seguimiento de peso corporal">
           <Skeleton height={160} />
         </Card>
       ) : weightPoints.length > 1 ? (
         <Card
+          className="home-chart"
           title="Seguimiento de peso corporal"
           action={<Link className="btn ghost" to="/progress?tab=body">Ver analítica completa</Link>}
         >
@@ -275,6 +277,7 @@ export function MemberHome() {
         </Card>
       ) : (
         <Card
+          className="home-chart"
           title="Seguimiento de peso corporal"
           action={<Link className="btn secondary" to="/progress?tab=body">Registrar medidas</Link>}
         >
@@ -284,97 +287,78 @@ export function MemberHome() {
         </Card>
       )}
 
-      {/* Quien entrena por su cuenta no tiene QR de acceso: en su lugar, la puerta para unirse a un gimnasio */}
-      {personal && (
-        <Card title="Entrenas por tu cuenta">
-          <div className="row between" style={{ alignItems: "center", flexWrap: "wrap", gap: "var(--space-3)" }}>
-            <p className="muted" style={{ margin: 0, flex: 1, minWidth: 200 }}>
+      {/* --- 4. GIMNASIO: acceso y suscripción en una sola tarjeta (quien entrena por su cuenta ve la puerta para unirse a uno) --- */}
+      <Card className="home-gym" title={personal ? "Entrenas por tu cuenta" : "Mi gimnasio"}>
+        {personal ? (
+          <div className="stack" style={{ gap: "var(--space-3)" }}>
+            <p className="muted" style={{ margin: 0 }}>
               Entrenas por tu cuenta. Si te apuntas a un gimnasio tendrás tu código QR de acceso, clases y tu historial se viene contigo.
             </p>
-            <Link className="btn primary" to="/join">Unirme a un gimnasio</Link>
+            <div><Link className="btn primary" to="/join">Unirme a un gimnasio</Link></div>
           </div>
-        </Card>
-      )}
-
-      {/* --- SECCIÓN SECUNDARIA: ACCESO Y MEMBRESÍA (Tiene su propio apartado) --- */}
-      {!personal && <div className="grid two">
-        <Card title="Acceso al gimnasio">
-          {noGym ? (
-            <div className="stack" style={{ gap: "var(--space-3)" }}>
-              <p className="muted" style={{ margin: 0, fontSize: "0.85rem", lineHeight: 1.4 }}>
-                Aún no tienes gimnasio. El código QR de acceso se genera cuando eres socio de uno.
-              </p>
-              <div><Button variant="secondary" icon="search" onClick={() => nav("/join")}>Ver gimnasios cercanos</Button></div>
-            </div>
-          ) : (
-            <div className="row" style={{ alignItems: "center", gap: "var(--space-4)", flexWrap: "wrap" }}>
+        ) : noGym ? (
+          <div className="stack" style={{ gap: "var(--space-3)" }}>
+            <p className="muted" style={{ margin: 0, fontSize: "0.85rem", lineHeight: 1.4 }}>
+              Aún no tienes gimnasio. El código QR de acceso se genera cuando eres socio de uno.
+            </p>
+            <div><Button variant="secondary" icon="search" onClick={() => nav("/join")}>Ver gimnasios cercanos</Button></div>
+          </div>
+        ) : (
+          <div className="gym-pass">
+            <div className="gym-pass-qr">
               {qr.error ? (
                 <p className="muted">{qr.error}</p>
               ) : qr.loading && !qr.data ? (
-                <Skeleton width={140} height={140} style={{ borderRadius: "var(--radius-md)" }} />
+                <Skeleton width={112} height={112} style={{ borderRadius: "var(--radius-md)" }} />
               ) : (
-                <QrCode value={qr.data?.access_code} size={140} label="Tu código QR de acceso" />
+                <QrCode value={qr.data?.access_code} size={112} label="Tu código QR de acceso" />
               )}
-              <div style={{ flex: 1, minWidth: 170, display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-                <p className="muted" style={{ margin: 0, fontSize: "0.85rem", lineHeight: 1.4 }}>
-                  Muestra este código en recepción o escanéalo en el torno. Haz clic en el QR para ampliarlo y ver tu código de acceso.
-                </p>
-              </div>
+              <span className="muted">Toca el QR para ampliarlo</span>
             </div>
-          )}
-        </Card>
-
-        <Card
-          title="Tu suscripción"
-        >
-          {ms.loading && !ms.data ? (
-            <div className="stack" style={{ gap: "var(--space-3)" }}>
-              <div className="row between">
-                <Skeleton width="45%" height={18} />
-                <Skeleton width={68} height={20} rounded />
-              </div>
-              <Skeleton width="75%" height={14} />
-              <Skeleton width="100%" height={8} rounded />
-              <Skeleton width={190} height={36} style={{ borderRadius: "var(--radius-md)" }} />
-            </div>
-          ) : (
-            <div className="stack" style={{ gap: "var(--space-3)" }}>
-              <div className="row between">
-                <strong>{activeMembership ? (planTarifa?.name ?? "Tarifa vigente") : "Sin membresía"}</strong>
-                <Badge tone={activeMembership ? (activeMembership.status === "cancelling" ? "warning" : "success") : "neutral"}>
-                  {activeMembership
-                    ? activeMembership.status === "cancelling"
-                      ? "Baja programada"
-                      : "Activa"
-                    : "Inactiva"}
-                </Badge>
-              </div>
-              {activeMembership ? (
+            <div className="gym-pass-info">
+              {ms.loading && !ms.data ? (
                 <>
-                  <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
-                    Válida hasta el {dateFmt(activeMembership.end_date)} ({daysLeft(activeMembership.end_date)} días restantes).
-                  </p>
-                  {planTarifa && (
-                    <ProgressBar
-                      label="Periodo de membresía consumido"
-                      tone="info"
-                      value={planTarifa.duration_days - daysLeft(activeMembership.end_date)}
-                      max={planTarifa.duration_days}
-                    />
-                  )}
+                  <Skeleton width="60%" height={18} />
+                  <Skeleton width="85%" height={14} />
+                  <Skeleton width="100%" height={8} rounded />
                 </>
               ) : (
-                <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
-                  Elige un plan de acceso o bonos para entrenar en el centro.
-                </p>
+                <>
+                  <div className="row between">
+                    <strong>{activeMembership ? (planTarifa?.name ?? "Tarifa vigente") : "Sin membresía"}</strong>
+                    <Badge tone={activeMembership ? (activeMembership.status === "cancelling" ? "warning" : "success") : "neutral"}>
+                      {activeMembership ? (activeMembership.status === "cancelling" ? "Baja programada" : "Activa") : "Inactiva"}
+                    </Badge>
+                  </div>
+                  {activeMembership ? (
+                    <>
+                      <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+                        Válida hasta el {dateFmt(activeMembership.end_date)} ({daysLeft(activeMembership.end_date)} días restantes).
+                      </p>
+                      {planTarifa && (
+                        <ProgressBar
+                          label="Periodo de membresía consumido"
+                          tone="info"
+                          value={planTarifa.duration_days - daysLeft(activeMembership.end_date)}
+                          max={planTarifa.duration_days}
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+                      Elige un plan de acceso o bonos para entrenar en el centro.
+                    </p>
+                  )}
+                  <Link className="btn secondary sm" to="/profile?tab=subscription" style={{ alignSelf: "flex-start" }}>
+                    Gestionar suscripción y pagos
+                  </Link>
+                </>
               )}
-              <Link className="btn secondary" to="/profile?tab=subscription" style={{ alignSelf: "flex-start", marginTop: "var(--space-1)" }}>
-                Gestionar suscripción y pagos
-              </Link>
             </div>
-          )}
-        </Card>
-      </div>}
+          </div>
+        )}
+      </Card>
+      </div>
     </>
   );
 }
