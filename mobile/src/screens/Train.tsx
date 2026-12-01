@@ -34,6 +34,8 @@ import { WorkoutRunner } from "./WorkoutRunner";
 import { ClassesView } from "./Classes";
 import { SessionEditorModal } from "./SessionEditor";
 import { ExerciseHelp } from "./ExerciseHelp";
+import { ExerciseThumb } from "../figures/ExerciseThumb";
+import { ExerciseFigure } from "../figures/ExerciseFigure";
 import { CardioSection, WarmupSection } from "./SessionExtras";
 
 export const MEDICAL_NOTICE = "Las rutinas son orientativas y no sustituyen a un profesional sanitario. TranIA no realiza diagnósticos.";
@@ -238,7 +240,9 @@ function SessionCard({ s, onStart, onEdit, highlight, goal, open, onToggle, isDo
       ) : null}
       {open ? <WarmupSection items={s.warmup} /> : null}
       {open ? s.exercises.map((e, i) => (
-        <View key={`${e.exercise_name}-${i}`} style={{ gap: 2 }} accessible accessibilityLabel={`${e.exercise_name}, ${e.sets} series de ${range(e.reps_min, e.reps_max)} repeticiones`}>
+        <View key={`${e.exercise_name}-${i}`} style={{ flexDirection: "row", gap: space[3], alignItems: "flex-start" }}>
+          <ExerciseThumb id={e.exercise_id} muscle={e.primary_muscle} width={64} />
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }} accessible accessibilityLabel={`${e.exercise_name}, ${e.sets} series de ${range(e.reps_min, e.reps_max)} repeticiones`}>
           {/* El nombre puede ocupar dos líneas; la etiqueta de rol queda siempre a la derecha y en la primera */}
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[2], alignItems: "flex-start" }}>
             <Text style={{ flex: 1, minWidth: 0, color: colors.text, fontFamily: fontFamily.bodyBold, fontSize: 15 }}>{e.exercise_name}</Text>
@@ -255,6 +259,7 @@ function SessionCard({ s, onStart, onEdit, highlight, goal, open, onToggle, isDo
             topics={["why", "reps", "rir", "rest"]}
             ctx={{ role: e.role, sets: e.sets, reps_min: e.reps_min, reps_max: e.reps_max, rest_seconds: e.rest_seconds, rir_target: e.rir_target, justification: e.justification, goal }}
           />
+          </View>
         </View>
       )) : null}
       {open ? <CardioSection cardio={s.cardio} /> : null}
@@ -386,6 +391,9 @@ function ExerciseCatalogView() {
       ) : (
         catalog.data.map((ex) => (
           <Card key={ex.id}>
+            <View style={{ flexDirection: "row", gap: space[3], alignItems: "flex-start" }}>
+            <ExerciseFigure slug={ex.slug} pattern={ex.movement_pattern} muscle={ex.primary_muscle} width={84} />
+            <View style={{ flex: 1, minWidth: 0 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: space[2] }}>
               <Heading level={3} style={{ flex: 1 }}>{ex.name}</Heading>
               <Badge tone="primary">{label(MUSCLE_LABEL, ex.primary_muscle)}</Badge>
@@ -398,6 +406,8 @@ function ExerciseCatalogView() {
                 Músculos secundarios: {ex.secondary_muscles.map((sm) => label(MUSCLE_LABEL, sm)).join(", ")}
               </Muted>
             )}
+            </View>
+            </View>
           </Card>
         ))
       )}

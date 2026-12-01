@@ -265,6 +265,7 @@ export interface ExerciseCatalogItem {
   secondary_muscles: string[];
   equipment: string[];
   movement_pattern: string;
+  slug?: string;
   reps_min?: number;
   reps_max?: number;
   /** Creado por ti y todavía privado. */
@@ -520,10 +521,11 @@ export function createClient(opts: ClientOptions = {}) {
     saveNutritionTarget: (t: NutritionTarget) => request<NutritionTarget>("/me/nutrition/target", send("PUT", t)),
     /** Crea un ejercicio propio (privado); TranIA lo revisa para ampliar el catálogo general. */
     createExercise: (body: CustomExerciseInput) => request<ExerciseCatalogItem>("/me/exercises", send("POST", body)),
-    exercisesCatalog: (muscle?: string, equipment?: string) => {
+    exercisesCatalog: (muscle?: string, equipment?: string, limit?: number) => {
       const q = new URLSearchParams();
       if (muscle) q.set("muscle", muscle);
       if (equipment) q.set("equipment", equipment);
+      if (limit) q.set("limit", String(limit));
       const qs = q.toString();
       return request<ExerciseCatalogItem[]>(`/exercises${qs ? `?${qs}` : ""}`);
     },

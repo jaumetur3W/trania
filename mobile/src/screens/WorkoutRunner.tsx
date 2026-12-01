@@ -23,6 +23,7 @@ import { REST_PRESETS, restSecondsFor, useRestPrefs, useRestTimer, type RestPref
 import { AddExerciseModal } from "./AddExerciseModal";
 import { PlateCalculatorModal } from "./PlateCalculatorModal";
 import { ExerciseHelp } from "./ExerciseHelp";
+import { ExerciseThumb } from "../figures/ExerciseThumb";
 import { SmartSwapModal } from "./SmartSwapModal";
 import { CardioSection, WarmupSection } from "./SessionExtras";
 import { WorkoutSummaryView } from "./WorkoutSummary";
@@ -230,6 +231,7 @@ function ExerciseRunnerCard({
   return (
     <Card style={exStyle.card}>
       <View style={exStyle.header}>
+        <ExerciseThumb id={el.exercise_id} muscle={el.primary_muscle} width={88} smooth done={isDone} />
         <View style={{ flex: 1 }}>
           <Heading level={2} style={exStyle.title}>{el.exercise_name}</Heading>
           <Muted style={exStyle.subtitle}>
