@@ -76,7 +76,7 @@ function SetRow({ row, defaults, busy, invalid, onCommit, onUndo, onRemove }: Ro
   );
 }
 
-function ExerciseCard({ el, logId, onChange, onLogged }: { el: ExerciseLog; logId: string; onChange: () => void; onLogged: (el: ExerciseLog, warm: boolean, rir?: number | null) => void }) {
+function ExerciseCard({ el, index, logId, onChange, onLogged }: { el: ExerciseLog; index: number; logId: string; onChange: () => void; onLogged: (el: ExerciseLog, warm: boolean, rir?: number | null) => void }) {
   const [extra, setExtra] = useState(0);            // series de trabajo añadidas por encima del objetivo
   const [pendingWarm, setPendingWarm] = useState(0);  // filas de calentamiento añadidas y aún sin registrar
   const [hint, setHint] = useState<LoadHint | null>(null);       // «has llegado al objetivo → prueba más peso» (a la espera)
@@ -121,9 +121,18 @@ function ExerciseCard({ el, logId, onChange, onLogged }: { el: ExerciseLog; logI
   };
 
   return (
-    <Card>
-      <div className="row between">
-        <div><h2>{el.exercise_name}</h2><span className="muted">{label(MUSCLE_LABEL, el.primary_muscle)} · objetivo <span className="num">{el.target_sets} × {el.reps_min}–{el.reps_max}</span> · RIR {el.rir_target} · descanso {el.rest_seconds}s</span></div>
+    <Card className={`exercise-card${done ? " done" : ""}`}>
+      <div className="ex-head">
+        <span className="ex-index" aria-hidden="true">{done ? <Icon name="check" size={16} /> : index}</span>
+        <div className="ex-title">
+          <h2>{el.exercise_name}</h2>
+          <div className="ex-meta">
+            <span className="ex-chip">{label(MUSCLE_LABEL, el.primary_muscle)}</span>
+            <span>objetivo <b className="num">{el.target_sets} × {el.reps_min}–{el.reps_max}</b></span>
+            <span>RIR {el.rir_target}</span>
+            <span>descanso {el.rest_seconds}s</span>
+          </div>
+        </div>
         <Badge tone={done ? "success" : "info"}>{work}/{el.target_sets}</Badge>
       </div>
       <ProgressBar label={`Series de ${el.exercise_name}`} value={work} max={el.target_sets} />
@@ -158,7 +167,7 @@ function ExerciseCard({ el, logId, onChange, onLogged }: { el: ExerciseLog; logI
       {flash.length > 0 && <Alert tone="success">¡Nueva marca! {flash.map((f) => ({ max_weight: "peso máximo", est_1rm: "1RM estimado", max_reps: "repeticiones máximas" }[f] ?? f)).join(", ")}</Alert>}
       {badRow && <Alert tone="danger">Revisa los valores: peso de 0 a 1000 kg, 1 a 100 repeticiones y RIR de 0 a 10.</Alert>}
       {act.error && <Alert tone="danger">{act.error}</Alert>}
-      <div className="row">
+      <div className="row ex-actions">
         <Button variant="secondary" size="sm" icon="plus" onClick={() => setExtra((n) => n + 1)}>Añadir serie</Button>
         <Button variant="ghost" size="sm" icon="plus" onClick={() => setPendingWarm((n) => n + 1)}>Calentamiento</Button>
         {el.sets.length === 0 && <Button variant="ghost" size="sm" onClick={() => setSub(true)}>Sustituir ejercicio</Button>}
@@ -208,7 +217,7 @@ function RestSettings({ prefs, onChange }: { prefs: RestPrefs; onChange: (p: Res
   return (
     <div className="stack" style={{ gap: "var(--space-2)" }}>
       <div>
-        <Button variant="ghost" size="sm" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Configurar descanso">
+        <Button variant="secondary" size="sm" icon="clock" className="rest-pref" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Configurar descanso">
           {label}
         </Button>
       </div>
@@ -248,13 +257,34 @@ export default function WorkoutRunner() {
   if (done) return <Summary log={done} />;
   const elapsed = data ? Math.max(0, Math.floor((now - new Date(data.started_at).getTime()) / 1000)) : 0;
   const closed = data && data.status !== "in_progress";
+  // Progreso global: series de trabajo hechas (sin pasarse del objetivo) sobre las del plan
+  const totalSets = data?.exercises.reduce((n, e) => n + e.target_sets, 0) ?? 0;
+  const doneSets = data?.exercises.reduce((n, e) => n + Math.min(e.target_sets, e.sets.filter((x) => !x.is_warmup).length), 0) ?? 0;
   const onLogged = (el: ExerciseLog, warm: boolean, rir?: number | null) => {
     if (prefs.auto) timer.start(restSecondsFor(el.rest_seconds, warm, prefs, rir));
   };
   return (
     <>
-      <PageHead title={data?.session_name ?? "Sesión"} subtitle={data ? `Tiempo: ${mmss(elapsed)}` : undefined}
-        action={data && !closed && <div className="row"><Button variant="ghost" size="sm" onClick={async () => { if (confirm("¿Abandonar la sesión? Se conserva lo registrado, pero no se evaluará.") && await act.run(() => http.post(`/me/workouts/${logId}/abandon`))) nav("/training"); }}>Abandonar</Button><Button size="sm" onClick={() => setFinishing(true)}>Terminar</Button></div>} />
+      <header className="runner-head">
+        <div className="runner-top">
+          <div className="runner-title">
+            <h1>{data?.session_name ?? "Sesión"}</h1>
+            {data && <span className="runner-time" aria-label={`Tiempo: ${mmss(elapsed)}`}><Icon name="clock" size={14} /><span className="num">{mmss(elapsed)}</span></span>}
+          </div>
+          {data && !closed && (
+            <div className="runner-actions">
+              <Button variant="ghost" size="sm" onClick={async () => { if (confirm("¿Abandonar la sesión? Se conserva lo registrado, pero no se evaluará.") && await act.run(() => http.post(`/me/workouts/${logId}/abandon`))) nav("/training"); }}>Abandonar</Button>
+              <Button size="sm" icon="check" onClick={() => setFinishing(true)}>Terminar</Button>
+            </div>
+          )}
+        </div>
+        {data && totalSets > 0 && (
+          <div className="runner-progress">
+            <ProgressBar label="Progreso de la sesión" value={doneSets} max={totalSets} />
+            <span className="num">{doneSets}/{totalSets} series</span>
+          </div>
+        )}
+      </header>
       {/* solo en la primera carga: al recargar tras cada serie, un «Cargando…» movería toda la pantalla */}
       <Loading error={error} loading={loading && !data} />
       {act.error && <Alert tone="danger">{act.error}</Alert>}
@@ -269,9 +299,9 @@ export default function WorkoutRunner() {
             </div>
           ) : <RestSettings prefs={prefs} onChange={updatePrefs} />}
         </div>)}
-      <div className="stack workout">
+      <div className="stack workout runner">
         <WarmupSection items={data?.warmup} />
-        {data?.exercises.map((el) => <ExerciseCard key={el.id + el.exercise_id} el={el} logId={data.id} onChange={reload} onLogged={onLogged} />)}
+        {data?.exercises.map((el, i) => <ExerciseCard key={el.id + el.exercise_id} index={i + 1} el={el} logId={data.id} onChange={reload} onLogged={onLogged} />)}
         <CardioSection cardio={data?.cardio} />
       </div>
       {finishing && <FinishModal logId={logId!} onDone={setDone} onClose={() => setFinishing(false)} />}
