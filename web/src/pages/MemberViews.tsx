@@ -111,20 +111,6 @@ export function MemberHome() {
     ? (pick.mode === "next" ? "Ya entrenaste hoy · siguiente sesión lista" : "Tu sesión de hoy está lista")
     : "Tu resumen de entrenamiento y progreso";
 
-  const quickItems = personal
-    ? [
-        { to: "/training", icon: "dumbbell" as const, title: "Mi rutina", sub: "Plan y sesiones" },
-        { to: "/progress?tab=body", icon: "activity" as const, title: "Medidas", sub: "Peso y perímetros" },
-        { to: "/progress?tab=recovery", icon: "sparkles" as const, title: "Recuperación", sub: "Check-in diario" },
-        { to: "/training?tab=catalog", icon: "chart" as const, title: "Ejercicios", sub: "Técnica y catálogo" },
-      ]
-    : [
-        { to: "/training?tab=classes", icon: "calendar" as const, title: "Clases", sub: "Reservar plaza" },
-        { to: "/progress?tab=body", icon: "activity" as const, title: "Medidas", sub: "Peso y perímetros" },
-        { to: "/progress?tab=recovery", icon: "sparkles" as const, title: "Recuperación", sub: "Check-in diario" },
-        { to: "/training?tab=catalog", icon: "dumbbell" as const, title: "Ejercicios", sub: "Técnica y catálogo" },
-      ];
-
   return (
     <>
       <PageHead
@@ -229,17 +215,6 @@ export function MemberHome() {
           </p>
         </Card>
       )}
-
-      {/* --- ACCESOS DIRECTOS ÚNICOS (SIN DUPLICADOS) --- */}
-      <div className="quick-grid" aria-label="Accesos directos del socio">
-        {quickItems.map((item) => (
-          <Link key={item.to} to={item.to} className="quick-card">
-            <div className="quick-icon-wrap"><Icon name={item.icon} size={18} /></div>
-            <span className="quick-title">{item.title}</span>
-            <span className="quick-sub">{item.sub}</span>
-          </Link>
-        ))}
-      </div>
 
       {/* --- PRIORIDAD 2: ESTADÍSTICAS Y SEGUIMIENTO DE PESO --- */}
       <div className="grid kpis">

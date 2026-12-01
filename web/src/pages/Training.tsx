@@ -254,7 +254,7 @@ export function RegenerateButton({ active, busy, label, onConfirm }: { active: b
   const [asking, setAsking] = useState(false);
   return (
     <>
-      <Button icon="activity" disabled={busy} onClick={() => (active ? setAsking(true) : onConfirm())}>{label}</Button>
+      <Button variant={active ? "secondary" : "primary"} icon="activity" disabled={busy} onClick={() => (active ? setAsking(true) : onConfirm())}>{label}</Button>
       {asking && (
         <Modal title="¿Seguro que quieres regenerar tu rutina?" onClose={() => setAsking(false)}>
           <p style={{ margin: 0 }}>Se reemplazará tu rutina actual por una nueva y la actual quedará archivada. <strong>Tus registros de entrenamiento no se borran</strong>: el historial, las marcas y tus medidas se conservan.</p>
@@ -349,19 +349,28 @@ export function PlanView({ plan, onStart, onChanged, highlight, own, done }: { p
           const isDone = Boolean(done && (done.has(s.id) || done.has(s.name)));
           return (
           <div key={s.id} data-session={s.id} className={`session-item${open ? " open" : ""}`}>
-          <Card title={<>Día {s.day_index} · {s.name}</>} action={
-            <div className="row" style={{ gap: "var(--space-1)", alignItems: "center", flexWrap: "nowrap" }}>
-              {highlight?.id === s.id && <Badge tone="primary">{highlight.label}</Badge>}
-              {isDone && <Badge tone="success">Hecha</Badge>}
-              {s.weekday != null && <Badge tone="info">{WEEKDAYS[s.weekday]}</Badge>}
-              <span className="muted num">{s.est_minutes} min{s.cardio ? ` + ${s.cardio.minutes} cardio` : ""}</span>
-              {canMove && <>
-                <Button variant="ghost" size="sm" icon="arrow-up" disabled={moving.busy || i === 0} aria-label={`Subir ${s.name} un día`} onClick={() => move(i, -1)} />
-                <Button variant="ghost" size="sm" icon="arrow-down" disabled={moving.busy || i === plan.sessions.length - 1} aria-label={`Bajar ${s.name} un día`} onClick={() => move(i, 1)} />
-              </>}
-              {canEdit && <Button variant="ghost" size="sm" icon="edit" aria-label={`Editar ${s.name} (día ${s.day_index})`} title="Editar ejercicios, series y día" onClick={() => setEditing(s)} />}
-              <button type="button" className="session-toggle" aria-expanded={open} aria-label={`${open ? "Ocultar" : "Mostrar"} los ejercicios de ${s.name}`} onClick={() => setOpenId(open ? null : s.id)}><Icon name="chevron-down" size={18} /></button>
-            </div>}>
+          <section className={`card session-card${open ? " open" : ""}`}>
+            <header className="session-head">
+              <div className="session-main" onClick={() => setOpenId(open ? null : s.id)}>
+                <span className="session-num" aria-hidden="true">{s.day_index}</span>
+                <span className="session-id">
+                  <span className="session-name">
+                    {s.name}
+                    {highlight?.id === s.id && <Badge tone="primary">{highlight.label}</Badge>}
+                    {isDone && <Badge tone="success">Hecha</Badge>}
+                  </span>
+                  <span className="session-sub"><span className="sr-only">Día {s.day_index}. </span>{s.weekday != null && <><span>{WEEKDAYS[s.weekday]}</span>{" · "}</>}{s.est_minutes} min{s.cardio ? ` + ${s.cardio.minutes} cardio` : ""}</span>
+                </span>
+              </div>
+              <div className="session-tools">
+                {canMove && <>
+                  <Button variant="ghost" size="sm" icon="arrow-up" disabled={moving.busy || i === 0} aria-label={`Subir ${s.name} un día`} onClick={() => move(i, -1)} />
+                  <Button variant="ghost" size="sm" icon="arrow-down" disabled={moving.busy || i === plan.sessions.length - 1} aria-label={`Bajar ${s.name} un día`} onClick={() => move(i, 1)} />
+                </>}
+                {canEdit && <Button variant="ghost" size="sm" icon="edit" aria-label={`Editar ${s.name} (día ${s.day_index})`} title="Editar ejercicios, series y día" onClick={() => setEditing(s)} />}
+                <button type="button" className="session-toggle" aria-expanded={open} aria-label={`${open ? "Ocultar" : "Mostrar"} los ejercicios de ${s.name}`} onClick={() => setOpenId(open ? null : s.id)}><Icon name="chevron-down" size={18} /></button>
+              </div>
+            </header>
             {!open && (
               <button type="button" className="session-summary" onClick={() => setOpenId(s.id)} aria-label={`Ver los ${s.exercises.length} ejercicios de ${s.name}`}>
                 <span><b className="num">{s.exercises.length}</b> ejercicios{sessionMuscles(s) ? ` · ${sessionMuscles(s)}` : ""}</span>
@@ -371,7 +380,7 @@ export function PlanView({ plan, onStart, onChanged, highlight, own, done }: { p
             {onStart && plan.status === "active" && <Button style={{ marginBottom: open ? "var(--space-3)" : 0 }} variant={open ? "primary" : "secondary"} onClick={() => onStart(s)}>Empezar sesión</Button>}
             {open && <>
             <WarmupSection items={s.warmup} />
-            <ol style={{ margin: 0, paddingLeft: "1.1rem", display: "grid", gap: "var(--space-3)" }}>
+            <ol className="exercise-list">
               {s.exercises.map((e) => (
                 <li key={e.id}>
                   <div className="exercise-line"><strong>{e.exercise_name}</strong><span className="exercise-tag"><Badge tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>{ROLE[e.role]}</Badge></span></div>
@@ -382,7 +391,7 @@ export function PlanView({ plan, onStart, onChanged, highlight, own, done }: { p
             </ol>
             <CardioSection cardio={s.cardio} />
             </>}
-          </Card>
+          </section>
           </div>);
         })}
       </div>
@@ -480,7 +489,7 @@ export function MyTraining() {
     if (await startAct.run(async () => { id = (await http.post<WorkoutLogData>("/me/workouts/start", { session_id: s.id })).id; }) && id) nav(`/training/session/${id}`);
   };
   return (
-    <>
+    <div className="train-page">
       <PageHead
         title="Entrenar"
         subtitle={
@@ -541,7 +550,7 @@ export function MyTraining() {
                   minutes={pick.session.est_minutes}
                   preview={pick.session.exercises.map((e) => e.exercise_name)}
                   note={pick.mode === "next" ? (pick.restDay ? "Hoy no tienes sesión programada." : "Hoy ya has entrenado. ¡Buen trabajo!") : undefined}
-                  action={<Button size="lg" variant={pick.mode === "today" ? "primary" : "secondary"} onClick={() => start(pick.session)}>Empezar sesión</Button>}
+                  action={<Button size="lg" icon="play" variant="primary" onClick={() => start(pick.session)}>Empezar sesión</Button>}
                 />
               )}
               {t.profile.data && (
@@ -578,7 +587,7 @@ export function MyTraining() {
       {subTab === "classes" && <MemberClasses embedded />}
 
       {subTab === "catalog" && <ExerciseCatalogView />}
-    </>
+    </div>
   );
 }
 

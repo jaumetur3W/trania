@@ -223,13 +223,19 @@ export function AdminShell({ items, children }: { items: NavItem[]; children: Re
   const visible = items.filter((i) => !i.permission || can(i.permission));
   const links = (cls?: string) => (
     <nav className={cls ?? "nav"} aria-label="Principal" onClick={() => setOpen(false)}>
-      {visible.map((i) => <NavLink key={i.to} to={i.to} end={i.to === "/"}><Icon name={i.icon} />{i.label}</NavLink>)}
+      {visible.map((i) => <NavLink key={i.to} to={i.to} end={i.to === "/"} title={i.label}><Icon name={i.icon} /><span className="nav-label">{i.label}</span></NavLink>)}
     </nav>
   );
+  const { brand } = useBrand();
+  const mark = (brand.is_custom && brand.name ? brand.name.trim()[0] : "T")?.toUpperCase() ?? "T";
   return (
     <div className="app">
+      {/* Raíl estrecho de iconos: se despliega con el ratón o el teclado (en móvil es el cajón de siempre) */}
       <aside className={`sidebar${open ? " open" : ""}`}>
-        <BrandHeaderLogo style={{ padding: "var(--space-4) var(--space-5)" }} />
+        <div className="sidebar-brand">
+          <span className="rail-mark" aria-hidden="true">{mark}</span>
+          <div className="rail-full"><BrandHeaderLogo style={{ padding: 0 }} /></div>
+        </div>
         {links()}
       </aside>
       <div className="main">
