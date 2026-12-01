@@ -32,14 +32,6 @@ import { color, radius, space } from "../theme/tokens";
 import { alpha, fontFamily } from "../theme/typography";
 import { RecoveryCard, RecoveryModal } from "./RecoveryModal";
 
-interface QuickAction {
-  label: string;
-  sub: string;
-  icon: IconName;
-  target: string;
-  params?: Record<string, unknown>;
-}
-
 export function HomeScreen() {
   const { api, state } = useSession();
   const user = state.status === "in" ? state.user : null;
@@ -107,20 +99,6 @@ export function HomeScreen() {
   };
 
   const err = ms.error ?? bookings.error;
-
-  const quickActions: QuickAction[] = personal
-    ? [
-        { label: "Mi rutina", sub: "Plan", icon: "activity", target: "Entrenar", params: { tab: "routine" } },
-        { label: "Medidas", sub: "Peso", icon: "trending-up", target: "Progreso", params: { tab: "body" } },
-        { label: "Recuperación", sub: "Check-in", icon: "heart", target: "Progreso", params: { tab: "recovery" } },
-        { label: "Ejercicios", sub: "Catálogo", icon: "database", target: "Entrenar", params: { tab: "catalog" } },
-      ]
-    : [
-        { label: "Clases", sub: "Reservas", icon: "calendar", target: "Entrenar", params: { tab: "classes" } },
-        { label: "Medidas", sub: "Peso", icon: "trending-up", target: "Progreso", params: { tab: "body" } },
-        { label: "Recuperación", sub: "Check-in", icon: "heart", target: "Progreso", params: { tab: "recovery" } },
-        { label: "Ejercicios", sub: "Catálogo", icon: "database", target: "Entrenar", params: { tab: "catalog" } },
-      ];
 
   return (
     <Screen
@@ -230,26 +208,6 @@ export function HomeScreen() {
           </View>
         </Card>
       )}
-
-      {/* 2. ACCESOS DIRECTOS ÚNICOS (SIN DUPLICADOS, DIRECTOS AL SUBAPARTADO) */}
-      <View style={s.quickGrid}>
-        {quickActions.map((qa) => (
-          <TouchableOpacity
-            key={qa.label}
-            style={[s.quickBtn, { borderColor: color.border, backgroundColor: color.surface }]}
-            onPress={() => nav.navigate(qa.target, qa.params)}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel={`Acceso rápido a ${qa.label}`}
-          >
-            <View style={[s.quickIconCircle, { backgroundColor: alpha(colors.primary, 0.14) }]}>
-              <Icon name={qa.icon} size={18} tint={colors.primary} />
-            </View>
-            <Text style={[s.quickLabel, { color: colors.text }]} numberOfLines={1}>{qa.label}</Text>
-            <Text style={[s.quickSub, { color: colors.muted }]} numberOfLines={1}>{qa.sub}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
 
       {/* 3. ESTADO DE MEMBRESÍA (solo con gimnasio) */}
       {!personal && (<>
@@ -392,39 +350,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     gap: space[3],
     flexWrap: "wrap",
-  },
-  quickGrid: {
-    flexDirection: "row",
-    gap: space[2],
-    justifyContent: "space-between",
-  },
-  quickBtn: {
-    flex: 1,
-    minWidth: 68,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: space[3],
-    paddingHorizontal: space[1],
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    gap: 6,
-  },
-  quickIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  quickLabel: {
-    fontFamily: fontFamily.bodyBold,
-    fontSize: 12,
-    textAlign: "center",
-  },
-  quickSub: {
-    fontFamily: fontFamily.body,
-    fontSize: 10,
-    textAlign: "center",
   },
   item: {
     flexDirection: "row",

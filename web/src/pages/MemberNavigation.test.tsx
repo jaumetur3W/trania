@@ -150,7 +150,7 @@ describe("Reorganización de la Navegación y Responsive Web del Socio", () => {
     expect(onChange).toHaveBeenCalledWith("two");
   });
 
-  it("MemberHome renderiza accesos directos únicos sin destinos duplicados y el código QR", () => {
+  it("MemberHome ya no repite como botones lo que está en el menú, y muestra el código QR", () => {
     render(
       <MemoryRouter>
         <MemberHome />
@@ -158,15 +158,7 @@ describe("Reorganización de la Navegación y Responsive Web del Socio", () => {
     );
 
     expect(screen.getByText("Hola, Ana")).toBeInTheDocument();
-    const quickGrid = screen.getByLabelText("Accesos directos del socio");
-    const links = within(quickGrid).getAllByRole("link");
-    expect(links).toHaveLength(4);
-    const hrefs = links.map((l) => l.getAttribute("href"));
-    expect(new Set(hrefs).size).toBe(4);
-    expect(within(quickGrid).getByRole("link", { name: /clases/i })).toHaveAttribute("href", "/training?tab=classes");
-    expect(within(quickGrid).getByRole("link", { name: /medidas/i })).toHaveAttribute("href", "/progress?tab=body");
-    expect(within(quickGrid).getByRole("link", { name: /recuperación/i })).toHaveAttribute("href", "/progress?tab=recovery");
-    expect(within(quickGrid).getByRole("link", { name: /ejercicios/i })).toHaveAttribute("href", "/training?tab=catalog");
+    expect(screen.queryByLabelText("Accesos directos del socio")).not.toBeInTheDocument();
     // El código de acceso no se muestra si no se pulsa sobre el QR
     expect(screen.queryByText("TRN-9988")).not.toBeInTheDocument();
 

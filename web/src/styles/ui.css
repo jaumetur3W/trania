@@ -159,10 +159,12 @@ button.avatar:hover { border-color: var(--color-primary); }
   .menu-btn { display: inline-flex; }
   .content { padding: var(--space-4); padding-bottom: 88px; }
   .topbar { padding: var(--space-3) var(--space-4); }
-  .bottomnav { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; left: 0; right: 0; bottom: 0; background: var(--color-surface); border-top: 1px solid var(--color-border); padding: 6px 2px calc(6px + env(safe-area-inset-bottom)); z-index: 20; }
-  .bottomnav a { display: grid; justify-items: center; align-items: center; gap: 2px; padding: 6px 2px; font-size: .68rem; color: var(--color-text-secondary); text-decoration: none; border-radius: var(--radius-md); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
-  .bottomnav a svg { flex-shrink: 0; }
-  .bottomnav a.active { color: var(--color-primary); font-weight: 600; }
+  .bottomnav { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--color-surface) 86%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent); border-radius: var(--radius-xl); padding: 5px; box-shadow: 0 10px 30px rgba(0,0,0,.45); z-index: 20; }
+  .bottomnav a { position: relative; display: grid; justify-items: center; align-items: center; gap: 2px; padding: 9px 2px 6px; font-size: .66rem; letter-spacing: .01em; color: var(--color-text-secondary); text-decoration: none; border-radius: var(--radius-lg); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; transition: background var(--motion-base), color var(--motion-base); }
+  .bottomnav a svg { flex-shrink: 0; transition: transform var(--motion-base) var(--motion-ease); }
+  .bottomnav a.active { color: var(--color-primary); font-weight: 600; background: color-mix(in srgb, var(--color-primary) 13%, transparent); }
+  .bottomnav a.active svg { transform: translateY(-1px) scale(1.08); }
+  .bottomnav a.active::after { content: ""; position: absolute; top: 2px; left: 50%; width: 14px; height: 3px; margin-left: -7px; border-radius: 3px; background: var(--color-primary); }
 }
 
 /* ---------- Workout card / training ---------- */
@@ -350,51 +352,6 @@ button.avatar:hover { border-color: var(--color-primary); }
   flex: 1;
   padding: var(--space-5) 0;
 }
-.quick-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-3);
-}
-.quick-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: var(--space-3) var(--space-2);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  text-decoration: none;
-  color: var(--color-text-primary);
-  transition: border-color var(--motion-fast), background var(--motion-fast), transform var(--motion-fast);
-  text-align: center;
-}
-.quick-card:hover {
-  border-color: var(--color-primary);
-  background: var(--color-surface-raised);
-  transform: translateY(-1px);
-}
-.quick-icon-wrap {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
-  color: var(--color-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.quick-title {
-  font-size: 0.85rem;
-  font-weight: 600;
-  line-height: 1.2;
-}
-.quick-sub {
-  font-size: 0.74rem;
-  color: var(--color-text-secondary);
-  line-height: 1.2;
-}
 .hero-workout-card {
   border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border));
   background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 8%, var(--color-surface)) 0%, var(--color-surface) 60%);
@@ -409,20 +366,10 @@ button.avatar:hover { border-color: var(--color-primary); }
   }
   .member-bottomnav {
     display: grid !important;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: var(--color-surface);
-    border-top: 1px solid var(--color-border);
-    padding: 6px 2px calc(6px + env(safe-area-inset-bottom));
-    z-index: 25;
   }
   .member-content {
     padding: var(--space-4);
-    padding-bottom: 96px;
+    padding-bottom: 100px;
   }
 }
 @media (max-width: 640px) {
@@ -504,33 +451,6 @@ button.avatar:hover { border-color: var(--color-primary); }
   }
   .stat .hint {
     font-size: 0.74rem;
-  }
-  .quick-grid {
-    grid-template-columns: repeat(4, 1fr) !important;
-    gap: 6px;
-  }
-  .quick-card {
-    padding: 8px 4px;
-    border-radius: var(--radius-md);
-    gap: 4px;
-  }
-  .quick-icon-wrap {
-    width: 32px;
-    height: 32px;
-  }
-  .quick-icon-wrap svg {
-    width: 16px;
-    height: 16px;
-  }
-  .quick-title {
-    font-size: 0.72rem;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .quick-sub {
-    display: none;
   }
   .segmented-nav {
     padding: 3px;
@@ -625,3 +545,78 @@ button.weekstrip-day:hover { background: var(--color-surface-raised); }
 .session-summary:hover { background: var(--color-surface-raised); }
 @media (max-width: 480px) { .weekstrip-dot { width: 24px; height: 24px; } .weekstrip-day { font-size: .68rem; } }
 @media (prefers-reduced-motion: reduce) { .session-toggle svg { transition: none; } }
+
+/* ---------- Navegación: raíl lateral estrecho (admin) y barra superior del socio ---------- */
+.sidebar-brand { display: flex; align-items: center; justify-content: center; min-height: 40px; }
+.rail-mark { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--radius-lg); background: var(--color-primary); color: var(--color-primary-contrast); font: 900 1.2rem var(--font-heading); }
+.rail-full { display: none; }
+.nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 861px) {
+  .app { grid-template-columns: 76px minmax(0, 1fr); }
+  .sidebar { width: 76px; padding: var(--space-4) var(--space-3); gap: var(--space-4); overflow-x: hidden; z-index: 30; transition: width var(--motion-base) var(--motion-ease), box-shadow var(--motion-base); }
+  .sidebar:hover, .sidebar:focus-within { width: 252px; box-shadow: 12px 0 40px rgba(0,0,0,.4); }
+  .sidebar:hover .sidebar-brand, .sidebar:focus-within .sidebar-brand { justify-content: flex-start; }
+  .sidebar:hover .rail-mark, .sidebar:focus-within .rail-mark { display: none; }
+  .sidebar:hover .rail-full, .sidebar:focus-within .rail-full { display: block; padding-left: var(--space-2); }
+  .sidebar .nav a { position: relative; gap: var(--space-4); padding: 11px 14px; white-space: nowrap; }
+  .sidebar .nav a > svg { flex: none; }
+  .sidebar .nav-label { opacity: 0; transform: translateX(-4px); transition: opacity var(--motion-base), transform var(--motion-base) var(--motion-ease); }
+  .sidebar:hover .nav-label, .sidebar:focus-within .nav-label { opacity: 1; transform: none; }
+  .nav a.active::before { content: ""; position: absolute; left: -12px; top: 50%; width: 4px; height: 22px; margin-top: -11px; border-radius: 0 4px 4px 0; background: var(--color-primary); }
+}
+@media (max-width: 860px) {
+  .sidebar.open { width: auto; }
+  .sidebar.open .rail-mark { display: none; }
+  .sidebar.open .rail-full { display: block; }
+  .sidebar.open .sidebar-brand { justify-content: flex-start; padding-left: var(--space-2); }
+  .nav a.active { position: relative; }
+  .nav a.active::before { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 20px; margin-top: -10px; border-radius: 0 3px 3px 0; background: var(--color-primary); }
+}
+
+/* Barra superior del socio: más baja, enlaces compactos y barrita indicadora bajo la pestaña activa */
+.member-topbar { padding-block: 10px; }
+.member-nav-link { position: relative; padding: 6px 12px; font-size: .88rem; gap: 7px; border-radius: var(--radius-pill); }
+.member-nav-link svg { width: 18px; height: 18px; }
+.member-nav-link.active { background: color-mix(in srgb, var(--color-primary) 10%, transparent); }
+.member-nav-link.active::after { content: ""; position: absolute; left: 50%; bottom: -11px; width: 22px; height: 3px; margin-left: -11px; border-radius: 3px 3px 0 0; background: var(--color-primary); }
+
+/* ---------- Entrenar: menos cajas con borde, formas más suaves ---------- */
+.train-page { display: grid; gap: var(--space-4); min-width: 0; }
+.train-page .stack { gap: var(--space-4); }
+.train-page .segmented-nav { border: 0; background: var(--color-surface); border-radius: var(--radius-pill); padding: 4px; gap: 2px; }
+.train-page .segmented-nav-btn { border-radius: var(--radius-pill); min-height: 40px; box-shadow: none; }
+.train-page .segmented-nav-btn.active { background: var(--color-surface-raised); color: var(--color-primary); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 45%, transparent) inset; }
+.train-page .card { border-color: transparent; border-radius: var(--radius-xl); box-shadow: 0 1px 0 color-mix(in srgb, var(--color-border) 55%, transparent) inset; }
+
+/* Tarjeta de hoy */
+.card.workout { position: relative; overflow: hidden; border: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--color-border)); border-radius: var(--radius-xl); padding: var(--space-5); background: radial-gradient(120% 150% at 100% 0%, color-mix(in srgb, var(--color-primary) 17%, transparent), transparent 58%), linear-gradient(160deg, var(--color-surface-raised), var(--color-surface)); }
+.card.workout h3 { font-size: 1.45rem; letter-spacing: -.01em; }
+.card.workout > .btn { justify-self: start; min-width: 190px; border-radius: var(--radius-pill); }
+@media (max-width: 480px) { .card.workout > .btn { justify-self: stretch; } }
+
+/* Semana: píldoras sueltas, sin marco alrededor */
+.train-page .weekstrip { background: transparent; border: 0; padding: 0; gap: 6px; }
+.train-page .weekstrip-day { background: var(--color-surface); border-radius: var(--radius-lg); }
+.train-page .weekstrip-day.open { background: var(--color-surface-raised); border-color: transparent; box-shadow: 0 0 0 1.5px var(--color-primary) inset; }
+.train-page button.weekstrip-day:hover { background: var(--color-surface-raised); }
+
+/* Sesiones */
+.session-card { padding: var(--space-4); }
+.session-card.open { box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 40%, transparent) inset, 0 12px 32px rgba(0,0,0,.25); }
+.session-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-3); }
+.session-main { flex: 1 1 150px; min-width: 0; display: flex; align-items: center; gap: var(--space-3); cursor: pointer; }
+.session-num { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--color-surface-raised); color: var(--color-text-secondary); font: 800 .95rem var(--font-heading); transition: background var(--motion-base), color var(--motion-base); }
+.session-card.open .session-num { background: var(--color-primary); color: var(--color-primary-contrast); }
+.session-id { display: grid; min-width: 0; gap: 1px; }
+.session-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: 700 1.05rem var(--font-heading); overflow-wrap: anywhere; }
+.session-sub { color: var(--color-text-secondary); font-size: .8rem; }
+.session-tools { display: flex; align-items: center; margin-left: auto; flex: none; }
+.session-tools .btn { opacity: .65; }
+.session-tools .btn:hover:not(:disabled), .session-tools .btn:focus-visible { opacity: 1; }
+.session-summary { border: 0; border-radius: var(--radius-pill); background: var(--color-surface-raised); padding: 9px 16px; border-style: solid; }
+.exercise-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.exercise-list > li + li { padding-top: var(--space-3); border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
+.train-page .btn { border-radius: var(--radius-pill); }
+/* Cerrada, la sesión solo muestra el resumen; subir, bajar y editar aparecen al abrirla */
+.session-card:not(.open) .session-tools .btn { display: none; }
+.session-card:not(.open) .session-tools .session-toggle { display: grid; }
