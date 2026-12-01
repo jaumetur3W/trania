@@ -341,15 +341,18 @@ export function LineChart({
 }
 
 /* ---------- WorkoutCard (se alimentará con datos reales en la Fase 3/4) ---------- */
-export function WorkoutCard({ title, exercises, minutes, progress, action, badge = "Hoy", badgeTone = "primary", note, preview }: {
+export function WorkoutCard({ title, exercises, minutes, progress, action, badge = "Hoy", badgeTone = "primary", note, preview, eyebrow, link }: {
   title: string; exercises: number; minutes: number; progress?: number; action?: ReactNode;
   /** Nombres de los ejercicios para echar un vistazo antes de empezar (se muestran los 4 primeros). */
   preview?: string[];
+  /** Etiqueta sobre el título («Tu entrenamiento de hoy») y un enlace a su derecha. */
+  eyebrow?: ReactNode; link?: ReactNode;
   /** Texto de la insignia: «Hoy · Viernes», «Mañana · Sábado»… (por defecto «Hoy»). */
   badge?: string; badgeTone?: "primary" | "neutral"; note?: ReactNode;
 }) {
   return (
     <div className="card workout">
+      {(eyebrow || link) && <div className="row between"><span className="eyebrow">{eyebrow}</span>{link}</div>}
       <div className="row between"><h3>{title}</h3><Badge tone={badgeTone}>{badge}</Badge></div>
       <div className="meta"><span><b className="num">{exercises}</b> ejercicios</span><span><b className="num">{minutes}</b> min</span></div>
       {note && <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>{note}</p>}

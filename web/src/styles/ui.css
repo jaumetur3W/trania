@@ -698,3 +698,48 @@ button.weekstrip-day:hover { background: var(--color-surface-raised); }
 .plan-ex { display: flex; gap: var(--space-3); align-items: flex-start; }
 .plan-ex-body { flex: 1; min-width: 0; }
 .runner .ex-head .fig-tile { width: 96px; }
+
+/* ---------- Inicio: cuadrícula con la sesión de hoy arriba, semana + gimnasio, estadísticas y peso ---------- */
+.eyebrow { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--color-primary); font-weight: 700; }
+.home-grid { display: grid; gap: var(--space-4); min-width: 0; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-areas: "alert alert" "hero hero" "week gym" "stats stats" "chart chart"; }
+.home-grid > * { min-width: 0; }
+.home-alert { grid-area: alert; }
+.home-hero { grid-area: hero; display: grid; gap: var(--space-3); }
+.home-week { grid-area: week; }
+.home-gym { grid-area: gym; }
+.home-stats { grid-area: stats; }
+.home-chart { grid-area: chart; }
+.home-grid .card { border-radius: var(--radius-xl); }
+.home-week .weekstrip { background: transparent; border: 0; padding: 0; gap: 6px; }
+.home-week .weekstrip-day { background: var(--color-surface-raised); border-radius: var(--radius-lg); }
+.home-week .progress { margin-top: var(--space-3); height: 6px; }
+.gym-pass { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); align-items: center; }
+.gym-pass-qr { display: grid; gap: 6px; justify-items: center; font-size: .7rem; text-align: center; max-width: 124px; }
+.gym-pass-info { display: grid; gap: var(--space-2); min-width: 0; }
+@media (max-width: 860px) {
+  .home-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+  .home-grid > * { grid-area: auto; }
+}
+.home-week { display: flex; flex-direction: column; } .home-week .weekstrip { margin-block: auto; }
+
+/* ---------- Resumen al terminar la sesión ---------- */
+.summary { display: grid; gap: var(--space-4); min-width: 0; }
+.summary-hero { display: grid; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-xl); border: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--color-border)); background: radial-gradient(120% 150% at 100% 0%, color-mix(in srgb, var(--color-primary) 17%, transparent), transparent 58%), linear-gradient(160deg, var(--color-surface-raised), var(--color-surface)); }
+.summary-hero h1 { font-size: 1.8rem; letter-spacing: -.01em; }
+.summary-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
+.sum-stat { display: grid; gap: 4px; padding: var(--space-3); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-surface) 70%, transparent); border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent); min-width: 0; }
+.sum-label { display: inline-flex; align-items: center; gap: 6px; font-size: .74rem; color: var(--color-text-secondary); }
+.sum-stat b { font: 800 1.35rem var(--font-heading); overflow-wrap: anywhere; }
+.summary-bar { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-3); font-size: .82rem; color: var(--color-text-secondary); }
+.summary-bar .progress { height: 8px; margin: 0; }
+.summary-prs { border-color: color-mix(in srgb, var(--color-warning) 45%, var(--color-border)); background: linear-gradient(160deg, color-mix(in srgb, var(--color-warning) 10%, var(--color-surface)), var(--color-surface)); }
+.summary-prs .card-head h2 { display: inline-flex; align-items: center; gap: 8px; color: var(--color-warning); }
+.summary-prs ul { margin: 0; padding-left: 1.1rem; display: grid; gap: var(--space-2); }
+.sum-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.sum-ex { display: flex; gap: var(--space-3); align-items: flex-start; }
+.sum-ex + .sum-ex { padding-top: var(--space-3); border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
+.sum-ex-body { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: .88rem; }
+.sum-delta { font-size: .8rem; font-weight: 600; }
+.sum-delta.up { color: var(--color-success); }
+.sum-delta.down { color: var(--color-warning); }
+@media (max-width: 640px) { .summary-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .summary-hero { padding: var(--space-4); } }
