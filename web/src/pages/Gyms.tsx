@@ -2,7 +2,7 @@ import { useState } from "react";
 import { http, type Gym, type GymSubscriptionDetail } from "../api";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Table } from "../ui";
+import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Table, PasswordInput } from "../ui";
 import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
 import GymOnboardingWizard from "./GymOnboardingWizard";
 
@@ -61,8 +61,7 @@ function GymForm({ onCreated, onClose }: { onCreated: (gym: Gym) => void; onClos
             <p style={{ margin: "2px 0 0" }}><code>admin@{normalizedSlug}.trania</code></p>
           </div>
           <Field label="Contraseña del administrador inicial (mín. 12 caracteres)">
-            <Input
-              type="password"
+            <PasswordInput
               minLength={12}
               placeholder="Introduce la contraseña del administrador"
               value={f.admin_password}

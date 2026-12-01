@@ -36,3 +36,21 @@ test("el contador de visitas responde sin sesión y no guarda nada del visitante
   // y las métricas de la plataforma no son públicas
   expect((await request.get(`${API}/platform/summary`)).status()).toBe(401);
 });
+
+// Safari de iPhone amplía la página al enfocar un campo con letra menor de 16 px y no vuelve a su tamaño: la app se
+// quedaba «ligeramente ampliada» tras escribir en el acceso. Chromium no hace ese zoom, pero sí mide la letra.
+const smallFields = (page: import("@playwright/test").Page) => page.evaluate(() =>
+  [...document.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea")]
+    .filter((el) => el.getBoundingClientRect().width > 0)
+    .map((el) => ({ field: el.getAttribute("aria-label") ?? el.getAttribute("type") ?? el.tagName, px: parseFloat(getComputedStyle(el).fontSize) }))
+    .filter((f) => f.px < 16));
+
+test("en móvil ningún campo de texto baja de 16 px (acceso y alta)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /iniciar sesión|entrar|acceder/i }).first().click();
+  expect(await smallFields(page), "campos del acceso").toEqual([]);
+  await page.getByRole("button", { name: "Crear una cuenta nueva" }).click();
+  await expect(page.getByLabel("Nombre")).toBeVisible();
+  expect(await smallFields(page), "campos del alta").toEqual([]);
+});

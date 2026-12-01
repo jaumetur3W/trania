@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { http, type Employee, type FinePermissions, type Schedule, type ShiftSchedule, type UserLookupOut } from "../api";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Table } from "../ui";
+import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Table, PasswordInput } from "../ui";
 import { FormBody, Loading, PageHead, dateTimeFmt, useAction } from "./common";
 
 const WEEKDAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
@@ -416,8 +416,7 @@ function EmployeeForm({
 
             {authMethod === "password" && (
               <Field label="Contraseña inicial (mín. 12 caracteres)">
-                <Input
-                  type="password"
+                <PasswordInput
                   required
                   minLength={12}
                   autoComplete="new-password"

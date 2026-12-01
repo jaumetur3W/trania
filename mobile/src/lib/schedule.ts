@@ -60,3 +60,22 @@ export function pickBadge<S extends ScheduledSession>(p: HomePick<S>): string {
   if (p.daysAway === 1) return `Mañana · ${day}`;
   return p.daysAway === 7 ? `El próximo ${day.toLowerCase()}` : `El ${day.toLowerCase()}`;
 }
+
+/** Lunes 00:00 de la semana de `now`. */
+export function startOfWeek(now: Date = new Date()): Date {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  d.setDate(d.getDate() - weekdayIndex(d));
+  return d;
+}
+
+/** Sesiones completadas en la semana en curso (lunes–domingo): contiene el `session_id` y el nombre de cada una. Misma lógica en mobile/src/lib/schedule.ts. */
+export function doneThisWeek(history: DoneWorkout[], now: Date = new Date()): Set<string> {
+  const from = startOfWeek(now).getTime();
+  const out = new Set<string>();
+  for (const w of history) {
+    if (w.status !== "completed" || new Date(w.finished_at ?? w.started_at).getTime() < from) continue;
+    if (w.session_id) out.add(w.session_id);
+    out.add(w.session_name);
+  }
+  return out;
+}

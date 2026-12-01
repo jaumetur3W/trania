@@ -24,7 +24,7 @@ function mockApi(user: unknown) {
 async function login() {
   await userEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
   await userEvent.type(screen.getByLabelText(/email/i), "a@x.com");
-  await userEvent.type(screen.getByLabelText(/contraseña/i), "secreto-secreto");
+  await userEvent.type(screen.getByLabelText("Contraseña"), "secreto-secreto");
   await userEvent.click(screen.getByRole("button", { name: /entrar/i }));
 }
 
@@ -54,7 +54,7 @@ describe("App", () => {
       .toHaveTextContent("clave-local-de-prueba");
     await userEvent.click(screen.getByRole("button", { name: /usar este acceso/i }));
     expect(screen.getByLabelText(/email/i)).toHaveValue("admin@trania.local");
-    expect(screen.getByLabelText(/contraseña/i)).toHaveValue("clave-local-de-prueba");
+    expect(screen.getByLabelText("Contraseña")).toHaveValue("clave-local-de-prueba");
   });
 
   it("permite crear gimnasio con identificador automático y equipamiento opcional", async () => {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { http, refreshTokenStore, tokenStore, type InvitationValidateOut } from "../api";
 import { LEGAL_VERSION } from "../legal/entity";
-import { Alert, Button, Card, Field, Input } from "../ui";
+import { Alert, Button, Card, Field, Input, PasswordInput } from "../ui";
 import { FormBody, Loading, useAction } from "./common";
 
 export default function ActivateAccount() {
@@ -101,8 +101,7 @@ export default function ActivateAccount() {
               </div>
 
               <Field label="Nueva contraseña (mínimo 12 caracteres)">
-                <Input
-                  type="password"
+                <PasswordInput
                   required
                   minLength={12}
                   autoComplete="new-password"
@@ -113,8 +112,7 @@ export default function ActivateAccount() {
               </Field>
 
               <Field label="Confirma tu contraseña">
-                <Input
-                  type="password"
+                <PasswordInput
                   required
                   minLength={12}
                   autoComplete="new-password"

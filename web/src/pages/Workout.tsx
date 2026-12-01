@@ -9,6 +9,7 @@ import { Loading, PageHead, useAction } from "./common";
 import { CardioSection, WarmupSection } from "./SessionExtras";
 import { RecommendationCard } from "./Progress";
 import { MUSCLE_LABEL, label } from "./labels";
+import { ExerciseHelp } from "./ExerciseHelp";
 
 const FEELING = ["Fatal", "Mal", "Normal", "Bien", "Genial"];
 
@@ -126,6 +127,12 @@ function ExerciseCard({ el, logId, onChange, onLogged }: { el: ExerciseLog; logI
         <Badge tone={done ? "success" : "info"}>{work}/{el.target_sets}</Badge>
       </div>
       <ProgressBar label={`Series de ${el.exercise_name}`} value={work} max={el.target_sets} />
+      {el.last_session && <p className="muted" style={{ margin: "var(--space-2) 0 0", fontSize: ".82rem" }}>Última vez ({new Date(`${el.last_session.on}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short" })}): <span className="num">{el.last_session.sets.map((s) => `${kg(s.weight_kg)} × ${s.reps}`).join(" · ")}</span></p>}
+      <ExerciseHelp
+        name={el.exercise_name}
+        ctx={{ role: el.role ?? null, sets: el.target_sets, reps_min: el.reps_min, reps_max: el.reps_max, rest_seconds: el.rest_seconds, rir_target: el.rir_target,
+          justification: el.justification, last: el.last_session, suggested_weight_kg: el.suggested_weight_kg, suggestion_note: el.suggestion_note }}
+      />
       {(el.best.est_1rm || el.suggestion_note) && (
         <div className="stack" style={{ gap: "var(--space-1)", margin: "var(--space-3) 0", fontSize: ".85rem" }}>
           {el.best.est_1rm && <span className="muted">Mejor 1RM estimado: <span className="num">{kg(el.best.est_1rm)}</span></span>}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   api,
@@ -11,15 +11,17 @@ import {
   type PlanSummary,
   type SportProfile,
   type WorkoutLogData,
+  type WorkoutSummary,
   type WorkoutPlan,
 } from "../api";
 import { useApi } from "../hooks";
-import { Alert, Badge, Button, Card, Field, Input, Modal, ProgressBar, SegmentedNav, Select, Skeleton, SkeletonLines, StatCard, Textarea, WorkoutCard, type SegmentItem } from "../ui";
+import { Alert, Badge, Button, Card, Field, Icon, Input, Modal, ProgressBar, SegmentedNav, Select, Skeleton, SkeletonLines, StatCard, Textarea, WorkoutCard, type SegmentItem } from "../ui";
 import { FormBody, Loading, PageHead, dateFmt, useAction } from "./common";
 import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE_LABEL, ROLE, label } from "./labels";
 import { ProgressPanel } from "./Progress";
-import { WEEKDAYS } from "../schedule";
+import { WEEKDAYS, doneThisWeek, pickBadge, pickHomeSession, weekdayIndex } from "../schedule";
 import { EditSessionModal } from "./EditSession";
+import { ExerciseHelp } from "./ExerciseHelp";
 import { CardioSection, WarmupSection } from "./SessionExtras";
 import { MemberClasses } from "./MemberViews";
 import { ExerciseCatalogView } from "./Exercises";
@@ -266,8 +268,42 @@ export function RegenerateButton({ active, busy, label, onConfirm }: { active: b
   );
 }
 
+/** Tira de la semana: un botón por día (L–D) con la sesión que toca, la de hoy resaltada y las ya hechas marcadas. */
+export function WeekStrip({ sessions, done, openId, onPick, now = new Date() }: { sessions: PlanSession[]; done: Set<string>; openId: string | null; onPick: (s: PlanSession) => void; now?: Date }) {
+  if (!sessions.some((s) => s.weekday != null)) return null;
+  const today = weekdayIndex(now);
+  return (
+    <nav className="weekstrip" aria-label="Tu semana de entrenamiento">
+      {WEEKDAYS.map((name, d) => {
+        const s = sessions.find((x) => x.weekday === d);
+        const isDone = Boolean(s && (done.has(s.id) || done.has(s.name)));
+        const cls = ["weekstrip-day", d === today && "today", s && "has", isDone && "done", s && openId === s.id && "open"].filter(Boolean).join(" ");
+        const text = `${name}${d === today ? " (hoy)" : ""}`;
+        return s ? (
+          <button key={d} type="button" className={cls} aria-label={`${text}: ${s.name}${isDone ? ", hecha" : ""}`} aria-pressed={openId === s.id} onClick={() => onPick(s)}>
+            <span className="weekstrip-name">{name.slice(0, 3)}</span>
+            <span className="weekstrip-dot"><Icon name={isDone ? "check" : "dumbbell"} size={14} /></span>
+          </button>
+        ) : (
+          <div key={d} className={cls} role="img" aria-label={`${text}: descanso`}>
+            <span className="weekstrip-name">{name.slice(0, 3)}</span>
+            <span className="weekstrip-dot rest" />
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Músculos principales de una sesión, de más a menos ejercicios («Pecho, Tríceps»). */
+function sessionMuscles(s: PlanSession): string {
+  const count: Record<string, number> = {};
+  s.exercises.forEach((e) => { count[e.primary_muscle] = (count[e.primary_muscle] ?? 0) + 1; });
+  return Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => label(MUSCLE_LABEL, m)).join(", ");
+}
+
 /** Rutina completa con las sesiones, series y justificación de las decisiones. */
-export function PlanView({ plan, onStart, onChanged, own }: { plan: WorkoutPlan; onStart?: (s: PlanSession) => void; onChanged?: () => void; own?: boolean }) {
+export function PlanView({ plan, onStart, onChanged, highlight, own, done }: { plan: WorkoutPlan; onStart?: (s: PlanSession) => void; onChanged?: () => void; highlight?: { id: string; label: string }; own?: boolean; done?: Set<string> }) {
   const [showMesocycle, setShowMesocycle] = useState(false);
   const moving = useAction();
   const canMove = Boolean(onChanged) && plan.status === "active" && plan.sessions.length > 1;
@@ -281,6 +317,13 @@ export function PlanView({ plan, onStart, onChanged, own }: { plan: WorkoutPlan;
   // El lápiz de cada sesión abre el editor: día de la semana, ejercicios, series y repeticiones.
   const [editing, setEditing] = useState<PlanSession | null>(null);
   const canEdit = Boolean(onChanged) && plan.status === "active";
+  // Solo una sesión abierta a la vez (la de hoy, o la primera): el resto queda plegado con su resumen
+  const [openId, setOpenId] = useState<string | null>(highlight?.id ?? plan.sessions[0]?.id ?? null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const pickDay = (s: PlanSession) => {
+    setOpenId(s.id);
+    requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-session="${s.id}"]`)?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
+  };
   return (
     <div className="stack">
       <div className="row between" style={{ flexWrap: "wrap", gap: "var(--space-2)" }}>
@@ -299,10 +342,17 @@ export function PlanView({ plan, onStart, onChanged, own }: { plan: WorkoutPlan;
         </div>
       </div>
       {moving.error && <Alert tone="danger">{moving.error}</Alert>}
-      <div className="grid two">
-        {plan.sessions.map((s, i) => (
-          <Card key={s.id} title={<>Día {s.day_index} · {s.name}</>} action={
+      <WeekStrip sessions={plan.sessions} done={done ?? new Set()} openId={openId} onPick={pickDay} />
+      <div className="grid two session-list" ref={listRef}>
+        {plan.sessions.map((s, i) => {
+          const open = openId === s.id;
+          const isDone = Boolean(done && (done.has(s.id) || done.has(s.name)));
+          return (
+          <div key={s.id} data-session={s.id} className={`session-item${open ? " open" : ""}`}>
+          <Card title={<>Día {s.day_index} · {s.name}</>} action={
             <div className="row" style={{ gap: "var(--space-1)", alignItems: "center", flexWrap: "nowrap" }}>
+              {highlight?.id === s.id && <Badge tone="primary">{highlight.label}</Badge>}
+              {isDone && <Badge tone="success">Hecha</Badge>}
               {s.weekday != null && <Badge tone="info">{WEEKDAYS[s.weekday]}</Badge>}
               <span className="muted num">{s.est_minutes} min{s.cardio ? ` + ${s.cardio.minutes} cardio` : ""}</span>
               {canMove && <>
@@ -310,18 +360,31 @@ export function PlanView({ plan, onStart, onChanged, own }: { plan: WorkoutPlan;
                 <Button variant="ghost" size="sm" icon="arrow-down" disabled={moving.busy || i === plan.sessions.length - 1} aria-label={`Bajar ${s.name} un día`} onClick={() => move(i, 1)} />
               </>}
               {canEdit && <Button variant="ghost" size="sm" icon="edit" aria-label={`Editar ${s.name} (día ${s.day_index})`} title="Editar ejercicios, series y día" onClick={() => setEditing(s)} />}
+              <button type="button" className="session-toggle" aria-expanded={open} aria-label={`${open ? "Ocultar" : "Mostrar"} los ejercicios de ${s.name}`} onClick={() => setOpenId(open ? null : s.id)}><Icon name="chevron-down" size={18} /></button>
             </div>}>
-            {onStart && plan.status === "active" && <Button style={{ marginBottom: "var(--space-3)" }} onClick={() => onStart(s)}>Empezar sesión</Button>}
+            {!open && (
+              <button type="button" className="session-summary" onClick={() => setOpenId(s.id)} aria-label={`Ver los ${s.exercises.length} ejercicios de ${s.name}`}>
+                <span><b className="num">{s.exercises.length}</b> ejercicios{sessionMuscles(s) ? ` · ${sessionMuscles(s)}` : ""}</span>
+                <span className="muted">Ver</span>
+              </button>
+            )}
+            {onStart && plan.status === "active" && <Button style={{ marginBottom: open ? "var(--space-3)" : 0 }} variant={open ? "primary" : "secondary"} onClick={() => onStart(s)}>Empezar sesión</Button>}
+            {open && <>
             <WarmupSection items={s.warmup} />
             <ol style={{ margin: 0, paddingLeft: "1.1rem", display: "grid", gap: "var(--space-3)" }}>
               {s.exercises.map((e) => (
                 <li key={e.id}>
                   <div className="exercise-line"><strong>{e.exercise_name}</strong><span className="exercise-tag"><Badge tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>{ROLE[e.role]}</Badge></span></div>
                   <div className="muted" style={{ fontSize: ".85rem" }}><span className="num" style={{ color: "var(--color-text-primary)" }}>{e.sets} × {e.reps_min === e.reps_max ? e.reps_min : `${e.reps_min}–${e.reps_max}`}</span> · descanso {e.rest_seconds}s · RIR {e.rir_target}</div>
+                  <ExerciseHelp collapsible name={e.exercise_name} topics={["why", "reps", "rir", "rest"]}
+                    ctx={{ role: e.role, sets: e.sets, reps_min: e.reps_min, reps_max: e.reps_max, rest_seconds: e.rest_seconds, rir_target: e.rir_target, justification: e.justification, goal: plan.goal }} />
                 </li>))}
             </ol>
             <CardioSection cardio={s.cardio} />
-          </Card>))}
+            </>}
+          </Card>
+          </div>);
+        })}
       </div>
       <Card title="Series semanales por músculo">
         <div className="stack" style={{ gap: "var(--space-3)" }}>{Object.entries(plan.weekly_sets).map(([m, v]) => (
@@ -406,7 +469,11 @@ export function MyTraining() {
   const nav = useNavigate();
   const current = useApi<WorkoutLogData | null>("/me/workouts/current");
   const plan = t.full.data;
-  const next = plan?.sessions[0];
+  // Igual que en Inicio: la sesión que toca HOY según los días enlazados (o la siguiente si ya has entrenado), no la primera
+  const history = useApi<WorkoutSummary[]>(plan ? "/me/workouts" : null);
+  const pick = plan ? pickHomeSession(plan.sessions, history.data ?? []) : null;
+  // Pendiente hasta que llegue el historial (o falle): con `loading` habría un parpadeo tarjeta → esqueleto → tarjeta
+  const pickPending = Boolean(plan) && !history.data && !history.error;
   const startAct = useAction();
   const start = async (s: PlanSession) => {
     let id: string | null = null;
@@ -464,7 +531,27 @@ export function MyTraining() {
               {current.data && <Alert tone="info">Tienes una sesión en curso: <strong>{current.data.session_name}</strong>. <Button size="sm" onClick={() => nav(`/training/session/${current.data!.id}`)}>Continuar</Button></Alert>}
               {startAct.error && <Alert tone="danger">{startAct.error}</Alert>}
               <AutoregulationCard />
-              {next && <WorkoutCard title={next.name} exercises={next.exercises.length} minutes={next.est_minutes} action={<Button size="lg" onClick={() => start(next)}>Empezar sesión</Button>} />}
+              {pickPending && <Card className="workout"><Skeleton width="55%" height={22} /><Skeleton width="35%" height={14} style={{ marginTop: 8 }} /></Card>}
+              {!pickPending && pick && (
+                <WorkoutCard
+                  title={pick.session.name}
+                  badge={pickBadge(pick) || (pick.mode === "today" ? "Hoy" : "Siguiente")}
+                  badgeTone={pick.mode === "today" ? "primary" : "neutral"}
+                  exercises={pick.session.exercises.length}
+                  minutes={pick.session.est_minutes}
+                  preview={pick.session.exercises.map((e) => e.exercise_name)}
+                  note={pick.mode === "next" ? (pick.restDay ? "Hoy no tienes sesión programada." : "Hoy ya has entrenado. ¡Buen trabajo!") : undefined}
+                  action={<Button size="lg" variant={pick.mode === "today" ? "primary" : "secondary"} onClick={() => start(pick.session)}>Empezar sesión</Button>}
+                />
+              )}
+              {t.profile.data && (
+                <div className="train-profile" aria-label="Tu perfil deportivo">
+                  <Badge tone="primary">{GOALS[t.profile.data.goal] ?? t.profile.data.goal}</Badge>
+                  <Badge tone="info">{LEVELS[t.profile.data.experience_level] ?? t.profile.data.experience_level}</Badge>
+                  <Badge tone="neutral">{`${t.profile.data.days_per_week} d/sem · ${t.profile.data.session_minutes} min`}</Badge>
+                  {t.profile.data.limitations.length > 0 && <Badge tone="warning">{`${t.profile.data.limitations.length} limitación${t.profile.data.limitations.length > 1 ? "es" : ""}`}</Badge>}
+                </div>
+              )}
               <div className="row">
                 <RegenerateButton active={Boolean(t.active)} busy={t.act.busy} onConfirm={t.generate} label={t.active ? "Regenerar mi rutina" : "Generar mi rutina"} />
                 <Button variant="secondary" icon="edit" onClick={() => setEditing(true)}>Editar perfil deportivo</Button>
@@ -479,7 +566,7 @@ export function MyTraining() {
                   ))}
                 </div>
               ) : plan ? (
-                <PlanView own plan={plan} onStart={start} onChanged={t.full.reload} />
+                <PlanView own plan={plan} onStart={start} onChanged={t.full.reload} done={doneThisWeek(history.data ?? [])} highlight={pick ? { id: pick.session.id, label: pick.mode === "today" ? "Hoy toca" : "Siguiente" } : undefined} />
               ) : (
                 <Alert tone="info">Aún no tienes rutina. Genera la primera con el botón de arriba.</Alert>
               )}

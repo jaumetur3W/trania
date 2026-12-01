@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from trania_engines import progression as pg
+from trania_engines.catalog import prettify
 
 from app.models import (
     Exercise,
@@ -155,6 +156,23 @@ def history_for(db: Session, member_id, exercise_id, before_log: uuid.UUID | Non
     return out
 
 
+def last_performance(db: Session, member_id, exercise_id, before_log: uuid.UUID | None = None) -> tuple[date, list[SetLog]] | None:
+    """Lo último que hizo el socio en este ejercicio (series de trabajo), para recordarle peso y repeticiones.
+
+    A diferencia del historial para progresión (`history_for`, solo sesiones completadas), aquí cuenta también una sesión
+    abandonada o dejada sin cerrar: si registró series y no pulsó «Terminar», la próxima vez debe acordarse igualmente."""
+    q = (select(WorkoutLog, ExerciseLog).join(ExerciseLog, ExerciseLog.workout_log_id == WorkoutLog.id)
+         .where(WorkoutLog.member_id == member_id, ExerciseLog.exercise_id == exercise_id))
+    if before_log:
+        q = q.where(WorkoutLog.id != before_log)
+    for wl, el in db.execute(q.order_by(WorkoutLog.started_at.desc()).limit(10)).all():
+        sets = [s for s in db.scalars(select(SetLog).where(SetLog.exercise_log_id == el.id).order_by(SetLog.set_number))
+                if not s.is_warmup]
+        if sets:
+            return (wl.finished_at or wl.started_at).date(), sets
+    return None
+
+
 def _suggestion(db: Session, member_id, exercise_id, last_top: float | None, last_on: date | None) -> tuple[float | None, str | None]:
     """Carga sugerida para hoy: la última usada, salvo que se haya ACEPTADO una recomendación posterior."""
     rec = db.scalar(select(Recommendation).where(
@@ -168,20 +186,22 @@ def _suggestion(db: Session, member_id, exercise_id, last_top: float | None, las
 def exercise_log_out(db: Session, log: WorkoutLog, el: ExerciseLog, ops: OperationalEquipment | None = None) -> ExerciseLogOut:
     ex = db.get(Exercise, el.exercise_id)
     sets = list(db.scalars(select(SetLog).where(SetLog.exercise_log_id == el.id).order_by(SetLog.set_number)))
-    hist = history_for(db, log.member_id, el.exercise_id, before_log=log.id, limit=1)
+    perf = last_performance(db, log.member_id, el.exercise_id, before_log=log.id)
     last = None
     last_top = None
-    if hist:
-        on, _, past, _ = hist[-1]
-        last = LastSession(on=on, sets=[PastSet(reps=s.reps, weight_kg=float(s.weight_kg), rir=s.rir) for s in past if not s.is_warmup])
-        last_top = max((float(s.weight_kg) for s in past if not s.is_warmup), default=None)
-    sug, note = _suggestion(db, log.member_id, el.exercise_id, last_top, hist[-1][0] if hist else None)
+    if perf:
+        on, past = perf
+        last = LastSession(on=on, sets=[PastSet(reps=s.reps, weight_kg=float(s.weight_kg), rir=s.rir) for s in past])
+        last_top = max((float(s.weight_kg) for s in past), default=None)
+    sug, note = _suggestion(db, log.member_id, el.exercise_id, last_top, perf[0] if perf else None)
+    planned = db.get(WorkoutExercise, el.workout_exercise_id) if el.workout_exercise_id else None
     return ExerciseLogOut(
         id=el.id, exercise_id=el.exercise_id, exercise_name=ex.name, primary_muscle=ex.primary_muscle,
         substituted_for_exercise_id=el.substituted_for_exercise_id, position=el.position, target_sets=el.target_sets,
         reps_min=el.reps_min, reps_max=el.reps_max, rest_seconds=el.rest_seconds, rir_target=el.rir_target,
         sets=[set_out(s) for s in sets], last_session=last, best=_best(db, log.member_id, el.exercise_id),
         suggested_weight_kg=sug, suggestion_note=note,
+        role=planned.role if planned else None, justification=prettify(planned.justification) if planned and planned.justification else None,
         equipment_issue=[t for t in ex.equipment if ops and t in ops.blocked])
 
 

@@ -1,0 +1,154 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e5]: TranIA
+    - navigation "Acceso" [ref=e6]:
+      - button "Iniciar sesión" [ref=e7] [cursor=pointer]
+      - button "Crear mi cuenta" [ref=e8] [cursor=pointer]
+  - main [ref=e9]:
+    - region "Un plan de entrenamiento que te explica cada decisión" [ref=e10]:
+      - generic [ref=e11]:
+        - heading "Un plan de entrenamiento que te explica cada decisión" [level=1] [ref=e12]
+        - paragraph [ref=e13]: TranIA arma tu rutina con reglas claras, te propone subir peso cuando llegas al objetivo y ajusta la carga a cómo te recuperas. Con gimnasio o sin él.
+        - generic [ref=e14]:
+          - button "Crear mi cuenta" [ref=e15] [cursor=pointer]
+          - button "Ya tengo cuenta" [ref=e16] [cursor=pointer]
+        - paragraph [ref=e17]: No hace falta tarjeta para crearla.
+      - region "Demostración interactiva de la tabla de series" [ref=e18]:
+        - generic [ref=e19]:
+          - generic [ref=e20]:
+            - heading "Press de banca con barra" [level=3] [ref=e21]
+            - paragraph [ref=e22]: 3 series de 6 a 10 · RIR 2
+          - generic [ref=e23]: Principal
+        - group "Series" [ref=e24]:
+          - generic [aria-hidden] [ref=e25]:
+            - generic [ref=e26]: "#"
+            - generic [ref=e27]: Anterior
+            - generic [ref=e28]: Kg
+            - generic [ref=e29]: Reps
+            - generic [ref=e30]: RIR
+          - group "serie 1 pendiente" [ref=e31]:
+            - generic [ref=e32]: "1"
+            - generic [ref=e33]: 40 × 10
+            - generic [ref=e34]: 42,5
+            - generic [ref=e35]: "10"
+            - generic [ref=e36]: "2"
+            - button "Registrar serie 1" [ref=e37] [cursor=pointer]
+          - group "serie 2 pendiente" [ref=e40]:
+            - generic [ref=e41]: "2"
+            - generic [ref=e42]: 40 × 9
+            - generic [ref=e43]: 42,5
+            - generic [ref=e44]: "9"
+            - generic [ref=e45]: "2"
+            - button "Registrar serie 2" [ref=e46] [cursor=pointer]
+          - group "serie 3 pendiente" [ref=e49]:
+            - generic [ref=e50]: "3"
+            - generic [ref=e51]: 40 × 8
+            - generic [ref=e52]: 42,5
+            - generic [ref=e53]: "8"
+            - generic [ref=e54]: "2"
+            - button "Registrar serie 3" [ref=e55] [cursor=pointer]
+        - generic [ref=e58]: Toca ✓ para registrar la primera serie.
+    - region "Entrenar con criterio, no a ciegas" [ref=e60]:
+      - heading "Entrenar con criterio, no a ciegas" [level=2] [ref=e61]
+      - article [ref=e62]:
+        - generic [ref=e63]:
+          - heading "Cada decisión tiene su motivo" [level=3] [ref=e64]
+          - paragraph [ref=e65]: "Tu rutina no sale de una caja negra. Ves por qué hay cada ejercicio, cuántas series y cuánto descanso, y puedes cambiarlo a tu gusto: quitar, añadir, reordenar o mover un día."
+        - figure "Ejemplo de «Por qué esta rutina»" [ref=e66]:
+          - list [ref=e67]:
+            - listitem [ref=e68]:
+              - generic [ref=e71]: "Estructura semanal: torso y pierna, elegida para 4 días y nivel intermedio."
+            - listitem [ref=e72]:
+              - generic [ref=e75]: "Press de banca: 3 series de 6 a 10 y 150 s de descanso, porque es un básico pesado."
+            - listitem [ref=e76]:
+              - generic [ref=e79]: "Sin sentadilla con barra: marcaste una molestia en la rodilla."
+            - listitem [ref=e80]:
+              - generic [ref=e83]: "Volumen de pecho: 12 series a la semana, dentro del objetivo de 10 a 16."
+      - article [ref=e85]:
+        - generic [ref=e86]:
+          - heading "Sube el peso cuando toca" [level=3] [ref=e87]
+          - paragraph [ref=e88]: "Cuando llegas al tope de repeticiones con margen, TranIA te sugiere cuántos kilos más. Tú decides: nada cambia sin que lo aceptes."
+        - figure "Ejemplo de evolución de la carga en el press de banca" [ref=e89]:
+          - img "La carga sube de 37,5 a 45 kilos en siete semanas" [ref=e90]:
+            - generic [ref=e99]: 45 kg
+            - generic [ref=e100]: 7 semanas atrás
+            - generic [ref=e101]: Hoy
+          - generic [ref=e102]: Carga máxima semanal en el press de banca (ejemplo)
+      - article [ref=e103]:
+        - generic [ref=e104]:
+          - heading "Se adapta a cómo te recuperas" [level=3] [ref=e105]
+          - paragraph [ref=e106]: Cuéntale cómo has dormido y qué agujetas tienes, o conecta Apple Salud y Health Connect. Si vienes cansado, baja el volumen; si vienes fresco, te deja apretar.
+        - figure "Ejemplo de puntuación de recuperación" [ref=e107]:
+          - img "Recuperación 78 de 100" [ref=e108]:
+            - generic [ref=e111]: "78"
+            - generic [ref=e112]: de 100
+          - generic [ref=e113]:
+            - generic [ref=e114]:
+              - term [ref=e115]: Sueño
+              - definition [ref=e116]: 7,5 h
+            - generic [ref=e117]:
+              - term [ref=e118]: Agujetas
+              - definition [ref=e119]: 2 de 5
+            - generic [ref=e120]:
+              - term [ref=e121]: Estrés
+              - definition [ref=e122]: 2 de 5
+            - generic [ref=e123]:
+              - term [ref=e124]: Hoy
+              - definition [ref=e125]: "Buena recuperación: mantén las cargas del plan."
+          - generic [ref=e126]: Ejemplo de tu recuperación diaria
+    - region "Con gimnasio o sin él" [ref=e127]:
+      - heading "Con gimnasio o sin él" [level=2] [ref=e128]
+      - generic [ref=e129]:
+        - generic [ref=e130]:
+          - heading "Entrenas por tu cuenta" [level=3] [ref=e131]
+          - paragraph [ref=e132]: "Rutinas, registro de series, progreso y recuperación en el móvil. Tus datos son privados: ningún gimnasio los ve. Si algún día te apuntas a uno, te llevas tu historial."
+          - button "Empezar a entrenar" [ref=e133] [cursor=pointer]
+        - generic [ref=e134]:
+          - heading "Tienes un gimnasio" [level=3] [ref=e135]
+          - paragraph [ref=e136]: Socios, membresías, clases, acceso con QR y cobros online en un solo panel. Tus socios entrenan con la app y tus entrenadores ven a sus clientes.
+          - button "Ver el panel por dentro" [ref=e137] [cursor=pointer]
+    - region "Empieza en tres pasos" [ref=e138]:
+      - heading "Empieza en tres pasos" [level=2] [ref=e139]
+      - list [ref=e140]:
+        - listitem [ref=e141]:
+          - generic [aria-hidden] [ref=e142]: "1"
+          - generic [ref=e143]:
+            - heading "Crea tu cuenta" [level=3] [ref=e144]
+            - paragraph [ref=e145]: Solo con tu email y una contraseña.
+        - listitem [ref=e146]:
+          - generic [aria-hidden] [ref=e147]: "2"
+          - generic [ref=e148]:
+            - heading "Cuéntanos tu objetivo y tu material" [level=3] [ref=e149]
+            - paragraph [ref=e150]: Hipertrofia, fuerza, pérdida de grasa… y las máquinas que tienes a mano.
+        - listitem [ref=e151]:
+          - generic [aria-hidden] [ref=e152]: "3"
+          - generic [ref=e153]:
+            - heading "Entrena y registra tus series" [level=3] [ref=e154]
+            - paragraph [ref=e155]: Cada serie con un toque. TranIA se encarga del resto.
+    - region "Preguntas frecuentes" [ref=e156]:
+      - heading "Preguntas frecuentes" [level=2] [ref=e157]
+      - generic [ref=e158]:
+        - group [ref=e159]:
+          - generic "¿Necesito apuntarme a un gimnasio? +" [ref=e160] [cursor=pointer]
+        - group [ref=e161]:
+          - generic "¿Usa inteligencia artificial? +" [ref=e162] [cursor=pointer]
+        - group [ref=e163]:
+          - generic "¿Qué pasa con mis datos de salud? +" [ref=e164] [cursor=pointer]
+        - group [ref=e165]:
+          - generic "¿Sustituye a un entrenador o a un médico? +" [ref=e166] [cursor=pointer]
+        - group [ref=e167]:
+          - generic "¿Puedo borrar mi cuenta? +" [ref=e168] [cursor=pointer]
+    - region "Tu próximo entrenamiento, con un plan que puedes entender" [ref=e169]:
+      - heading "Tu próximo entrenamiento, con un plan que puedes entender" [level=2] [ref=e170]
+      - generic [ref=e171]:
+        - button "Crear mi cuenta" [ref=e172] [cursor=pointer]
+        - button "Ya tengo cuenta" [ref=e173] [cursor=pointer]
+  - contentinfo [ref=e174]:
+    - generic [ref=e175]: TranIA
+    - navigation "Información legal" [ref=e176]:
+      - link "Términos y condiciones" [ref=e177] [cursor=pointer]:
+        - /url: /trania/terminos
+      - link "Política de privacidad" [ref=e178] [cursor=pointer]:
+        - /url: /trania/privacidad
+      - link "Seguridad y tratamiento de datos" [ref=e179] [cursor=pointer]:
+        - /url: /trania/seguridad-datos
