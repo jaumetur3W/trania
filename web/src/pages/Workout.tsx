@@ -10,6 +10,7 @@ import { CardioSection, WarmupSection } from "./SessionExtras";
 import { RecommendationCard } from "./Progress";
 import { MUSCLE_LABEL, label } from "./labels";
 import { ExerciseHelp } from "./ExerciseHelp";
+import { ExerciseThumb } from "../figures/ExerciseThumb";
 
 const FEELING = ["Fatal", "Mal", "Normal", "Bien", "Genial"];
 
@@ -123,7 +124,7 @@ function ExerciseCard({ el, index, logId, onChange, onLogged }: { el: ExerciseLo
   return (
     <Card className={`exercise-card${done ? " done" : ""}`}>
       <div className="ex-head">
-        <span className="ex-index" aria-hidden="true">{done ? <Icon name="check" size={16} /> : index}</span>
+        <ExerciseThumb id={el.exercise_id} muscle={el.primary_muscle} done={done} fallback={<span className="ex-index" aria-hidden="true">{done ? <Icon name="check" size={16} /> : index}</span>} />
         <div className="ex-title">
           <h2>{el.exercise_name}</h2>
           <div className="ex-meta">

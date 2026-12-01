@@ -1,3 +1,4 @@
+import { ExerciseFigure } from "../figures/ExerciseFigure";
 import { useState } from "react";
 import { http, type Exercise } from "../api";
 import { useAuth } from "../auth";
@@ -10,6 +11,7 @@ function Detail({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
   const alts = useApi<Exercise[]>(`/exercises/${ex.id}/alternatives`);
   return (
     <Modal title={ex.name} onClose={onClose}>
+      <div className="fig-hero"><ExerciseFigure slug={ex.slug} pattern={ex.movement_pattern} muscle={ex.primary_muscle} label={`Cómo se hace: ${ex.name}`} /></div>
       <div className="row"><Badge tone="primary">{label(MUSCLE_LABEL, ex.primary_muscle)}</Badge><Badge tone="info">{ex.exercise_type === "compound" ? "Compuesto" : "Aislamiento"}</Badge><Badge>{DIFFICULTY[ex.difficulty]}</Badge></div>
       {ex.description && <p>{ex.description}</p>}
       <div className="grid two" style={{ gap: "var(--space-3)" }}>
@@ -68,6 +70,7 @@ export function ExerciseCatalogView({ showHeader = false }: { showHeader?: boole
         </div>
         {error && <div style={{ padding: "0 var(--space-4) var(--space-3)" }}><Alert tone="danger">{error}</Alert></div>}
         <Table loading={loading && !data} skeletonRows={6} rows={data ?? []} rowKey={(e) => e.id} empty="Sin ejercicios con esos filtros" columns={[
+          { header: "", cell: (e) => <div className="fig-tile sm"><ExerciseFigure slug={e.slug} pattern={e.movement_pattern} muscle={e.primary_muscle} label="" /></div> },
           { header: "Ejercicio", cell: (e) => <button className="btn ghost sm" onClick={() => setOpen(e)}><strong>{e.name}</strong></button> },
           { header: "Músculo", cell: (e) => label(MUSCLE_LABEL, e.primary_muscle) },
           { header: "Material", cell: (e) => e.equipment.map((x) => label(EQUIPMENT, x)).join(" · ") },
@@ -99,6 +102,7 @@ export default function Exercises() {
         </div>
         {error && <div style={{ padding: "0 var(--space-4) var(--space-3)" }}><Alert tone="danger">{error}</Alert></div>}
         <Table loading={loading && !data} skeletonRows={6} rows={data ?? []} rowKey={(e) => e.id} empty="Sin ejercicios con esos filtros" columns={[
+          { header: "", cell: (e) => <div className="fig-tile sm"><ExerciseFigure slug={e.slug} pattern={e.movement_pattern} muscle={e.primary_muscle} label="" /></div> },
           { header: "Ejercicio", cell: (e) => <button className="btn ghost sm" onClick={() => setOpen(e)}><strong>{e.name}</strong></button> },
           { header: "Músculo", cell: (e) => label(MUSCLE_LABEL, e.primary_muscle) },
           { header: "Material", cell: (e) => e.equipment.map((x) => label(EQUIPMENT, x)).join(" · ") },
