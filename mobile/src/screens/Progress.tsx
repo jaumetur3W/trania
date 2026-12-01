@@ -6,9 +6,11 @@ import {
   Badge,
   Button,
   Card,
+  Chip,
   Empty,
   Field,
   Heading,
+  Icon,
   Input,
   Loading,
   Muted,
@@ -22,7 +24,7 @@ import { useAction, useLoad } from "../lib/useLoad";
 import { dateFmt } from "../lib/format";
 import { useBrand } from "../brand";
 import { color, radius, space } from "../theme/tokens";
-import { fontFamily } from "../theme/typography";
+import { alpha, fontFamily } from "../theme/typography";
 import { AutoregulationCard, RecoveryCard, RecoveryModal } from "./RecoveryModal";
 import { MuscleHeatmap } from "./MuscleHeatmap";
 import type { ExerciseAnalysis, Measurement, RecordRow } from "../api";
@@ -194,11 +196,14 @@ export function ProgressScreen() {
                     accessible
                     accessibilityLabel={`${r.exercise_name}, ${REC_KIND[r.kind] ?? r.kind}, ${r.value} kg, logrado el ${dateFmt(r.achieved_at)}`}
                   >
+                    <View style={[s.recordIcon, { backgroundColor: alpha(colors.primary, 0.14) }]}>
+                      <Icon name="award" size={18} tint={colors.primary} />
+                    </View>
                     <View style={{ flex: 1 }}>
                       <Text style={[s.recordName, { color: colors.text }]}>{r.exercise_name}</Text>
                       <Muted>{REC_KIND[r.kind] ?? r.kind} · {dateFmt(r.achieved_at)}</Muted>
                     </View>
-                    <View style={s.recordBadge}>
+                    <View style={[s.recordBadge, { backgroundColor: alpha(colors.primary, 0.12) }]}>
                       <Text style={[s.recordValue, { color: colors.primary }]}>
                         {r.kind === "max_reps" ? `${r.value} reps` : `${r.value} kg`}
                       </Text>
@@ -213,11 +218,11 @@ export function ProgressScreen() {
             {records.data && records.data.length > 0 ? (
               <View style={{ gap: space[2] }}>
                 <Muted>Elige un ejercicio para ver su tendencia de 1RM (Epley) y los motivos del motor.</Muted>
-                {Array.from(new Map(records.data.map((r) => [r.exercise_id, r.exercise_name])).entries()).slice(0, 8).map(([id, name]) => (
-                  <Button key={id} size="sm" variant="secondary" icon="trending-up" busy={analysisAct.busy} onPress={() => analyze(id)}>
-                    {`Analizar ${name}`}
-                  </Button>
-                ))}
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space[4] }} contentContainerStyle={{ gap: space[2], paddingHorizontal: space[4] }}>
+                  {Array.from(new Map(records.data.map((r) => [r.exercise_id, r.exercise_name])).entries()).slice(0, 8).map(([id, name]) => (
+                    <Chip key={id} label={`Analizar ${name}`} selected={analysis?.exercise_id === id} onPress={() => analyze(id)} />
+                  ))}
+                </ScrollView>
                 {analysisAct.error ? <Alert tone="danger">{analysisAct.error}</Alert> : null}
                 {analysis ? (
                   <View style={{ gap: space[1], marginTop: space[2] }}>
@@ -289,41 +294,23 @@ export function ProgressScreen() {
           {showMeasureForm && (
             <Card title="Nuevas medidas">
               <View style={{ gap: space[3] }}>
-                <Input
-                  label="Peso corporal (kg)"
-                  keyboardType="decimal-pad"
-                  value={weight}
-                  onChangeText={setWeight}
-                  placeholder="ej. 75.5"
-                />
-                <Input
-                  label="% Graso (opcional)"
-                  keyboardType="decimal-pad"
-                  value={fat}
-                  onChangeText={setFat}
-                  placeholder="ej. 15.0"
-                />
-                <Input
-                  label="Cintura (cm, opcional)"
-                  keyboardType="decimal-pad"
-                  value={waist}
-                  onChangeText={setWaist}
-                  placeholder="ej. 82.0"
-                />
-                <Input
-                  label="Cadera (cm, opcional)"
-                  keyboardType="decimal-pad"
-                  value={hip}
-                  onChangeText={setHip}
-                  placeholder="ej. 98.0"
-                />
-                <Input
-                  label="Cuello (cm, opcional)"
-                  keyboardType="decimal-pad"
-                  value={neck}
-                  onChangeText={setNeck}
-                  placeholder="ej. 38.0"
-                />
+                <View style={s.pair}>
+                  <View style={{ flex: 1 }}>
+                    <Input label="Peso corporal (kg)" keyboardType="decimal-pad" value={weight} onChangeText={setWeight} placeholder="ej. 75.5" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Input label="% Graso (opcional)" keyboardType="decimal-pad" value={fat} onChangeText={setFat} placeholder="ej. 15.0" />
+                  </View>
+                </View>
+                <View style={s.pair}>
+                  <View style={{ flex: 1 }}>
+                    <Input label="Cintura (cm, opcional)" keyboardType="decimal-pad" value={waist} onChangeText={setWaist} placeholder="ej. 82.0" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Input label="Cadera (cm, opcional)" keyboardType="decimal-pad" value={hip} onChangeText={setHip} placeholder="ej. 98.0" />
+                  </View>
+                </View>
+                <Input label="Cuello (cm, opcional)" keyboardType="decimal-pad" value={neck} onChangeText={setNeck} placeholder="ej. 38.0" />
                 {saveAct.error ? <Alert tone="danger">{saveAct.error}</Alert> : null}
                 <Button size="lg" busy={saveAct.busy} onPress={saveMeasurement}>
                   Guardar medidas
@@ -435,6 +422,7 @@ const s = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
   },
+  recordIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", marginRight: space[3] },
   recordRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -477,6 +465,7 @@ const s = StyleSheet.create({
     fontSize: 17,
     fontWeight: "700",
   },
+  pair: { flexDirection: "row", gap: space[3] },
   bulletRow: {
     flexDirection: "row",
     gap: space[2],

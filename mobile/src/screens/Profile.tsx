@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import {
@@ -8,9 +8,11 @@ import {
   Button,
   Card,
   Heading,
+  Icon,
   Loading,
   Muted,
   SegmentedNav,
+  type IconName,
   StatCard,
   type SegmentItem,
 } from "../ui";
@@ -21,7 +23,8 @@ import { dateFmt, initials } from "../lib/format";
 import { GOALS, JOINTS, LEVELS, label } from "../lib/labels";
 import { PrivacyCard } from "./PrivacyCard";
 import { useBrand } from "../brand";
-import { color, space } from "../theme/tokens";
+import { color, radius, space } from "../theme/tokens";
+import { alpha } from "../theme/typography";
 import { SubscriptionsView } from "./Subscriptions";
 import { HealthSyncCard } from "./HealthSync";
 
@@ -124,11 +127,20 @@ export function ProfileScreen() {
       {/* 1. MI CUENTA Y DATOS PERSONALES */}
       {subTab === "account" && (
         <View style={{ gap: space[4] }}>
-          <Card>
+          <Card variant="hero">
             <View style={{ alignItems: "center", gap: space[3] }}>
-              <Avatar uri={picked ?? photo.data} text={initials(user.first_name, user.last_name)} size={96} />
-              <Heading level={2}>{user.first_name} {user.last_name}</Heading>
-              <Muted>{user.email}</Muted>
+              <Pressable onPress={() => void choose()} accessibilityRole="imagebutton" accessibilityLabel="Cambiar foto de perfil desde la foto" disabled={up.busy}>
+                <View style={{ padding: 3, borderRadius: 999, borderWidth: 2, borderColor: colors.primary }}>
+                  <Avatar uri={picked ?? photo.data} text={initials(user.first_name, user.last_name)} size={96} />
+                </View>
+                <View style={{ position: "absolute", right: 0, bottom: 2, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.button, borderWidth: 2, borderColor: colors.background, alignItems: "center", justifyContent: "center" }}>
+                  <Icon name="camera" size={15} tint={colors.buttonText} />
+                </View>
+              </Pressable>
+              <View style={{ alignItems: "center", gap: 2 }}>
+                <Heading level={2}>{user.first_name} {user.last_name}</Heading>
+                <Muted>{user.email}</Muted>
+              </View>
             </View>
             <Button variant="secondary" icon="camera" busy={up.busy} onPress={() => void choose()}>
               {photo.data || picked ? "Cambiar foto de perfil" : "Añadir foto"}
@@ -140,10 +152,10 @@ export function ProfileScreen() {
 
           <Card title={user.account_type === "personal" ? "Datos personales" : "Datos personales y membresía"}>
             {member.error ? <Alert tone="danger">{member.error}</Alert> : null}
-            <Row k="Estado" v={m ? (m.status === "active" ? "Activo" : m.status) : "—"} highlightColor={colors.text} />
-            <Row k="Socio desde" v={m ? dateFmt(m.joined_at) : "—"} highlightColor={colors.text} />
-            <Row k="Teléfono" v={m?.phone ?? "No indicado"} highlightColor={colors.text} />
-            <Row k="Rol en la plataforma" v={user.account_type === "personal" ? "Entrenamiento personal" : "Socio"} highlightColor={colors.text} />
+            <Row icon="check-circle" k="Estado" v={m ? (m.status === "active" ? "Activo" : m.status) : "—"} highlightColor={colors.text} />
+            <Row icon="calendar" k="Socio desde" v={m ? dateFmt(m.joined_at) : "—"} highlightColor={colors.text} />
+            <Row icon="phone" k="Teléfono" v={m?.phone ?? "No indicado"} highlightColor={colors.text} />
+            <Row icon="users" k="Rol en la plataforma" v={user.account_type === "personal" ? "Entrenamiento personal" : "Socio"} highlightColor={colors.text} />
           </Card>
 
           <PrivacyCard />
@@ -192,9 +204,14 @@ export function ProfileScreen() {
   );
 }
 
-const Row = ({ k, v, highlightColor }: { k: string; v: string; highlightColor?: string }) => (
-  <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[3], minHeight: 32 }} accessible accessibilityLabel={`${k}: ${v}`}>
-    <Muted>{k}</Muted>
-    <Muted style={{ color: highlightColor ?? color["text-primary"] }}>{v}</Muted>
+const Row = ({ k, v, highlightColor, icon }: { k: string; v: string; highlightColor?: string; icon?: IconName }) => (
+  <View style={{ flexDirection: "row", alignItems: "center", gap: space[3], minHeight: 40 }} accessible accessibilityLabel={`${k}: ${v}`}>
+    {icon ? (
+      <View style={{ width: 32, height: 32, borderRadius: radius.md, backgroundColor: color["surface-raised"], alignItems: "center", justifyContent: "center" }}>
+        <Icon name={icon} size={16} />
+      </View>
+    ) : null}
+    <Muted style={{ flex: 1 }}>{k}</Muted>
+    <Muted style={{ color: highlightColor ?? color["text-primary"], flexShrink: 1, textAlign: "right" }}>{v}</Muted>
   </View>
 );

@@ -83,11 +83,8 @@ def test_cada_ejercicio_trae_su_papel_y_el_motivo_del_generador_sin_identificado
 def test_un_entrenamiento_libre_no_tiene_papel_ni_motivo(client, auth):
     _, h = register(client, auth)
     _plan(client, h)
-    free = client.post("/me/workouts/free", headers=h)
-    assert free.status_code in (200, 201), free.text
-    log = free.json()
     cat = client.get("/exercises", headers=h).json()
-    r = client.post(f"/me/workouts/{log['id']}/exercises", json={"exercise_id": cat[0]["id"]}, headers=h)
-    assert r.status_code in (200, 201), r.text
-    ex = client.get(f"/me/workouts/{log['id']}", headers=h).json()["exercises"][0]
+    free = client.post("/me/workouts/start-free", json={"exercise_ids": [cat[0]["id"]]}, headers=h)
+    assert free.status_code == 201, free.text
+    ex = free.json()["exercises"][0]
     assert ex["role"] is None and ex["justification"] is None

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   Alert,
@@ -22,11 +22,14 @@ import { buildRows, parseDraft, pendingDraft, type Draft, type LoadHint, type Ta
 import { REST_PRESETS, restSecondsFor, useRestPrefs, useRestTimer, type RestPrefs } from "../lib/restTimer";
 import { AddExerciseModal } from "./AddExerciseModal";
 import { PlateCalculatorModal } from "./PlateCalculatorModal";
+import { ExerciseHelp } from "./ExerciseHelp";
 import { SmartSwapModal } from "./SmartSwapModal";
 import { WorkoutSummaryView } from "./WorkoutSummary";
 import { MUSCLE_LABEL, label } from "../lib/labels";
 import { color, radius, space } from "../theme/tokens";
-import { fontFamily } from "../theme/typography";
+import { alpha, fontFamily } from "../theme/typography";
+import { useBrand } from "../brand";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ExerciseLog, LoggedSet, WorkoutLog } from "../api";
 
 const FEELINGS: { score: number; label: string }[] = [
@@ -42,13 +45,16 @@ interface RowProps {
   defaults: Draft;
   busy: boolean;
   invalid: boolean;
+  /** Primera serie pendiente: se resalta para saber cuál toca. */
+  current?: boolean;
   /** Fila pendiente: registra la serie. Fila hecha: guarda la corrección. Devuelve si se guardó. */
   onCommit: (row: TableRow, draft: Draft) => Promise<boolean>;
   onUndo: (row: TableRow) => void;
 }
 
 /** Una fila de la tabla: SERIE · ANTERIOR · KG · REPS · RIR · ✓. Lo escrito se conserva aunque cambien los valores por defecto. */
-function SetRow({ row, defaults, busy, invalid, onCommit, onUndo }: RowProps) {
+function SetRow({ row, defaults, busy, invalid, current, onCommit, onUndo }: RowProps) {
+  const { colors } = useBrand();
   const [touched, setTouched] = useState<Partial<Draft>>({});
   const logged = row.kind === "logged";
   const what = row.warmup ? "calentamiento" : `serie ${row.label}`;
@@ -80,7 +86,7 @@ function SetRow({ row, defaults, busy, invalid, onCommit, onUndo }: RowProps) {
   );
   return (
     <View
-      style={[tbl.row, logged && tbl.rowDone]}
+      style={[tbl.row, logged && tbl.rowDone, current && { borderColor: colors.primary, backgroundColor: alpha(colors.primary, 0.08) }]}
       accessible={false}
       accessibilityLabel={logged ? `${what} ${row.warmup ? "hecho" : "hecha"}` : `${what} pendiente`}
     >
@@ -90,14 +96,14 @@ function SetRow({ row, defaults, busy, invalid, onCommit, onUndo }: RowProps) {
       {cell("reps", "Repeticiones", 50, "number-pad")}
       {cell("rir", "RIR", 40, "number-pad")}
       <Pressable
-        style={[tbl.check, logged && tbl.checkOn]}
+        style={[tbl.check, !logged && current && { borderColor: colors.primary, backgroundColor: alpha(colors.primary, 0.16) }, logged && tbl.checkOn]}
         disabled={busy}
         accessibilityRole="button"
         accessibilityLabel={logged ? `Deshacer ${what}` : `Registrar ${what}`}
         accessibilityState={{ checked: logged, disabled: busy }}
         onPress={() => (logged ? onUndo(row) : void submit())}
       >
-        <Icon name="check" size={18} tint={logged ? color["primary-contrast"] : color["text-secondary"]} />
+        <Icon name="check" size={18} tint={logged ? color["primary-contrast"] : current ? colors.primary : color["text-secondary"]} />
       </Pressable>
     </View>
   );
@@ -107,7 +113,7 @@ const tbl = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: space[2] },
   headText: { color: color["text-secondary"], fontFamily: fontFamily.bodyBold, fontSize: 10, letterSpacing: 0.5, textTransform: "uppercase", textAlign: "center" },
   row: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: space[2], paddingVertical: 6, borderRadius: radius.md, backgroundColor: color["surface-raised"], borderWidth: 1, borderColor: "transparent" },
-  rowDone: { borderColor: color.success, backgroundColor: color["surface-raised"] },
+  rowDone: { borderColor: alpha(color.success, 0.5), backgroundColor: alpha(color.success, 0.08) },
   n: { width: 22, textAlign: "center", color: color["text-primary"], fontFamily: fontFamily.heading, fontSize: 15 },
   nWarm: { color: color.warning },
   prev: { flex: 1, minWidth: 40, color: color["text-secondary"], fontFamily: fontFamily.body, fontSize: 12 },
@@ -147,6 +153,7 @@ function ExerciseRunnerCard({
   const workingSets = el.sets.filter((s) => !s.is_warmup).length;
   const isDone = workingSets >= el.target_sets;
   const rows = buildRows(el, extra, pendingWarm);
+  const currentKey = rows.find((r) => r.kind === "pending")?.key;
   const firstWork = rows.find((r) => r.kind === "pending" && !r.warmup);
   const plateWeight = Number(firstWork ? pendingDraft(el, firstWork, applied).weight : el.suggested_weight_kg ?? 0) || 0;
 
@@ -205,6 +212,17 @@ function ExerciseRunnerCard({
         </Badge>
       </View>
 
+      {el.last_session ? (
+        <Muted>
+          {`Última vez (${new Date(`${el.last_session.on}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short" })}): ${el.last_session.sets.map((s) => `${kg(s.weight_kg)} × ${s.reps}`).join(" · ")}`}
+        </Muted>
+      ) : null}
+      <ExerciseHelp
+        name={el.exercise_name}
+        ctx={{ role: el.role ?? null, sets: el.target_sets, reps_min: el.reps_min, reps_max: el.reps_max, rest_seconds: el.rest_seconds, rir_target: el.rir_target,
+          justification: el.justification, last: el.last_session, suggested_weight_kg: el.suggested_weight_kg, suggestion_note: el.suggestion_note }}
+      />
+
       {equipmentIssue && el.sets.length === 0 ? (
         <Alert tone="warning">
           {`Incidencia: el equipo que necesita este ejercicio (${(el.equipment_issue ?? []).join(", ")}) está fuera de servicio en tu gimnasio.`}
@@ -246,6 +264,7 @@ function ExerciseRunnerCard({
             row={row}
             busy={act.busy}
             invalid={badRow === row.key}
+            current={row.key === currentKey}
             onCommit={commit}
             onUndo={undo}
             defaults={
@@ -438,8 +457,8 @@ export function WorkoutRunner({
   }
 
   const log = workout.data;
-  if (workout.loading && !log) return <Loading />;
-  if (workout.error) return <Alert tone="danger">{workout.error}</Alert>;
+  if (workout.loading && !log) return <RunnerLayout><Loading /></RunnerLayout>;
+  if (workout.error) return <RunnerLayout><Alert tone="danger">{workout.error}</Alert></RunnerLayout>;
   if (!log) return null;
 
   const totalTargetSets = log.exercises.reduce((acc, el) => acc + el.target_sets, 0);
@@ -448,31 +467,31 @@ export function WorkoutRunner({
     0
   );
 
-  return (
-    <View style={{ gap: space[4] }}>
+  const pct = Math.round((totalCompletedSets / Math.max(1, totalTargetSets)) * 100);
+  const pinned = (
+    <View style={{ gap: space[2] }}>
       <View style={runStyle.topBar}>
+        <Button size="sm" variant="ghost" icon="chevron-down" onPress={onExit} accessibilityLabel="Minimizar y volver a la rutina" />
         <View style={{ flex: 1 }}>
-          <Heading level={2}>{log.session_name}</Heading>
-          <Muted>
-            {totalCompletedSets} de {totalTargetSets} series completadas
+          <Heading level={3} style={{ fontSize: 18 }}>{log.session_name}</Heading>
+          <Muted style={{ fontSize: 13 }}>
+            {totalCompletedSets} de {totalTargetSets} series completadas · {pct}%
           </Muted>
         </View>
         <Button size="xs" variant="secondary" icon="check-circle" onPress={() => setShowFinishModal(true)}>
           Terminar
         </Button>
       </View>
-
       <ProgressBar
         label="Progreso total del entrenamiento"
         value={totalCompletedSets}
         max={Math.max(1, totalTargetSets)}
       />
-
       {rest.secondsLeft > 0 ? (
-        <Card style={runStyle.timerCard}>
+        <View style={[runStyle.timerCard, { borderColor: alpha(color.secondary, 0.6), backgroundColor: alpha(color.secondary, 0.12) }]}>
           <View style={runStyle.timerRow}>
             <View>
-              <Muted>Tiempo de descanso</Muted>
+              <Muted style={{ fontSize: 12 }}>Tiempo de descanso</Muted>
               <Text style={runStyle.timerText} accessibilityLiveRegion="polite">{mmss(rest.secondsLeft)}</Text>
             </View>
             <View style={runStyle.timerButtons}>
@@ -487,8 +506,13 @@ export function WorkoutRunner({
               </Button>
             </View>
           </View>
-        </Card>
+        </View>
       ) : null}
+    </View>
+  );
+
+  return (
+    <RunnerLayout pinned={pinned}>
       <RestSettings prefs={prefs} onChange={updatePrefs} />
 
       {log.exercises.map((el) => (
@@ -530,6 +554,22 @@ export function WorkoutRunner({
         }}
         onClose={() => setShowFinishModal(false)}
       />
+    </RunnerLayout>
+  );
+}
+
+/** Esqueleto del runner: cabecera FIJA (progreso y descanso siempre a la vista) y las series en un scroll propio. */
+function RunnerLayout({ pinned, children }: { pinned?: ReactNode; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const { colors } = useBrand();
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      {pinned ? (
+        <View style={[runStyle.pinned, { paddingTop: insets.top + space[2], backgroundColor: colors.surface, borderBottomColor: colors.border }]}>{pinned}</View>
+      ) : null}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[runStyle.content, !pinned && { paddingTop: insets.top + space[4] }]} keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
     </View>
   );
 }
@@ -555,8 +595,10 @@ function RestSettings({ prefs, onChange }: { prefs: RestPrefs; onChange: (p: Res
 }
 
 const runStyle = StyleSheet.create({
+  pinned: { paddingHorizontal: space[4], paddingBottom: space[3], borderBottomWidth: 1 },
+  content: { padding: space[4], gap: space[4], paddingBottom: space[6] },
   topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space[2] },
-  timerCard: { backgroundColor: color["surface-raised"], borderColor: color.secondary, borderWidth: 1 },
+  timerCard: { borderWidth: 1, borderRadius: radius.lg, padding: space[3] },
   timerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   timerText: { color: color.secondary, fontFamily: fontFamily.heading, fontSize: 28 },
   timerButtons: { flexDirection: "row", gap: space[2] },

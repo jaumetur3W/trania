@@ -548,6 +548,8 @@ export interface ExerciseLog {
   reps_min: number; reps_max: number; rest_seconds: number; rir_target: number; sets: LoggedSet[];
   last_session: { on: string; sets: { reps: number; weight_kg: number; rir: number | null }[] } | null;
   best: Record<string, number>; suggested_weight_kg: number | null; suggestion_note: string | null; substituted_for_exercise_id: string | null;
+  /** Del plan (null en entrenos libres): papel en la sesión y por qué lo eligió el generador. */
+  role?: string | null; justification?: string | null;
 }
 export interface Recommendation {
   id: string; member_id: string; exercise_id: string | null; exercise_name: string | null; kind: string; message: string;

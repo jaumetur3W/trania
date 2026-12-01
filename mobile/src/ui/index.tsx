@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator, Animated, Easing, Image, Modal, Pressable, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Animated, Easing, Image, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
@@ -51,11 +51,11 @@ export function Button({ children, onPress, variant = "primary", size = "md", ic
   );
 }
 const b = StyleSheet.create({
-  base: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space[2], borderRadius: radius.md, borderWidth: 1, borderColor: "transparent", paddingHorizontal: space[4] },
+  base: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space[2], borderRadius: radius.lg, borderWidth: 1, borderColor: "transparent", paddingHorizontal: space[4] },
   xs: { minHeight: 34, paddingHorizontal: space[3], gap: space[1] }, // el área táctil real es ≥44 px gracias a hitSlop
-  sm: { minHeight: 44 }, md: { minHeight: 48 }, lg: { minHeight: 56, borderRadius: radius.lg },
-  primary: { backgroundColor: color.primary },
-  secondary: { backgroundColor: "transparent", borderColor: color.border },
+  sm: { minHeight: 44 }, md: { minHeight: 48 }, lg: { minHeight: 56, borderRadius: radius.xl },
+  primary: { backgroundColor: color.primary, ...Platform.select({ ios: { shadowColor: color.primary, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }, default: { elevation: 2 } }) },
+  secondary: { backgroundColor: color.surface, borderColor: color.border },
   ghost: { backgroundColor: "transparent" },
   danger: { backgroundColor: "transparent", borderColor: alpha(color.danger, 0.5) },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
@@ -65,9 +65,11 @@ const b = StyleSheet.create({
 });
 
 /* ---------- Card / StatCard ---------- */
-export function Card({ title, action, children, style }: { title?: ReactNode; action?: ReactNode; children?: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Card({ title, action, children, style, variant = "default" }: { title?: ReactNode; action?: ReactNode; children?: ReactNode; style?: StyleProp<ViewStyle>; variant?: "default" | "hero" }) {
+  const { colors } = useBrand();
   return (
-    <View style={[c.card, style]}>
+    <View style={[c.card, variant === "hero" && { backgroundColor: alpha(colors.primary, 0.08), borderColor: alpha(colors.primary, 0.55) }, style]}>
+      {variant === "hero" && <View pointerEvents="none" style={[c.glow, { backgroundColor: alpha(colors.primary, 0.1) }]} />}
       {(title || action) && (
         <View style={c.head}>{typeof title === "string" ? <Heading level={2} style={{ flex: 1 }}>{title}</Heading> : title}{action}</View>
       )}
@@ -112,7 +114,11 @@ export function SkeletonLines({ lines = 3, widths }: { lines?: number; widths?: 
   );
 }
 const c = StyleSheet.create({
-  card: { backgroundColor: color.surface, borderColor: color.border, borderWidth: 1, borderRadius: radius.lg, padding: space[4], gap: space[3] },
+  card: {
+    backgroundColor: color.surface, borderColor: color.border, borderWidth: 1, borderRadius: radius.xl, padding: space[4], gap: space[3], overflow: "hidden",
+    ...Platform.select({ ios: { shadowColor: "#000", shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } }, default: { elevation: 3 } }),
+  },
+  glow: { position: "absolute", top: -60, right: -50, width: 180, height: 180, borderRadius: 90 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space[3] },
   statLabel: { flexDirection: "row", alignItems: "center", gap: space[2] },
   statValue: { fontFamily: fontFamily.heading, fontSize: 28, lineHeight: 32, fontVariant: ["tabular-nums"] },
@@ -315,25 +321,30 @@ export function Avatar({ uri, text, size = 72 }: { uri?: string | null; text: st
 }
 
 /* ---------- ModalDialog ---------- */
+/** Diálogo como hoja inferior: sube desde abajo, con asa, esquinas superiores redondeadas y respeto al teclado y a la zona segura. */
 export function ModalDialog({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
-      <Pressable style={dialogStyle.backdrop} onPress={onClose}>
-        <Pressable style={dialogStyle.card} onPress={(e) => e.stopPropagation()}>
-          <View style={dialogStyle.head}>
-            <Heading level={2} style={{ flex: 1 }}>{title}</Heading>
-            <Button variant="ghost" size="sm" icon="x" onPress={onClose} accessibilityLabel="Cerrar modal" />
-          </View>
-          {children}
+    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <Pressable style={dialogStyle.backdrop} onPress={onClose} accessibilityLabel="Cerrar al tocar fuera" accessibilityRole="button" accessible={false}>
+          <Pressable style={dialogStyle.card} onPress={(e) => e.stopPropagation()}>
+            <View style={dialogStyle.handle} importantForAccessibility="no-hide-descendants" />
+            <View style={dialogStyle.head}>
+              <Heading level={2} style={{ flex: 1 }}>{title}</Heading>
+              <Button variant="ghost" size="sm" icon="x" onPress={onClose} accessibilityLabel="Cerrar modal" />
+            </View>
+            {children}
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const dialogStyle = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(0,0,0,0.75)", padding: space[4] },
-  card: { width: "100%", maxWidth: 440, maxHeight: "90%", backgroundColor: color.surface, borderRadius: radius.lg, padding: space[4], gap: space[3], borderWidth: 1, borderColor: color.border },
+  backdrop: { flex: 1, justifyContent: "flex-end", alignItems: "center", backgroundColor: "rgba(0,0,0,0.7)" },
+  card: { width: "100%", maxWidth: 560, maxHeight: "92%", backgroundColor: color.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingHorizontal: space[4], paddingTop: space[2], paddingBottom: space[5], gap: space[3], borderWidth: 1, borderBottomWidth: 0, borderColor: color.border },
+  handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: color.border, marginBottom: space[1] },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space[2] },
 });
 

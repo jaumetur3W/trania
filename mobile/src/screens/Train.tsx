@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigation, useRoute } from "@react-navigation/native";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   Alert,
   Badge,
@@ -17,7 +17,6 @@ import {
   ProgressBar,
   SegmentedNav,
   Skeleton,
-  StatCard,
   type SegmentItem,
 } from "../ui";
 import { Screen } from "../ui/Screen";
@@ -33,6 +32,7 @@ import type { ExerciseCatalogItem, PlanSession, SportProfile, SportProfileInput,
 import { WorkoutRunner } from "./WorkoutRunner";
 import { ClassesView } from "./Classes";
 import { SessionEditorModal } from "./SessionEditor";
+import { ExerciseHelp } from "./ExerciseHelp";
 
 export const MEDICAL_NOTICE = "Las rutinas son orientativas y no sustituyen a un profesional sanitario. TranIA no realiza diagnósticos.";
 
@@ -168,7 +168,7 @@ function ProfileForm({ profile, onSaved, onCancel }: { profile: SportProfile | n
 
 const range = (a: number, b: number) => (a === b ? String(a) : `${a}–${b}`);
 
-function SessionCard({ s, onStart, onEdit, highlight }: { s: PlanSession; onStart?: () => void; onEdit?: () => void; highlight?: string }) {
+function SessionCard({ s, onStart, onEdit, highlight, goal }: { s: PlanSession; onStart?: () => void; onEdit?: () => void; highlight?: string; goal?: string }) {
   const { colors } = useBrand();
   return (
     <Card
@@ -194,6 +194,12 @@ function SessionCard({ s, onStart, onEdit, highlight }: { s: PlanSession; onStar
           <Muted>
             <Text style={{ color: colors.text, fontFamily: fontFamily.heading }}>{e.sets} × {range(e.reps_min, e.reps_max)}</Text> · descanso {e.rest_seconds}s · RIR {e.rir_target}
           </Muted>
+          <ExerciseHelp
+            collapsible
+            name={e.exercise_name}
+            topics={["why", "reps", "rir", "rest"]}
+            ctx={{ role: e.role, sets: e.sets, reps_min: e.reps_min, reps_max: e.reps_max, rest_seconds: e.rest_seconds, rir_target: e.rir_target, justification: e.justification, goal }}
+          />
         </View>
       ))}
       {onStart ? (
@@ -244,6 +250,7 @@ export function PlanView({ plan, onStartSession, onEditSession, highlight }: { p
           onStart={onStartSession ? () => onStartSession(s) : undefined}
           onEdit={onEditSession && plan.status === "active" && s.id ? () => onEditSession(s) : undefined}
           highlight={highlight?.id && highlight.id === s.id ? highlight.label : undefined}
+          goal={plan.goal}
         />
       ))}
       <Card title="Series semanales por músculo">
@@ -299,7 +306,7 @@ function ExerciseCatalogView() {
 
   return (
     <View style={{ gap: space[3] }}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space[4] }} contentContainerStyle={{ gap: space[2], paddingHorizontal: space[4] }}>
         {Object.entries(muscles).map(([k, label]) => (
           <Chip
             key={k}
@@ -308,7 +315,7 @@ function ExerciseCatalogView() {
             onPress={() => setSelectedMuscle(k)}
           />
         ))}
-      </View>
+      </ScrollView>
 
       {catalog.loading && !catalog.data ? (
         <Loading />
@@ -425,33 +432,38 @@ export function TrainScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startFreeParam]);
 
+  // Con una sesión abierta, el runner ocupa toda la pantalla (cabecera fija con progreso y descanso, y scroll propio)
+  if (activeWorkoutId) {
+    return (
+      <WorkoutRunner
+        workoutId={activeWorkoutId}
+        onFinished={() => {
+          setActiveWorkoutId(null);
+          void currentWorkout.reload();
+          void plans.reload();
+        }}
+        onExit={() => {
+          setActiveWorkoutId(null);
+          void currentWorkout.reload();
+        }}
+      />
+    );
+  }
+
   return (
     <Screen
-      title={activeWorkoutId ? "Entrenando" : "Entrenar"}
-      subtitle={activeWorkoutId ? "Sesión en curso" : "Tu actividad deportiva"}
+      title="Entrenar"
+      subtitle="Tu actividad deportiva"
       onRefresh={refresh}
       refreshing={plans.loading && !!plans.data}
     >
-      {activeWorkoutId ? (
-        <WorkoutRunner
-          workoutId={activeWorkoutId}
-          onFinished={() => {
-            setActiveWorkoutId(null);
-            void currentWorkout.reload();
-            void plans.reload();
-          }}
-          onExit={() => {
-            setActiveWorkoutId(null);
-            void currentWorkout.reload();
-          }}
-        />
-      ) : (
+      {(
         <>
           <SegmentedNav items={personalAccount ? TRAIN_TABS.filter((t) => t.key !== "classes") : TRAIN_TABS} activeKey={subTab} onChange={setSubTab} ariaLabel="Subsecciones de entrenamiento" />
 
           {subTab === "routine" && (
             <>
-              <Button size="lg" icon="play-circle" variant="secondary" busy={act.busy} onPress={() => void startFree()} accessibilityLabel="Iniciar entrenamiento libre">
+              <Button size="md" icon="play-circle" variant="secondary" busy={act.busy} onPress={() => void startFree()} accessibilityLabel="Iniciar entrenamiento libre">
                 Iniciar Entrenamiento Libre
               </Button>
               {profile.loading && !profile.data && !profile.error ? (
@@ -472,7 +484,7 @@ export function TrainScreen() {
               ) : p ? (
                 <View style={{ gap: space[4] }}>
                   {currentWorkout.data ? (
-                    <Card title="Sesión en curso" style={{ borderColor: colors.primary, borderWidth: 1 }}>
+                    <Card variant="hero" title="Sesión en curso">
                       <View style={{ gap: space[2] }}>
                         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                           <Text style={{ color: colors.text, fontFamily: fontFamily.bodyBold, fontSize: 16 }}>
@@ -494,7 +506,7 @@ export function TrainScreen() {
 
                   {plan && !currentWorkout.data && pickPending ? <Card><Skeleton width="60%" height={20} /><Skeleton width="40%" height={14} /></Card> : null}
                   {plan && !currentWorkout.data && !pickPending && pick ? (
-                    <Card title={pick.mode === "today" ? "Tu entrenamiento de hoy" : "Tu siguiente sesión"}>
+                    <Card variant={pick.mode === "today" ? "hero" : "default"} title={pick.mode === "today" ? "Tu entrenamiento de hoy" : "Tu siguiente sesión"}>
                       <View style={{ gap: space[2] }}>
                         {pickBadge(pick) ? <View style={{ flexDirection: "row" }}><Badge tone={pick.mode === "today" ? "primary" : "neutral"}>{pickBadge(pick)}</Badge></View> : null}
                         <Heading level={3}>{pick.session.name}</Heading>
@@ -507,17 +519,21 @@ export function TrainScreen() {
                     </Card>
                   ) : null}
 
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[3] }}>
-                    <StatCard tone="accent" label="Objetivo" value={GOALS[p.goal] ?? p.goal} />
-                    <StatCard label="Experiencia" value={LEVELS[p.experience_level] ?? p.experience_level} />
-                    <StatCard tone="info" label="Disponibilidad" value={`${p.days_per_week} d`} hint={`${p.session_minutes} min por sesión`} />
-                    <StatCard label="Limitaciones" value={p.limitations.length || "—"} hint={p.limitations.map((l) => label(JOINTS, l)).join(", ") || undefined} />
-                  </View>
+                  <Card
+                    title="Tu perfil deportivo"
+                    action={<Button variant="ghost" size="sm" icon="edit-2" onPress={() => setEditing(true)}>Editar perfil</Button>}
+                  >
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
+                      <Badge tone="primary">{GOALS[p.goal] ?? p.goal}</Badge>
+                      <Badge tone="info">{LEVELS[p.experience_level] ?? p.experience_level}</Badge>
+                      <Badge tone="neutral">{`${p.days_per_week} d/sem · ${p.session_minutes} min`}</Badge>
+                    </View>
+                    {p.limitations.length > 0 ? (
+                      <Muted>Limitaciones: {p.limitations.map((l) => label(JOINTS, l)).join(", ")}</Muted>
+                    ) : null}
+                  </Card>
 
                   <RegenerateButton hasPlan={Boolean(plan)} busy={act.busy} onConfirm={() => void generate()} />
-                  <Button variant="secondary" icon="edit-2" onPress={() => setEditing(true)}>
-                    Editar perfil
-                  </Button>
                   {plan ? <Muted>La rutina activa actual se archivará al regenerar.</Muted> : null}
                   {act.error ? <Alert tone="danger">{act.error}</Alert> : null}
                   {plans.error ? <Alert tone="danger">{plans.error}</Alert> : null}

@@ -3,7 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, View } from "react-native";
 import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-google-fonts/inter";
 import { Archivo_700Bold, Archivo_800ExtraBold, Archivo_900Black } from "@expo-google-fonts/archivo";
@@ -15,8 +15,8 @@ import { TrainScreen } from "./src/screens/Train";
 import { ProgressScreen } from "./src/screens/Progress";
 import { ProfileScreen } from "./src/screens/Profile";
 import { Icon, type IconName } from "./src/ui";
+import { TabBar } from "./src/ui/TabBar";
 import { color } from "./src/theme/tokens";
-import { fontFamily } from "./src/theme/typography";
 
 const Tab = createBottomTabNavigator();
 
@@ -28,22 +28,11 @@ const tabs: { name: string; label: string; icon: IconName; component: () => Reac
 ];
 
 function Tabs() {
-  const insets = useSafeAreaInsets();
-  const { colors } = useBrand();
   return (
-    <Tab.Navigator screenOptions={{
-      headerShown: false,
-      tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.muted,
-      tabBarStyle: {
-        backgroundColor: colors.surface,
-        borderTopColor: colors.border,
-        height: 58 + insets.bottom,
-        paddingTop: 5,
-        paddingBottom: Math.max(insets.bottom, 6),
-      },
-      tabBarItemStyle: { paddingVertical: 2 },
-      tabBarLabelStyle: { fontFamily: fontFamily.bodyMedium, fontSize: 11, letterSpacing: -0.01 },
-    }}>
+    <Tab.Navigator
+      tabBar={(props) => <TabBar {...props} />}
+      screenOptions={{ headerShown: false, animation: "fade" }}
+    >
       {tabs.map((t) => (
         <Tab.Screen key={t.name} name={t.name} component={t.component}
           options={{ tabBarLabel: t.label, tabBarAccessibilityLabel: `${t.label}, pestaña`, tabBarIcon: ({ color: c }) => <Icon name={t.icon} size={22} tint={c} /> }} />

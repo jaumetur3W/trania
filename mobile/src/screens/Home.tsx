@@ -29,7 +29,7 @@ import { dateFmt, dateTimeFmt } from "../lib/format";
 import { CATEGORY } from "../lib/labels";
 import { useBrand } from "../brand";
 import { color, radius, space } from "../theme/tokens";
-import { fontFamily } from "../theme/typography";
+import { alpha, fontFamily } from "../theme/typography";
 import { RecoveryCard, RecoveryModal } from "./RecoveryModal";
 
 interface QuickAction {
@@ -139,7 +139,7 @@ export function HomeScreen() {
 
       {/* 1. PRIORIDAD 1: SESIÓN EN CURSO O ENTRENAMIENTO DE HOY */}
       {currentWorkout.data ? (
-        <Card title="Sesión en curso" style={{ borderColor: colors.primary, borderWidth: 1 }}>
+        <Card variant="hero" title="Sesión en curso">
           <View style={{ gap: space[2] }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <Heading level={3} style={{ flex: 1 }}>{currentWorkout.data.session_name}</Heading>
@@ -167,6 +167,7 @@ export function HomeScreen() {
         ) : pick ? (
           <View style={{ gap: space[2] }}>
             <Card
+              variant={pick.mode === "today" ? "hero" : "default"}
               title={pick.mode === "today" ? "Tu entrenamiento de hoy" : "Tu siguiente sesión"}
               action={
                 <Button size="sm" variant="ghost" onPress={() => nav.navigate("Entrenar", { tab: "routine" })}>
@@ -193,6 +194,7 @@ export function HomeScreen() {
         ) : (
           <View style={{ gap: space[2] }}>
             <Card
+              variant="hero"
               title="Tu entrenamiento de hoy"
               action={
                 <Button size="sm" variant="ghost" onPress={() => nav.navigate("Entrenar", { tab: "routine" })}>
@@ -214,7 +216,7 @@ export function HomeScreen() {
           </View>
         )
       ) : (
-        <Card title="Tu entrenamiento de hoy" style={{ borderColor: colors.primary, borderWidth: 1 }}>
+        <Card variant="hero" title="Tu entrenamiento de hoy">
           <View style={{ gap: space[3] }}>
             <Muted>Aún no tienes rutina activa. Configura tu plan o empieza una sesión libre ahora.</Muted>
             <View style={{ gap: space[2] }}>
@@ -240,7 +242,7 @@ export function HomeScreen() {
             accessibilityRole="button"
             accessibilityLabel={`Acceso rápido a ${qa.label}`}
           >
-            <View style={[s.quickIconCircle, { backgroundColor: color["surface-raised"] }]}>
+            <View style={[s.quickIconCircle, { backgroundColor: alpha(colors.primary, 0.14) }]}>
               <Icon name={qa.icon} size={18} tint={colors.primary} />
             </View>
             <Text style={[s.quickLabel, { color: colors.text }]} numberOfLines={1}>{qa.label}</Text>
@@ -403,20 +405,20 @@ const s = StyleSheet.create({
     justifyContent: "center",
     paddingVertical: space[3],
     paddingHorizontal: space[1],
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
     gap: 6,
   },
   quickIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
   },
   quickLabel: {
-    fontFamily: fontFamily.bodyMedium,
-    fontSize: 11,
+    fontFamily: fontFamily.bodyBold,
+    fontSize: 12,
     textAlign: "center",
   },
   quickSub: {

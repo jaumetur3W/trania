@@ -29,7 +29,7 @@ export interface SportProfile {
   limitations_note: string | null; height_cm: number | null; weight_kg: number | null; sports_history: string | null; health_data_consent_at?: string;
 }
 export type SportProfileInput = Omit<SportProfile, "health_data_consent_at"> & { health_data_consent: true };
-export interface PlanExercise { id?: string; exercise_id?: string; exercise_name: string; role: string; sets: number; reps_min: number; reps_max: number; rest_seconds: number; rir_target: number }
+export interface PlanExercise { id?: string; exercise_id?: string; exercise_name: string; role: string; sets: number; reps_min: number; reps_max: number; rest_seconds: number; rir_target: number; justification?: string | null }
 export interface PlanSession { id?: string; day_index: number; weekday?: number | null; name: string; est_minutes: number; exercises: PlanExercise[] }
 export interface WorkoutPlan {
   id: string; name: string; goal: string; status: string; generator_version?: string; created_at: string;
@@ -70,6 +70,9 @@ export interface ExerciseLog {
   best: Record<string, number>;
   suggested_weight_kg: number | null;
   suggestion_note: string | null;
+  /** Del plan (null en entrenos libres): papel en la sesión y por qué lo eligió el generador. */
+  role?: string | null;
+  justification?: string | null;
   /** Etiquetas de material de este ejercicio sin servicio en el gimnasio (avería/mantenimiento). */
   equipment_issue?: string[];
 }
