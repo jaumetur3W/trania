@@ -670,3 +670,31 @@ button.weekstrip-day:hover { background: var(--color-surface-raised); }
 @media (max-width: 420px) { .runner .settable-head, .runner .settable-row { grid-template-columns: 1.4rem minmax(2.2rem, 1fr) minmax(3rem, 4rem) minmax(2.6rem, 3.2rem) minmax(2rem, 2.6rem) 40px 1.5rem; } .runner .settable-check { width: 40px; height: 40px; } }
 .stack.workout.runner { background: none; padding: 0; }
 .runner .session-extra { border-radius: var(--radius-lg); }
+
+/* ---------- Muñecos de ejercicio ---------- */
+.fig { display: block; width: 100%; height: auto; border-radius: var(--radius-lg); background: radial-gradient(90% 90% at 50% 40%, color-mix(in srgb, var(--color-primary) 7%, var(--color-surface-raised)), var(--color-surface-raised)); }
+.fig path, .fig circle { vector-effect: non-scaling-stroke; }
+.fig-body, .fig-far, .fig-accent, .fig-gear, .fig-cable, .fig-floor, .fig-ring { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fig-body { stroke: var(--color-text-primary); stroke-width: 7px; }
+.fig-body.fig-torso { stroke-width: 11px; }
+.fig-far { stroke: var(--color-text-secondary); stroke-width: 6px; opacity: .55; }
+.fig-head { fill: var(--color-text-primary); }
+.fig-accent { stroke: var(--color-primary); stroke-width: 8px; }
+.fig-accent.fig-torso { stroke-width: 12px; }
+.fig-accent.fig-dot { stroke-width: 11px; }
+.fig-accent.fig-wide { stroke-width: 11px; }
+.fig-gear { stroke: color-mix(in srgb, var(--color-text-secondary) 55%, transparent); stroke-width: 5px; }
+.fig-gear.fig-thin { stroke-width: 2.5px; }
+.fig-floor { stroke: var(--color-border); stroke-width: 2px; }
+.fig-cable { stroke: var(--color-secondary); stroke-width: 1.5px; opacity: .85; }
+.fig-ring { stroke: var(--color-secondary); stroke-width: 3.5px; }
+.fig-ring.fig-thin { stroke-width: 2px; }
+.fig-pfill { fill: var(--color-secondary); }
+.fig-tile { flex: none; width: 76px; }
+.fig-tile .fig { border-radius: var(--radius-md); }
+.fig-tile.sm { width: 64px; }
+.fig-tile.done .fig { box-shadow: 0 0 0 2px var(--color-success); }
+.fig-hero { max-width: 340px; margin: 0 auto var(--space-3); }
+.plan-ex { display: flex; gap: var(--space-3); align-items: flex-start; }
+.plan-ex-body { flex: 1; min-width: 0; }
+.runner .ex-head .fig-tile { width: 96px; }

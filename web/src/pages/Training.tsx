@@ -22,6 +22,7 @@ import { ProgressPanel } from "./Progress";
 import { WEEKDAYS, doneThisWeek, pickBadge, pickHomeSession, weekdayIndex } from "../schedule";
 import { EditSessionModal } from "./EditSession";
 import { ExerciseHelp } from "./ExerciseHelp";
+import { ExerciseThumb } from "../figures/ExerciseThumb";
 import { CardioSection, WarmupSection } from "./SessionExtras";
 import { MemberClasses } from "./MemberViews";
 import { ExerciseCatalogView } from "./Exercises";
@@ -382,11 +383,14 @@ export function PlanView({ plan, onStart, onChanged, highlight, own, done }: { p
             <WarmupSection items={s.warmup} />
             <ol className="exercise-list">
               {s.exercises.map((e) => (
-                <li key={e.id}>
+                <li key={e.id} className="plan-ex">
+                  <ExerciseThumb id={e.exercise_id} muscle={e.primary_muscle} size="sm" />
+                  <div className="plan-ex-body">
                   <div className="exercise-line"><strong>{e.exercise_name}</strong><span className="exercise-tag"><Badge tone={e.role === "main" ? "primary" : e.role === "secondary" ? "info" : "neutral"}>{ROLE[e.role]}</Badge></span></div>
                   <div className="muted" style={{ fontSize: ".85rem" }}><span className="num" style={{ color: "var(--color-text-primary)" }}>{e.sets} × {e.reps_min === e.reps_max ? e.reps_min : `${e.reps_min}–${e.reps_max}`}</span> · descanso {e.rest_seconds}s · RIR {e.rir_target}</div>
                   <ExerciseHelp collapsible name={e.exercise_name} topics={["why", "reps", "rir", "rest"]}
                     ctx={{ role: e.role, sets: e.sets, reps_min: e.reps_min, reps_max: e.reps_max, rest_seconds: e.rest_seconds, rir_target: e.rir_target, justification: e.justification, goal: plan.goal }} />
+                  </div>
                 </li>))}
             </ol>
             <CardioSection cardio={s.cardio} />
