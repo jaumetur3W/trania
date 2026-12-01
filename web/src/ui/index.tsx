@@ -341,8 +341,10 @@ export function LineChart({
 }
 
 /* ---------- WorkoutCard (se alimentará con datos reales en la Fase 3/4) ---------- */
-export function WorkoutCard({ title, exercises, minutes, progress, action, badge = "Hoy", badgeTone = "primary", note }: {
+export function WorkoutCard({ title, exercises, minutes, progress, action, badge = "Hoy", badgeTone = "primary", note, preview }: {
   title: string; exercises: number; minutes: number; progress?: number; action?: ReactNode;
+  /** Nombres de los ejercicios para echar un vistazo antes de empezar (se muestran los 4 primeros). */
+  preview?: string[];
   /** Texto de la insignia: «Hoy · Viernes», «Mañana · Sábado»… (por defecto «Hoy»). */
   badge?: string; badgeTone?: "primary" | "neutral"; note?: ReactNode;
 }) {
@@ -351,6 +353,12 @@ export function WorkoutCard({ title, exercises, minutes, progress, action, badge
       <div className="row between"><h3>{title}</h3><Badge tone={badgeTone}>{badge}</Badge></div>
       <div className="meta"><span><b className="num">{exercises}</b> ejercicios</span><span><b className="num">{minutes}</b> min</span></div>
       {note && <p className="muted" style={{ margin: 0, fontSize: ".85rem" }}>{note}</p>}
+      {preview && preview.length > 0 && (
+        <ul className="workout-preview" aria-label="Ejercicios de la sesión">
+          {preview.slice(0, 4).map((n, i) => <li key={i}>{n}</li>)}
+          {preview.length > 4 && <li className="more">+{preview.length - 4} más</li>}
+        </ul>
+      )}
       {progress !== undefined && <ProgressBar value={progress} label={`Progreso de ${title}`} />}
       {action}
     </div>

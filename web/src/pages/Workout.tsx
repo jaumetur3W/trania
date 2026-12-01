@@ -4,8 +4,9 @@ import { http, type Exercise, type ExerciseLog, type LoggedSet, type WorkoutLogD
 import { useApi } from "../hooks";
 import { Alert, Badge, Button, Card, Field, Icon, Input, Modal, ProgressBar } from "../ui";
 import { kg, mmss, REST_PRESETS, restSecondsFor, useCountdown, useRestPrefs, type RestPrefs } from "../lib";
-import { buildRows, parseDraft, pendingDraft, type Draft, type LoadHint, type TableRow } from "../setTable";
+import { buildRows, extraAfterRemove, parseDraft, pendingDraft, type Draft, type LoadHint, type TableRow } from "../setTable";
 import { Loading, PageHead, useAction } from "./common";
+import { CardioSection, WarmupSection } from "./SessionExtras";
 import { RecommendationCard } from "./Progress";
 import { MUSCLE_LABEL, label } from "./labels";
 import { ExerciseHelp } from "./ExerciseHelp";
@@ -32,10 +33,12 @@ interface RowProps {
   /** Fila pendiente: registra la serie. Fila hecha: guarda la corrección. Devuelve si se guardó. */
   onCommit: (row: TableRow, draft: Draft) => Promise<boolean>;
   onUndo: (row: TableRow) => void;
+  /** Quita la fila de la tabla; si la serie estaba hecha, también la borra. Devuelve si se quitó. */
+  onRemove: (row: TableRow) => Promise<boolean>;
 }
 
-/** Una fila de la tabla: SERIE · ANTERIOR · KG · REPS · RIR · ✓. Lo escrito se conserva aunque cambien los valores por defecto. */
-function SetRow({ row, defaults, busy, invalid, onCommit, onUndo }: RowProps) {
+/** Una fila de la tabla: SERIE · ANTERIOR · KG · REPS · RIR · ✓ · eliminar. Lo escrito se conserva aunque cambien los valores por defecto. */
+function SetRow({ row, defaults, busy, invalid, onCommit, onUndo, onRemove }: RowProps) {
   const [touched, setTouched] = useState<Partial<Draft>>({});
   const logged = row.kind === "logged";
   const what = row.warmup ? "calentamiento" : `serie ${row.label}`;
@@ -61,6 +64,13 @@ function SetRow({ row, defaults, busy, invalid, onCommit, onUndo }: RowProps) {
       <button type="button" className={`settable-check${logged ? " on" : ""}`} aria-pressed={logged} disabled={busy}
         aria-label={logged ? `Deshacer ${what}` : `Registrar ${what}`} onClick={() => (logged ? onUndo(row) : void submit())}>
         <Icon name="check" size={18} />
+      </button>
+      <button type="button" className="settable-remove" disabled={busy} aria-label={`Eliminar ${what}`} title="Eliminar serie"
+        // que el campo con el foco no guarde la corrección de una serie que se va a borrar
+        onMouseDown={(e) => e.preventDefault()}
+        // las filas se identifican por posición: lo escrito aquí no debe pasar a la que ocupe su sitio
+        onClick={async () => { if (await onRemove(row)) setTouched({}); }}>
+        <Icon name="trash" size={16} />
       </button>
     </div>
   );
@@ -98,6 +108,17 @@ function ExerciseCard({ el, logId, onChange, onLogged }: { el: ExerciseLog; logI
     return true;
   };
   const undo = async (row: TableRow) => { if (await act.run(() => http.del(`/me/workouts/${logId}/sets/${row.set!.id}`))) { setHint(null); onChange(); } };
+  const remove = async (row: TableRow): Promise<boolean> => {
+    if (row.kind === "logged") {
+      if (!(await act.run(() => http.del(`/me/workouts/${logId}/sets/${row.set!.id}`)))) return false;
+      setHint(null);
+      onChange();
+    }
+    setBadRow(null);
+    if (row.warmup) { if (row.kind === "pending") setPendingWarm((n) => Math.max(0, n - 1)); }
+    else setExtra((n) => extraAfterRemove(el, row, n));
+    return true;
+  };
 
   return (
     <Card>
@@ -118,9 +139,9 @@ function ExerciseCard({ el, logId, onChange, onLogged }: { el: ExerciseLog; logI
           {el.suggestion_note && <Alert tone="success">{el.suggestion_note}{el.suggested_weight_kg ? ` → ${kg(el.suggested_weight_kg)}` : ""}</Alert>}
         </div>)}
       <div className="settable" role="group" aria-label={`Series de ${el.exercise_name}`}>
-        <div className="settable-head" aria-hidden="true"><span>#</span><span>Anterior</span><span>Kg</span><span>Reps</span><span>RIR</span><span /></div>
+        <div className="settable-head" aria-hidden="true"><span>#</span><span>Anterior</span><span>Kg</span><span>Reps</span><span>RIR</span><span /><span /></div>
         {rows.map((row) => (
-          <SetRow key={row.key} row={row} busy={act.busy} invalid={badRow === row.key} onCommit={commit} onUndo={undo}
+          <SetRow key={row.key} row={row} busy={act.busy} invalid={badRow === row.key} onCommit={commit} onUndo={undo} onRemove={remove}
             defaults={row.kind === "logged" ? { weight: String(row.set!.weight_kg), reps: String(row.set!.reps), rir: row.set!.rir === null ? "" : String(row.set!.rir) } : pendingDraft(el, row, applied)} />))}
       </div>
       {hint && (
@@ -234,16 +255,25 @@ export default function WorkoutRunner() {
     <>
       <PageHead title={data?.session_name ?? "Sesión"} subtitle={data ? `Tiempo: ${mmss(elapsed)}` : undefined}
         action={data && !closed && <div className="row"><Button variant="ghost" size="sm" onClick={async () => { if (confirm("¿Abandonar la sesión? Se conserva lo registrado, pero no se evaluará.") && await act.run(() => http.post(`/me/workouts/${logId}/abandon`))) nav("/training"); }}>Abandonar</Button><Button size="sm" onClick={() => setFinishing(true)}>Terminar</Button></div>} />
-      <Loading error={error} loading={loading} />
+      {/* solo en la primera carga: al recargar tras cada serie, un «Cargando…» movería toda la pantalla */}
+      <Loading error={error} loading={loading && !data} />
       {act.error && <Alert tone="danger">{act.error}</Alert>}
       {closed && <Alert tone="info">Esta sesión ya está cerrada ({data.status === "completed" ? "completada" : "abandonada"}).</Alert>}
-      {timer.running && (
-        <div className="rest-bar" role="timer" aria-live="off" aria-label="Descanso">
-          <span className="muted">Descanso</span><span className="timer">{mmss(timer.left)}</span>
-          <div className="row"><Button variant="secondary" size="sm" onClick={() => timer.add(-15)}>−15 s</Button><Button variant="secondary" size="sm" onClick={() => timer.add(30)}>+30 s</Button><Button variant="ghost" size="sm" onClick={timer.stop}>Saltar</Button></div>
+      {/* mismo hueco con y sin descanso: empezar o acabar el contador no desplaza las tarjetas */}
+      {!closed && (
+        <div className={`rest-slot${timer.running ? " running" : ""}`}>
+          {timer.running ? (
+            <div className="rest-bar" role="timer" aria-live="off" aria-label="Descanso">
+              <span className="muted">Descanso</span><span className="timer">{mmss(timer.left)}</span>
+              <div className="row"><Button variant="secondary" size="sm" onClick={() => timer.add(-15)}>−15 s</Button><Button variant="secondary" size="sm" onClick={() => timer.add(30)}>+30 s</Button><Button variant="ghost" size="sm" onClick={timer.stop}>Saltar</Button></div>
+            </div>
+          ) : <RestSettings prefs={prefs} onChange={updatePrefs} />}
         </div>)}
-      {!closed && <RestSettings prefs={prefs} onChange={updatePrefs} />}
-      <div className="stack">{data?.exercises.map((el) => <ExerciseCard key={el.id + el.exercise_id} el={el} logId={data.id} onChange={reload} onLogged={onLogged} />)}</div>
+      <div className="stack workout">
+        <WarmupSection items={data?.warmup} />
+        {data?.exercises.map((el) => <ExerciseCard key={el.id + el.exercise_id} el={el} logId={data.id} onChange={reload} onLogged={onLogged} />)}
+        <CardioSection cardio={data?.cardio} />
+      </div>
       {finishing && <FinishModal logId={logId!} onDone={setDone} onClose={() => setFinishing(false)} />}
     </>
   );

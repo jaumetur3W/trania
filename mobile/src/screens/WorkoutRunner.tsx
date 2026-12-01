@@ -18,12 +18,13 @@ import {
 import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
 import { kg, mmss } from "../lib/format";
-import { buildRows, parseDraft, pendingDraft, type Draft, type LoadHint, type TableRow } from "../lib/setTable";
+import { buildRows, extraAfterRemove, parseDraft, pendingDraft, type Draft, type LoadHint, type TableRow } from "../lib/setTable";
 import { REST_PRESETS, restSecondsFor, useRestPrefs, useRestTimer, type RestPrefs } from "../lib/restTimer";
 import { AddExerciseModal } from "./AddExerciseModal";
 import { PlateCalculatorModal } from "./PlateCalculatorModal";
 import { ExerciseHelp } from "./ExerciseHelp";
 import { SmartSwapModal } from "./SmartSwapModal";
+import { CardioSection, WarmupSection } from "./SessionExtras";
 import { WorkoutSummaryView } from "./WorkoutSummary";
 import { MUSCLE_LABEL, label } from "../lib/labels";
 import { color, radius, space } from "../theme/tokens";
@@ -50,10 +51,12 @@ interface RowProps {
   /** Fila pendiente: registra la serie. Fila hecha: guarda la corrección. Devuelve si se guardó. */
   onCommit: (row: TableRow, draft: Draft) => Promise<boolean>;
   onUndo: (row: TableRow) => void;
+  /** Quita la fila de la tabla; si la serie estaba hecha, también la borra. Devuelve si se quitó. */
+  onRemove: (row: TableRow) => Promise<boolean>;
 }
 
-/** Una fila de la tabla: SERIE · ANTERIOR · KG · REPS · RIR · ✓. Lo escrito se conserva aunque cambien los valores por defecto. */
-function SetRow({ row, defaults, busy, invalid, current, onCommit, onUndo }: RowProps) {
+/** Una fila de la tabla: SERIE · ANTERIOR · KG · REPS · RIR · ✓ · eliminar. Lo escrito se conserva aunque cambien los valores por defecto. */
+function SetRow({ row, defaults, busy, invalid, current, onCommit, onUndo, onRemove }: RowProps) {
   const { colors } = useBrand();
   const [touched, setTouched] = useState<Partial<Draft>>({});
   const logged = row.kind === "logged";
@@ -98,12 +101,25 @@ function SetRow({ row, defaults, busy, invalid, current, onCommit, onUndo }: Row
       <Pressable
         style={[tbl.check, !logged && current && { borderColor: colors.primary, backgroundColor: alpha(colors.primary, 0.16) }, logged && tbl.checkOn]}
         disabled={busy}
+        hitSlop={3}
         accessibilityRole="button"
         accessibilityLabel={logged ? `Deshacer ${what}` : `Registrar ${what}`}
         accessibilityState={{ checked: logged, disabled: busy }}
         onPress={() => (logged ? onUndo(row) : void submit())}
       >
         <Icon name="check" size={18} tint={logged ? color["primary-contrast"] : current ? colors.primary : color["text-secondary"]} />
+      </Pressable>
+      <Pressable
+        style={tbl.remove}
+        disabled={busy}
+        hitSlop={4}
+        accessibilityRole="button"
+        accessibilityLabel={`Eliminar ${what}`}
+        accessibilityState={{ disabled: busy }}
+        // las filas se identifican por posición: lo escrito aquí no debe pasar a la que ocupe su sitio
+        onPress={async () => { if (await onRemove(row)) setTouched({}); }}
+      >
+        <Icon name="trash-2" size={16} tint={color["text-secondary"]} />
       </Pressable>
     </View>
   );
@@ -117,12 +133,13 @@ const tbl = StyleSheet.create({
   n: { width: 22, textAlign: "center", color: color["text-primary"], fontFamily: fontFamily.heading, fontSize: 15 },
   nWarm: { color: color.warning },
   prev: { flex: 1, minWidth: 40, color: color["text-secondary"], fontFamily: fontFamily.body, fontSize: 12 },
-  input: { height: 40, paddingHorizontal: 2, textAlign: "center", color: color["text-primary"], fontFamily: fontFamily.heading, fontSize: 16, backgroundColor: color.background, borderColor: color.border, borderWidth: 1, borderRadius: radius.md },
+  input: { height: 36, paddingHorizontal: 2, textAlign: "center", color: color["text-primary"], fontFamily: fontFamily.heading, fontSize: 16, backgroundColor: color.background, borderColor: color.border, borderWidth: 1, borderRadius: radius.md },
   inputDone: { backgroundColor: "transparent", borderColor: "transparent" },
   inputInvalid: { borderColor: color.danger },
   inputOff: { opacity: 0.5 },
-  check: { width: 38, height: 40, alignItems: "center", justifyContent: "center", borderRadius: radius.md, borderWidth: 1, borderColor: color.border, backgroundColor: color.background },
+  check: { width: 38, height: 36, alignItems: "center", justifyContent: "center", borderRadius: radius.md, borderWidth: 1, borderColor: color.border, backgroundColor: color.background },
   checkOn: { backgroundColor: color.success, borderColor: color.success },
+  remove: { width: 24, height: 36, alignItems: "center", justifyContent: "center" },
 });
 
 function ExerciseRunnerCard({
@@ -193,16 +210,29 @@ function ExerciseRunnerCard({
     }
   };
 
+  const remove = async (row: TableRow): Promise<boolean> => {
+    if (row.kind === "logged") {
+      if (!(await act.run(() => api.deleteSet(workoutId, row.set!.id)))) return false;
+      setHint(null);
+      onChange();
+    }
+    setBadRow(null);
+    if (row.warmup) {
+      if (row.kind === "pending") setPendingWarm((n) => Math.max(0, n - 1));
+    } else setExtra((n) => extraAfterRemove(el, row, n));
+    return true;
+  };
+
   const removeExercise = async () => {
     if (await act.run(() => api.removeExerciseFromWorkout(workoutId, el.id))) onChange();
   };
 
   return (
-    <Card>
+    <Card style={exStyle.card}>
       <View style={exStyle.header}>
         <View style={{ flex: 1 }}>
-          <Heading level={2}>{el.exercise_name}</Heading>
-          <Muted>
+          <Heading level={2} style={exStyle.title}>{el.exercise_name}</Heading>
+          <Muted style={exStyle.subtitle}>
             {label(MUSCLE_LABEL, el.primary_muscle)} · objetivo{" "}
             {el.target_sets} × {el.reps_min}–{el.reps_max} · RIR {el.rir_target} · {el.rest_seconds}s descanso
           </Muted>
@@ -257,6 +287,7 @@ function ExerciseRunnerCard({
           <Text style={[tbl.headText, { width: 50 }]}>Reps</Text>
           <Text style={[tbl.headText, { width: 40 }]}>RIR</Text>
           <View style={{ width: 38 }} />
+          <View style={{ width: 24 }} />
         </View>
         {rows.map((row) => (
           <SetRow
@@ -267,6 +298,7 @@ function ExerciseRunnerCard({
             current={row.key === currentKey}
             onCommit={commit}
             onUndo={undo}
+            onRemove={remove}
             defaults={
               row.kind === "logged"
                 ? { weight: String(row.set!.weight_kg), reps: String(row.set!.reps), rir: row.set!.rir === null ? "" : String(row.set!.rir) }
@@ -343,9 +375,12 @@ function ExerciseRunnerCard({
 }
 
 const exStyle = StyleSheet.create({
+  card: { padding: space[3], gap: space[2] },
+  title: { fontSize: 16, lineHeight: 20 },
+  subtitle: { fontSize: 12 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: space[2] },
-  metaBox: { backgroundColor: color["surface-raised"], padding: space[3], borderRadius: radius.md, gap: 4 },
-  table: { gap: 6, marginTop: space[1] },
+  metaBox: { backgroundColor: color["surface-raised"], padding: space[2], borderRadius: radius.md, gap: 4 },
+  table: { gap: 3 },
   hintActions: { flexDirection: "row", gap: space[2] },
   addRow: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
 });
@@ -515,6 +550,8 @@ export function WorkoutRunner({
     <RunnerLayout pinned={pinned}>
       <RestSettings prefs={prefs} onChange={updatePrefs} />
 
+      <WarmupSection items={log.warmup} />
+
       {log.exercises.map((el) => (
         <ExerciseRunnerCard
           key={el.id}
@@ -525,6 +562,8 @@ export function WorkoutRunner({
           canRemove={log.source === "free"}
         />
       ))}
+
+      <CardioSection cardio={log.cardio} />
 
       {log.source === "free" ? (
         <Button variant="secondary" size="sm" icon="plus" onPress={() => setShowAdd(true)}>
@@ -600,7 +639,7 @@ const runStyle = StyleSheet.create({
   topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space[2] },
   timerCard: { borderWidth: 1, borderRadius: radius.lg, padding: space[3] },
   timerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  timerText: { color: color.secondary, fontFamily: fontFamily.heading, fontSize: 28 },
+  timerText: { color: color.secondary, fontFamily: fontFamily.heading, fontSize: 28, fontVariant: ["tabular-nums"] },
   timerButtons: { flexDirection: "row", gap: space[2] },
   bottomActions: { gap: space[3], marginTop: space[4], marginBottom: space[6] },
 });

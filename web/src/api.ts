@@ -469,6 +469,12 @@ export interface Exercise {
   secondary_muscles: string[]; movement_pattern: string; exercise_type: "compound" | "isolation"; equipment: string[];
   difficulty: number; joint_stress: string[]; technique: string | null; common_mistakes: string[];
   sets_min: number; sets_max: number; reps_min: number; reps_max: number; rest_seconds: number; rir_recommended: number;
+  /** Creado por ti y todavía privado. */
+  is_custom?: boolean; review_status?: "pending" | "approved" | "rejected" | null;
+}
+export interface ExerciseProposal {
+  id: string; name: string; description: string | null; primary_muscle: string; equipment: string[];
+  exercise_type: "compound" | "isolation"; created_at: string; same_name_count: number;
 }
 export interface SportProfile {
   member_id: string; goal: string; experience_level: string; days_per_week: number; session_minutes: number;
@@ -476,7 +482,9 @@ export interface SportProfile {
   weight_kg: number | null; sports_history: string | null; health_data_consent_at: string;
 }
 export interface PlanExercise { id: string; exercise_id: string; exercise_name: string; primary_muscle: string; position: number; role: string; sets: number; reps_min: number; reps_max: number; rest_seconds: number; rir_target: number; justification: string | null }
-export interface PlanSession { id: string; day_index: number; weekday?: number | null; name: string; focus: string[]; est_minutes: number; status: string; exercises: PlanExercise[] }
+export interface PlanSession { id: string; day_index: number; weekday?: number | null; name: string; focus: string[]; est_minutes: number; status: string; exercises: PlanExercise[]; warmup?: WarmupMove[]; cardio?: CardioBlock | null }
+export interface WarmupMove { name: string; detail: string }
+export interface CardioBlock { minutes: number; intensity: "suave" | "moderada"; how: string; options: string[] }
 export interface WorkoutPlan {
   id: string; member_id: string; name: string; goal: string; status: string; generator_version: string; created_at: string;
   rationale: { code: string; message: string }[]; warnings: string[]; weekly_sets: Record<string, number>; sessions: PlanSession[];
@@ -558,6 +566,7 @@ export interface Recommendation {
 export interface WorkoutLogData {
   id: string; session_name: string; status: "in_progress" | "completed" | "abandoned"; started_at: string; finished_at: string | null;
   feeling: number | null; exercises: ExerciseLog[]; recommendations: Recommendation[]; new_records: string[];
+  warmup?: WarmupMove[]; cardio?: CardioBlock | null;
 }
 export interface WorkoutSummary { id: string; session_id?: string | null; session_name: string; status: string; started_at: string; finished_at: string | null; feeling: number | null; working_sets: number; volume_kg: number }
 export interface RecordRow { exercise_id: string; exercise_name: string; kind: string; value: number; reps: number; weight_kg: number; achieved_at: string }

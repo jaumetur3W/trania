@@ -114,3 +114,27 @@ describe("regenerar rutina", () => {
     expect(go).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("semana y sesiones plegables", () => {
+  const ex = (n: string) => ({ id: `e-${n}`, exercise_id: n, exercise_name: `Ejercicio ${n}`, primary_muscle: "chest", position: 1, role: "main", sets: 3, reps_min: 8, reps_max: 10, rest_seconds: 90, rir_target: 2, justification: null });
+  const mk = (n: number, weekday: number) => ({ id: `s${n}`, day_index: n, weekday, name: `Sesión ${n}`, focus: [], est_minutes: 45, status: "planned", exercises: [ex(`R${n}`)] });
+  const base = { id: "p1", name: "Plan", goal: "hypertrophy", status: "active", created_at: "2026-11-01T00:00:00Z", generator_version: "x", rationale: [], warnings: [], weekly_sets: {}, params: {}, sessions: [mk(1, 0), mk(2, 2)] };
+
+  it("solo la sesión destacada está abierta; las demás muestran un resumen y se abren al tocar", async () => {
+    render(<MemoryRouter><PlanView plan={base as never} highlight={{ id: "s2", label: "Hoy toca" }} /></MemoryRouter>);
+    expect(screen.getByText("Ejercicio R2")).toBeInTheDocument();
+    expect(screen.queryByText("Ejercicio R1")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ver los 1 ejercicios de Sesión 1" }));
+    expect(screen.getByText("Ejercicio R1")).toBeInTheDocument();
+    expect(screen.queryByText("Ejercicio R2")).not.toBeInTheDocument();      // se abre una a la vez
+  });
+
+  it("la tira de la semana marca descansos y sesiones hechas, y abre la sesión del día tocado", async () => {
+    render(<MemoryRouter><PlanView plan={base as never} done={new Set(["s1"])} /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: /^Lunes.*: Sesión 1, hecha$/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Martes.*: descanso$/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Miércoles.*: Sesión 2$/ }));
+    expect(screen.getByText("Ejercicio R2")).toBeInTheDocument();
+    expect(screen.queryByText("Ejercicio R1")).not.toBeInTheDocument();
+  });
+});

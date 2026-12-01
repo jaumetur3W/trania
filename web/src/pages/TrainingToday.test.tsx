@@ -68,7 +68,7 @@ describe("Entrenar: la sesión que toca hoy, no la primera de la rutina", () => 
     renderTraining();
     const top = (await screen.findByText("Lunes pecho", { selector: "h3" })).closest(".workout") as HTMLElement;   // el ciclo vuelve al lunes
     expect(within(top).getByText(/Hoy ya has entrenado/)).toBeInTheDocument();
-    expect(within(top).getByText(/El próximo lunes|Lunes/)).toBeInTheDocument();
+    expect(within(top).getByText(/^El (próximo )?lunes$/)).toBeInTheDocument();
     expect(within(top).queryByText("Hoy")).not.toBeInTheDocument();
   });
 

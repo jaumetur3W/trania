@@ -29,8 +29,10 @@ export interface SportProfile {
   limitations_note: string | null; height_cm: number | null; weight_kg: number | null; sports_history: string | null; health_data_consent_at?: string;
 }
 export type SportProfileInput = Omit<SportProfile, "health_data_consent_at"> & { health_data_consent: true };
-export interface PlanExercise { id?: string; exercise_id?: string; exercise_name: string; role: string; sets: number; reps_min: number; reps_max: number; rest_seconds: number; rir_target: number; justification?: string | null }
-export interface PlanSession { id?: string; day_index: number; weekday?: number | null; name: string; est_minutes: number; exercises: PlanExercise[] }
+export interface PlanExercise { id?: string; exercise_id?: string; exercise_name: string; primary_muscle?: string; role: string; sets: number; reps_min: number; reps_max: number; rest_seconds: number; rir_target: number; justification?: string | null }
+export interface PlanSession { id?: string; day_index: number; weekday?: number | null; name: string; est_minutes: number; exercises: PlanExercise[]; warmup?: WarmupMove[]; cardio?: CardioBlock | null }
+export interface WarmupMove { name: string; detail: string }
+export interface CardioBlock { minutes: number; intensity: "suave" | "moderada"; how: string; options: string[] }
 export interface WorkoutPlan {
   id: string; name: string; goal: string; status: string; generator_version?: string; created_at: string;
   rationale: { code?: string; message: string }[]; warnings: string[]; weekly_sets: Record<string, number>; sessions: PlanSession[];
@@ -100,6 +102,8 @@ export interface WorkoutLog {
   feeling: number | null;
   notes: string | null;
   exercises: ExerciseLog[];
+  warmup?: WarmupMove[];
+  cardio?: CardioBlock | null;
   recommendations: Recommendation[];
   new_records: string[];
   source?: "app" | "free" | "import" | string;
@@ -263,6 +267,16 @@ export interface ExerciseCatalogItem {
   movement_pattern: string;
   reps_min?: number;
   reps_max?: number;
+  /** Creado por ti y todavía privado. */
+  is_custom?: boolean;
+}
+
+export interface CustomExerciseInput {
+  name: string;
+  primary_muscle: string;
+  exercise_type: "compound" | "isolation";
+  equipment: string[];
+  description: string | null;
 }
 
 export interface SwapOption {
@@ -504,6 +518,8 @@ export function createClient(opts: ClientOptions = {}) {
       try { return await request<NutritionSummary>(`/me/nutrition?days=${days}`); } catch (e) { if (e instanceof ApiError && (e.status === 404 || e.status === 409)) return null; throw e; }
     },
     saveNutritionTarget: (t: NutritionTarget) => request<NutritionTarget>("/me/nutrition/target", send("PUT", t)),
+    /** Crea un ejercicio propio (privado); TranIA lo revisa para ampliar el catálogo general. */
+    createExercise: (body: CustomExerciseInput) => request<ExerciseCatalogItem>("/me/exercises", send("POST", body)),
     exercisesCatalog: (muscle?: string, equipment?: string) => {
       const q = new URLSearchParams();
       if (muscle) q.set("muscle", muscle);

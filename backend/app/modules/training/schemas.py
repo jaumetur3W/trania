@@ -98,6 +98,49 @@ class ExerciseOut(BaseModel):
     rest_seconds: int
     rir_recommended: int
     is_active: bool
+    is_custom: bool = False
+    review_status: str | None = None
+
+
+class CustomExerciseIn(BaseModel):
+    """Ejercicio que crea un socio: solo lo que sabe cualquiera. El resto lo completa quien lo revisa."""
+
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=2, max_length=100)
+    primary_muscle: str
+    equipment: list[str] = Field(min_length=1, max_length=5)
+    exercise_type: Literal["compound", "isolation"]
+    description: str | None = Field(None, max_length=1000)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _n(cls, v):
+        return " ".join(v.split()) if isinstance(v, str) else v
+
+    @field_validator("primary_muscle")
+    @classmethod
+    def _m(cls, v):
+        if v not in MUSCLES:
+            raise ValueError("Grupo muscular no válido")
+        return v
+
+    @field_validator("equipment")
+    @classmethod
+    def _eq(cls, v):
+        return _subset(v, EQUIPMENT, "Equipamiento")
+
+
+class ExerciseProposalOut(BaseModel):
+    """Propuesta pendiente tal como la ve quien revisa: sin ningún dato de su creador."""
+
+    id: uuid.UUID
+    name: str
+    description: str | None
+    primary_muscle: str
+    equipment: list[str]
+    exercise_type: str
+    created_at: datetime
+    same_name_count: int
 
 
 class MuscleOut(BaseModel):
@@ -183,6 +226,20 @@ class PlanExerciseOut(BaseModel):
     justification: str | None
 
 
+class WarmupMoveOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    name: str
+    detail: str
+
+
+class CardioOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    minutes: int
+    intensity: str  # suave | moderada
+    how: str
+    options: list[str]
+
+
 class PlanSessionOut(BaseModel):
     id: uuid.UUID
     day_index: int
@@ -192,6 +249,8 @@ class PlanSessionOut(BaseModel):
     est_minutes: int
     status: str
     exercises: list[PlanExerciseOut]
+    warmup: list[WarmupMoveOut] = []  # calentamiento y activación (incluido en est_minutes)
+    cardio: CardioOut | None = None   # al final, con el tiempo que sobra; NO incluido en est_minutes
 
 
 class ScheduleSessionIn(BaseModel):

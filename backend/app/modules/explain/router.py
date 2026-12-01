@@ -36,6 +36,7 @@ def analyze_my_exercise(exercise_id: uuid.UUID, db: DbSession, user: User = SELF
     """Progreso y posible estancamiento de un ejercicio, con motivos del motor de progresión."""
     member = _member(db, user)
     ex = db.get(Exercise, exercise_id)
-    if ex is None or (ex.gym_id is not None and ex.gym_id != member.gym_id):
+    if ex is None or (ex.gym_id is not None and ex.gym_id != member.gym_id) or (
+            ex.owner_member_id is not None and ex.owner_member_id != member.id):
         raise HTTPException(404, "Ejercicio no encontrado.")
     return service.analyze_exercise(db, member, ex)

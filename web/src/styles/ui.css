@@ -205,7 +205,7 @@ button.avatar:hover { border-color: var(--color-primary); }
 .chip.on { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-contrast); }
 /* Tabla de series (estilo Hevy): SERIE · ANTERIOR · KG · REPS · RIR · ✓ */
 .settable { display: grid; gap: 6px; margin: var(--space-3) 0; min-width: 0; }
-.settable-head, .settable-row { display: grid; grid-template-columns: 1.7rem minmax(2.6rem, 1fr) minmax(3.4rem, 4.8rem) minmax(2.8rem, 3.8rem) minmax(2.2rem, 3rem) 2.4rem; align-items: center; gap: 4px; }
+.settable-head, .settable-row { display: grid; grid-template-columns: 1.7rem minmax(2.6rem, 1fr) minmax(3.4rem, 4.8rem) minmax(2.8rem, 3.8rem) minmax(2.2rem, 3rem) 2.4rem 1.8rem; align-items: center; gap: 4px; }
 .settable-head { padding: 0 var(--space-2); font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-secondary); text-align: center; }
 .settable-head span:nth-child(2) { text-align: left; }
 .settable-row { min-width: 0; padding: 6px var(--space-2); border-radius: var(--radius-md); background: var(--color-surface-raised); border: 1px solid transparent; transition: background var(--motion-fast), border-color var(--motion-fast); }
@@ -221,6 +221,9 @@ button.avatar:hover { border-color: var(--color-primary); }
 .settable-check:hover:not(:disabled) { border-color: var(--color-success); color: var(--color-success); }
 .settable-check.on { background: var(--color-success); border-color: var(--color-success); color: var(--color-primary-contrast); }
 .settable-check:disabled { opacity: .6; cursor: default; }
+.settable-remove { width: 100%; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-sm, 8px); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.settable-remove:hover:not(:disabled) { color: var(--color-danger); }
+.settable-remove:disabled { opacity: .6; cursor: default; }
 /* Nombre del ejercicio a la izquierda y su etiqueta (Principal / Complementario / Accesorio) SIEMPRE a la derecha, nunca debajo */
 .exercise-line { display: flex; flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); min-width: 0; }
 .exercise-line > strong { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
@@ -233,9 +236,25 @@ button.avatar:hover { border-color: var(--color-primary); }
 .sessionedit-fields .input { width: 100%; min-width: 0; text-align: center; }
 .sessionedit-actions { display: flex; gap: 2px; }
 @media (max-width: 480px) { .sessionedit-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sessionedit-actions { grid-column: 1 / -1; justify-content: flex-end; } }
-.rest-bar { position: sticky; top: 64px; z-index: 15; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--color-surface); border: 2px solid var(--color-primary); }
-.rest-bar .timer { font: 800 2.4rem var(--font-heading); font-variant-numeric: tabular-nums; color: var(--color-primary); }
-@media (max-width: 860px) { .rest-bar { top: 56px; } }
+.rest-slot { min-height: 52px; display: grid; align-content: center; margin-bottom: var(--space-3); }
+.rest-slot.running { position: sticky; top: 64px; z-index: 15; }
+.rest-bar { height: 52px; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-3); border-radius: var(--radius-lg); background: var(--color-surface); border: 2px solid var(--color-primary); }
+.rest-bar .row { flex-wrap: nowrap; gap: var(--space-1); }
+.rest-bar .timer { font: 800 1.7rem var(--font-heading); font-variant-numeric: tabular-nums; color: var(--color-primary); }
+@media (max-width: 860px) { .rest-slot.running { top: 56px; } }
+@media (max-width: 420px) { .rest-bar > .muted { display: none; } }
+
+/* Pantalla de entrenamiento: tarjetas compactas */
+.workout { gap: var(--space-3); }
+.workout .card { padding: var(--space-3); }
+.workout h2 { font-size: 1.05rem; }
+.workout .row.between .muted { font-size: .8rem; }
+.workout .progress { height: 5px; margin-top: var(--space-2); }
+.workout .settable { gap: 3px; margin: var(--space-2) 0; }
+.workout .settable-row { padding: 2px var(--space-2); }
+.workout .settable-input { min-height: 34px; }
+.workout .settable-check, .workout .settable-remove { height: 34px; }
+.workout .alert { padding: var(--space-2) var(--space-3); margin-bottom: var(--space-2); font-size: .82rem; }
 
 /* ---------- Segmented Navigation (Sub-apartados) ---------- */
 .segmented-nav {
@@ -569,3 +588,40 @@ button.avatar:hover { border-color: var(--color-primary); }
 .help-panel { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface-raised); border-left: 3px solid var(--color-secondary); font-size: .88rem; line-height: 1.5; }
 .help-panel strong { font-family: var(--font-heading); font-size: .95rem; }
 .help-panel p { margin: 0; color: var(--color-text-primary); max-width: 62ch; }
+
+/* Calentamiento y cardio de una sesión: plegados para no alargar la pantalla */
+.session-extra { margin: var(--space-2) 0; padding: 0 var(--space-3); border: 1px dashed var(--color-border); border-radius: var(--radius-md); }
+.session-extra summary { cursor: pointer; padding: var(--space-2) 0; font-weight: 600; font-size: .88rem; }
+.session-extra ul { margin: 0 0 var(--space-2); padding-left: 1.1rem; display: grid; gap: 4px; font-size: .85rem; }
+.session-extra p { margin: 0 0 var(--space-2); font-size: .85rem; }
+
+/* ---------- Entrenar: tarjeta de hoy, semana y sesiones plegables ---------- */
+.workout-preview { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.workout-preview li { padding: 4px 10px; border-radius: var(--radius-pill); background: var(--color-surface); border: 1px solid var(--color-border); font-size: .8rem; color: var(--color-text-secondary); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workout-preview li.more { border-style: dashed; }
+.train-profile { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+
+.weekstrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); padding: var(--space-2); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+.weekstrip-day { display: grid; justify-items: center; gap: 6px; padding: 8px 2px; min-height: 64px; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); font: 600 .75rem var(--font-body); cursor: default; min-width: 0; }
+button.weekstrip-day { cursor: pointer; transition: background var(--motion-fast), border-color var(--motion-fast); }
+button.weekstrip-day:hover { background: var(--color-surface-raised); }
+.weekstrip-day.today .weekstrip-name { color: var(--color-primary); }
+.weekstrip-day.open { background: var(--color-surface-raised); border-color: var(--color-primary); color: var(--color-text-primary); }
+.weekstrip-name { text-transform: uppercase; letter-spacing: .04em; }
+.weekstrip-dot { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--color-border); color: var(--color-text-secondary); }
+.weekstrip-day.has .weekstrip-dot { border-color: var(--color-primary); color: var(--color-primary); }
+.weekstrip-day.done .weekstrip-dot { background: var(--color-success); border-color: var(--color-success); color: var(--color-primary-contrast); }
+.weekstrip-dot.rest { width: 8px; height: 8px; margin: 10px 0; background: var(--color-border); border: 0; }
+.weekstrip-day.today:not(.has) .weekstrip-dot.rest { background: var(--color-primary); }
+
+.session-list { align-items: start; }
+.session-item { scroll-margin-top: 76px; min-width: 0; }
+.session-item.open .card { border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border)); }
+.session-toggle { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.session-toggle:hover { background: var(--color-surface-raised); color: var(--color-text-primary); }
+.session-toggle svg { transition: transform var(--motion-fast); }
+.session-item.open .session-toggle svg { transform: rotate(180deg); }
+.session-summary { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); width: 100%; margin-bottom: var(--space-3); padding: 10px 12px; border: 1px dashed var(--color-border); border-radius: var(--radius-md); background: transparent; color: var(--color-text-primary); font: 500 .88rem var(--font-body); text-align: left; cursor: pointer; }
+.session-summary:hover { background: var(--color-surface-raised); }
+@media (max-width: 480px) { .weekstrip-dot { width: 24px; height: 24px; } .weekstrip-day { font-size: .68rem; } }
+@media (prefers-reduced-motion: reduce) { .session-toggle svg { transition: none; } }

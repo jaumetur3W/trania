@@ -92,6 +92,42 @@ describe("Sesión de entrenamiento", () => {
     expect(await screen.findByRole("group", { name: "serie 1 pendiente" })).toBeInTheDocument();
   });
 
+  it("elimina series pendientes y hechas: la fila desaparece y la hecha se borra en el servidor", async () => {
+    const calls = mockRunner();
+    renderRunner();
+    await screen.findByText("Press de banca con barra");
+    await userEvent.click(screen.getByRole("button", { name: "Eliminar serie 3" }));
+    expect(screen.getAllByRole("group", { name: /serie \d pendiente/ })).toHaveLength(2);
+    expect(calls).toHaveLength(0);                                                             // una pendiente no está guardada
+    await userEvent.click(screen.getByRole("button", { name: "Registrar serie 1" }));
+    await screen.findByRole("group", { name: "serie 1 hecha" });
+    await userEvent.click(screen.getByRole("button", { name: "Eliminar serie 1" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.url.endsWith("/sets/s1"))).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("group", { name: "serie 1 hecha" })).not.toBeInTheDocument());
+    expect(screen.getAllByRole("group", { name: /serie \d pendiente/ })).toHaveLength(1);       // no reaparece como pendiente
+    await userEvent.click(screen.getByRole("button", { name: "Añadir serie" }));
+    expect(screen.getAllByRole("group", { name: /serie \d pendiente/ })).toHaveLength(2);
+  });
+
+  it("al recargar tras registrar una serie no aparece «Cargando…» (movería la pantalla)", async () => {
+    mockRunner();
+    renderRunner();
+    await screen.findByText("Press de banca con barra");
+    // la recarga se deja pendiente para ver la pantalla mientras dura
+    const api = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    let release = () => {}, reloading = false;
+    vi.mocked(globalThis.fetch).mockImplementation((url, init) => {
+      if ((init?.method ?? "GET") !== "GET") return api(url, init);
+      reloading = true;
+      return new Promise((resolve) => { release = () => resolve(api(url, init)); });
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Registrar serie 1" }));
+    await waitFor(() => expect(reloading).toBe(true));
+    expect(screen.queryByText("Cargando…")).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByRole("group", { name: "serie 1 hecha" })).toBeInTheDocument();
+  });
+
   it("al llegar al objetivo ofrece subir el peso: «Subir a…» cambia las series siguientes, «Ahora no» no cambia nada", async () => {
     const hint = { from_kg: 45, to_kg: 47.5, reps_min: 6, reps_max: 10, message: "Has llegado a 10 repeticiones: prueba 47.5 kg en la siguiente serie y vuelve a 6–10." };
     mockRunner({ hint });

@@ -10,6 +10,7 @@ import {
   Empty,
   Field,
   Heading,
+  Icon,
   Input,
   Loading,
   ModalDialog,
@@ -23,7 +24,7 @@ import { Screen } from "../ui/Screen";
 import { useSession } from "../session";
 import { useAction, useLoad } from "../lib/useLoad";
 import { dateFmt } from "../lib/format";
-import { WEEKDAYS, pickBadge, pickHomeSession } from "../lib/schedule";
+import { WEEKDAYS, doneThisWeek, pickBadge, pickHomeSession, weekdayIndex } from "../lib/schedule";
 import { EQUIPMENT, GOALS, JOINTS, LEVELS, MUSCLE_LABEL, PATTERN, ROLE, label } from "../lib/labels";
 import { useBrand } from "../brand";
 import { color, radius, space } from "../theme/tokens";
@@ -33,6 +34,7 @@ import { WorkoutRunner } from "./WorkoutRunner";
 import { ClassesView } from "./Classes";
 import { SessionEditorModal } from "./SessionEditor";
 import { ExerciseHelp } from "./ExerciseHelp";
+import { CardioSection, WarmupSection } from "./SessionExtras";
 
 export const MEDICAL_NOTICE = "Las rutinas son orientativas y no sustituyen a un profesional sanitario. TranIA no realiza diagnósticos.";
 
@@ -168,7 +170,49 @@ function ProfileForm({ profile, onSaved, onCancel }: { profile: SportProfile | n
 
 const range = (a: number, b: number) => (a === b ? String(a) : `${a}–${b}`);
 
-function SessionCard({ s, onStart, onEdit, highlight, goal }: { s: PlanSession; onStart?: () => void; onEdit?: () => void; highlight?: string; goal?: string }) {
+/** Músculos principales de una sesión, de más a menos ejercicios («Pecho, Tríceps»). */
+function sessionMuscles(s: PlanSession): string {
+  const count: Record<string, number> = {};
+  s.exercises.forEach((e) => { if (e.primary_muscle) count[e.primary_muscle] = (count[e.primary_muscle] ?? 0) + 1; });
+  return Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => label(MUSCLE_LABEL, m)).join(", ");
+}
+
+/** Tira de la semana: un botón por día (L–D) con la sesión que toca, la de hoy resaltada y las ya hechas marcadas. */
+export function WeekStrip({ sessions, done, openId, onPick, now = new Date() }: { sessions: PlanSession[]; done: Set<string>; openId: string | null; onPick: (s: PlanSession) => void; now?: Date }) {
+  const { colors } = useBrand();
+  if (!sessions.some((s) => s.weekday != null)) return null;
+  const today = weekdayIndex(now);
+  return (
+    <View accessibilityLabel="Tu semana de entrenamiento" style={{ flexDirection: "row", gap: 4, padding: space[2], borderRadius: radius.lg, borderWidth: 1, borderColor: color.border, backgroundColor: color.surface }}>
+      {WEEKDAYS.map((name, d) => {
+        const s = sessions.find((x) => x.weekday === d);
+        const isDone = Boolean(s && s.id && (done.has(s.id) || done.has(s.name)));
+        const open = Boolean(s && s.id && openId === s.id);
+        const text = `${name}${d === today ? " (hoy)" : ""}`;
+        const body = (
+          <>
+            <Text style={{ fontSize: 11, fontFamily: fontFamily.bodyBold, letterSpacing: 0.4, textTransform: "uppercase", color: d === today ? colors.primary : color["text-secondary"] }}>{name.slice(0, 3)}</Text>
+            {s ? (
+              <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: isDone ? color.success : colors.primary, backgroundColor: isDone ? color.success : "transparent" }}>
+                <Icon name={isDone ? "check" : "activity"} size={14} tint={isDone ? colors.buttonText : colors.primary} />
+              </View>
+            ) : (
+              <View style={{ width: 8, height: 8, marginVertical: 10, borderRadius: 4, backgroundColor: d === today ? colors.primary : color.border }} />
+            )}
+          </>
+        );
+        const box = { flex: 1, minWidth: 0, alignItems: "center" as const, gap: 6, paddingVertical: 8, borderRadius: radius.md, borderWidth: 1, borderColor: open ? colors.primary : "transparent", backgroundColor: open ? color["surface-raised"] : "transparent" };
+        return s ? (
+          <Pressable key={d} accessibilityRole="button" accessibilityLabel={`${text}: ${s.name}${isDone ? ", hecha" : ""}`} accessibilityState={{ selected: open }} onPress={() => onPick(s)} style={box}>{body}</Pressable>
+        ) : (
+          <View key={d} accessible accessibilityLabel={`${text}: descanso`} style={box}>{body}</View>
+        );
+      })}
+    </View>
+  );
+}
+
+function SessionCard({ s, onStart, onEdit, highlight, goal, open, onToggle, isDone }: { s: PlanSession; onStart?: () => void; onEdit?: () => void; highlight?: string; goal?: string; open: boolean; onToggle: () => void; isDone?: boolean }) {
   const { colors } = useBrand();
   return (
     <Card
@@ -176,13 +220,24 @@ function SessionCard({ s, onStart, onEdit, highlight, goal }: { s: PlanSession; 
       action={
         <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
           {highlight ? <Badge tone="primary">{highlight}</Badge> : null}
+          {isDone ? <Badge tone="success">Hecha</Badge> : null}
           {s.weekday != null ? <Badge tone="info">{WEEKDAYS[s.weekday]}</Badge> : null}
-          <Muted>{s.est_minutes} min</Muted>
+          <Muted>{`${s.est_minutes} min${s.cardio ? ` + ${s.cardio.minutes} cardio` : ""}`}</Muted>
           {onEdit ? <Button variant="ghost" size="sm" icon="edit-2" accessibilityLabel={`Editar ${s.name} (día ${s.day_index})`} onPress={onEdit} /> : null}
+          <Pressable accessibilityRole="button" accessibilityLabel={`${open ? "Ocultar" : "Mostrar"} los ejercicios de ${s.name}`} accessibilityState={{ expanded: open }} onPress={onToggle} hitSlop={8} style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}>
+            <Icon name={open ? "chevron-up" : "chevron-down"} size={20} />
+          </Pressable>
         </View>
       }
     >
-      {s.exercises.map((e, i) => (
+      {!open ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Ver los ${s.exercises.length} ejercicios de ${s.name}`} onPress={onToggle} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space[3], padding: space[3], borderRadius: radius.md, borderWidth: 1, borderStyle: "dashed", borderColor: color.border }}>
+          <Text style={{ flex: 1, color: colors.text, fontFamily: fontFamily.body, fontSize: 14 }}>{`${s.exercises.length} ejercicios${sessionMuscles(s) ? ` · ${sessionMuscles(s)}` : ""}`}</Text>
+          <Muted>Ver</Muted>
+        </Pressable>
+      ) : null}
+      {open ? <WarmupSection items={s.warmup} /> : null}
+      {open ? s.exercises.map((e, i) => (
         <View key={`${e.exercise_name}-${i}`} style={{ gap: 2 }} accessible accessibilityLabel={`${e.exercise_name}, ${e.sets} series de ${range(e.reps_min, e.reps_max)} repeticiones`}>
           {/* El nombre puede ocupar dos líneas; la etiqueta de rol queda siempre a la derecha y en la primera */}
           <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[2], alignItems: "flex-start" }}>
@@ -201,9 +256,10 @@ function SessionCard({ s, onStart, onEdit, highlight, goal }: { s: PlanSession; 
             ctx={{ role: e.role, sets: e.sets, reps_min: e.reps_min, reps_max: e.reps_max, rest_seconds: e.rest_seconds, rir_target: e.rir_target, justification: e.justification, goal }}
           />
         </View>
-      ))}
+      )) : null}
+      {open ? <CardioSection cardio={s.cardio} /> : null}
       {onStart ? (
-        <Button size="md" icon="play" onPress={onStart} style={{ marginTop: space[2] }}>
+        <Button size="md" icon="play" variant={open ? "primary" : "secondary"} onPress={onStart} style={{ marginTop: space[2] }}>
           Comenzar sesión
         </Button>
       ) : null}
@@ -231,8 +287,10 @@ export function RegenerateButton({ hasPlan, busy, onConfirm }: { hasPlan: boolea
   );
 }
 
-export function PlanView({ plan, onStartSession, onEditSession, highlight }: { plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void; onEditSession?: (s: PlanSession) => void; highlight?: { id?: string; label: string } }) {
+export function PlanView({ plan, onStartSession, onEditSession, highlight, done }: { plan: WorkoutPlan; onStartSession?: (s: PlanSession) => void; onEditSession?: (s: PlanSession) => void; highlight?: { id?: string; label: string }; done?: Set<string> }) {
   const { colors } = useBrand();
+  // Solo una sesión abierta a la vez (la de hoy, o la primera): el resto queda plegado con su resumen
+  const [openId, setOpenId] = useState<string | null>(highlight?.id ?? plan.sessions[0]?.id ?? null);
 
   return (
     <View style={{ gap: space[4] }}>
@@ -243,10 +301,14 @@ export function PlanView({ plan, onStartSession, onEditSession, highlight }: { p
         </View>
         <Badge tone={plan.status === "active" ? "success" : "neutral"}>{plan.status === "active" ? "Activa" : "Archivada"}</Badge>
       </View>
+      <WeekStrip sessions={plan.sessions} done={done ?? new Set()} openId={openId} onPick={(s) => setOpenId(s.id ?? null)} />
       {plan.sessions.map((s) => (
         <SessionCard
           key={s.id ?? s.day_index}
           s={s}
+          open={openId === (s.id ?? `d${s.day_index}`)}
+          onToggle={() => setOpenId(openId === (s.id ?? `d${s.day_index}`) ? null : (s.id ?? `d${s.day_index}`))}
+          isDone={Boolean(done && ((s.id && done.has(s.id)) || done.has(s.name)))}
           onStart={onStartSession ? () => onStartSession(s) : undefined}
           onEdit={onEditSession && plan.status === "active" && s.id ? () => onEditSession(s) : undefined}
           highlight={highlight?.id && highlight.id === s.id ? highlight.label : undefined}
@@ -511,6 +573,14 @@ export function TrainScreen() {
                         {pickBadge(pick) ? <View style={{ flexDirection: "row" }}><Badge tone={pick.mode === "today" ? "primary" : "neutral"}>{pickBadge(pick)}</Badge></View> : null}
                         <Heading level={3}>{pick.session.name}</Heading>
                         <Muted>{pick.session.exercises.length} ejercicios · ~{pick.session.est_minutes} min estimados</Muted>
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }} accessibilityLabel="Ejercicios de la sesión">
+                          {pick.session.exercises.slice(0, 4).map((e, i) => (
+                            <View key={i} style={{ maxWidth: "100%", paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, borderWidth: 1, borderColor: color.border, backgroundColor: color.surface }}>
+                              <Text numberOfLines={1} style={{ fontSize: 12, color: color["text-secondary"], fontFamily: fontFamily.body }}>{e.exercise_name}</Text>
+                            </View>
+                          ))}
+                          {pick.session.exercises.length > 4 ? <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, borderWidth: 1, borderStyle: "dashed", borderColor: color.border }}><Text style={{ fontSize: 12, color: color["text-secondary"], fontFamily: fontFamily.body }}>{`+${pick.session.exercises.length - 4} más`}</Text></View> : null}
+                        </View>
                         {pick.mode === "next" ? <Muted>{pick.restDay ? "Hoy no tienes sesión programada." : "Hoy ya has entrenado. ¡Buen trabajo!"}</Muted> : null}
                         <Button size="md" icon="play" variant={pick.mode === "today" ? "primary" : "secondary"} onPress={() => void startSession(pick.session)}>
                           Comenzar sesión
@@ -541,7 +611,7 @@ export function TrainScreen() {
                   {full.loading && !plan && activeId ? (
                     <Loading />
                   ) : plan ? (
-                    <PlanView plan={plan} onStartSession={startSession} onEditSession={setEditingSession} highlight={pick ? { id: pick.session.id, label: pick.mode === "today" ? "Hoy toca" : "Siguiente" } : undefined} />
+                    <PlanView plan={plan} onStartSession={startSession} onEditSession={setEditingSession} done={doneThisWeek(history.data ?? [])} highlight={pick ? { id: pick.session.id, label: pick.mode === "today" ? "Hoy toca" : "Siguiente" } : undefined} />
                   ) : (
                     <Card><Empty icon="clipboard">Aún no tienes rutina. Genera la primera con el botón de arriba.</Empty></Card>
                   )}

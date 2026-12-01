@@ -30,7 +30,7 @@ from app.modules.tracking.schemas import (
     SetOut,
     WorkoutLogOut,
 )
-from app.modules.training.service import visible_exercises
+from app.modules.training.service import session_conditioning, visible_exercises
 
 LOWER_BODY = {"quads", "hamstrings", "glutes", "calves"}
 HISTORY_WINDOW = 8
@@ -77,7 +77,7 @@ def add_free_exercise(db: Session, log: WorkoutLog, exercise_id: uuid.UUID) -> E
     if log.source != "free":
         raise HTTPException(409, "Solo se pueden añadir ejercicios a un entrenamiento libre")
     # Aislamiento multi-tenant: catálogo global o propio del gimnasio de la sesión
-    ex = db.scalar(visible_exercises(log.gym_id).where(Exercise.id == exercise_id))
+    ex = db.scalar(visible_exercises(log.gym_id, log.member_id).where(Exercise.id == exercise_id))
     if ex is None:
         raise HTTPException(404, "Ejercicio no encontrado")
     pos = (db.scalar(select(func.max(ExerciseLog.position)).where(ExerciseLog.workout_log_id == log.id)) or 0) + 1
@@ -218,7 +218,9 @@ def workout_out(db: Session, log: WorkoutLog, recs: list[Recommendation] | None 
     work = list(db.scalars(select(SetLog).join(ExerciseLog, ExerciseLog.id == SetLog.exercise_log_id)
                            .where(ExerciseLog.workout_log_id == log.id, SetLog.is_warmup.is_(False))))
     duration = int((log.finished_at - log.started_at).total_seconds()) if log.finished_at else None
+    warmup, cardio = session_conditioning(db, log.session_id) if log.session_id else ([], None)
     return WorkoutLogOut(
+        warmup=warmup, cardio=cardio,
         id=log.id, member_id=log.member_id, session_id=log.session_id, session_name=log.session_name, status=log.status,
         started_at=log.started_at, finished_at=log.finished_at, feeling=log.feeling, notes=log.notes,
         exercises=[exercise_log_out(db, log, el, ops) for el in els],

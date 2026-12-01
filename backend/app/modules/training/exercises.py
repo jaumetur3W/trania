@@ -10,6 +10,7 @@ from trania_engines.catalog import EQUIPMENT
 from app.core import audit
 from app.core.deps import CurrentUser, DbSession, is_superadmin, require
 from app.core.permissions import Permission
+from app.core.tenancy import member_of
 from app.models import Exercise, MuscleGroup, User
 from app.modules.training.schemas import ExerciseIn, ExerciseOut, ExerciseUpdate, MuscleOut
 from app.modules.training.service import visible_exercises
@@ -27,10 +28,16 @@ def _scope_gym(actor: User, gym_id: uuid.UUID | None) -> uuid.UUID | None:
     return gym_id if is_superadmin(actor) else actor.gym_id
 
 
+def _own_member_id(db, actor: User) -> uuid.UUID | None:
+    m = member_of(db, actor)
+    return m.id if m else None
+
+
 def _visible_or_404(db, actor: User, ex_id: uuid.UUID) -> Exercise:
     ex = db.get(Exercise, ex_id)
     if ex is None or not ex.is_active or not (
-        ex.gym_id is None or is_superadmin(actor) or ex.gym_id == actor.gym_id
+        is_superadmin(actor) or ((ex.gym_id is None or ex.gym_id == actor.gym_id)
+                                 and (ex.owner_member_id is None or ex.owner_member_id == _own_member_id(db, actor)))
     ):
         raise HTTPException(404, "Ejercicio no encontrado")
     return ex
@@ -48,7 +55,7 @@ def list_exercises(
     pattern: str | None = None, max_difficulty: int | None = Query(None, ge=1, le=3),
     exercise_type: str | None = None, gym_id: uuid.UUID | None = None, limit: int = 100, offset: int = 0,
 ) -> list[Exercise]:
-    stmt = visible_exercises(_scope_gym(actor, gym_id))
+    stmt = visible_exercises(_scope_gym(actor, gym_id), _own_member_id(db, actor))
     if q:
         stmt = stmt.where(func.lower(Exercise.name).like(f"%{q.strip().lower()}%"))
     if muscle:
@@ -94,7 +101,18 @@ def alternatives(exercise_id: uuid.UUID, db: DbSession, available_equipment: lis
     return sorted(cands, key=score)[:8]
 
 
-def _check_write(actor: User, ex_gym: uuid.UUID | None) -> None:
+def free_slug(db, gym_id: uuid.UUID | None, name: str) -> str:
+    """Slug libre en el catálogo global (`gym_id` None) o en el de un gimnasio."""
+    base = slugify(name)
+    scope = Exercise.gym_id.is_(None) if gym_id is None else Exercise.gym_id == gym_id
+    taken = set(db.scalars(select(Exercise.slug).where(scope, Exercise.slug.like(f"{base}%"))))
+    return base if base not in taken else next(f"{base}-{n}" for n in range(2, 1000) if f"{base}-{n}" not in taken)
+
+
+def _check_write(actor: User, ex: Exercise) -> None:
+    ex_gym = ex.gym_id
+    if ex.owner_member_id is not None and not is_superadmin(actor):   # privado de un socio: el gimnasio no lo toca
+        raise HTTPException(404, "Ejercicio no encontrado")
     if ex_gym is None and not is_superadmin(actor):
         raise HTTPException(403, "El catálogo global solo lo modifica SUPERADMIN")
     if ex_gym is not None and not is_superadmin(actor) and ex_gym != actor.gym_id:
@@ -106,11 +124,7 @@ def create_exercise(body: ExerciseIn, db: DbSession, gym_id: uuid.UUID | None = 
                     actor: User = Depends(require(Permission.EXERCISES_MANAGE))) -> Exercise:
     """ADMIN crea ejercicios propios de su gimnasio. SUPERADMIN: con ?gym_id= en un gimnasio; sin él, en el catálogo global."""
     target = actor.gym_id if not is_superadmin(actor) else gym_id
-    base = slugify(body.name)
-    scope = Exercise.gym_id.is_(None) if target is None else Exercise.gym_id == target
-    taken = set(db.scalars(select(Exercise.slug).where(scope, Exercise.slug.like(f"{base}%"))))
-    slug = base if base not in taken else next(f"{base}-{n}" for n in range(2, 1000) if f"{base}-{n}" not in taken)
-    ex = Exercise(gym_id=target, slug=slug, **body.model_dump())
+    ex = Exercise(gym_id=target, slug=free_slug(db, target, body.name), **body.model_dump())
     db.add(ex)
     try:
         db.flush()
@@ -128,7 +142,7 @@ def update_exercise(exercise_id: uuid.UUID, body: ExerciseUpdate, db: DbSession,
     ex = db.get(Exercise, exercise_id)
     if ex is None:
         raise HTTPException(404, "Ejercicio no encontrado")
-    _check_write(actor, ex.gym_id)
+    _check_write(actor, ex)
     changes = body.model_dump(exclude_unset=True)
     for k, v in changes.items():
         setattr(ex, k, v)
@@ -145,7 +159,7 @@ def deactivate_exercise(exercise_id: uuid.UUID, db: DbSession,
     ex = db.get(Exercise, exercise_id)
     if ex is None:
         raise HTTPException(404, "Ejercicio no encontrado")
-    _check_write(actor, ex.gym_id)
+    _check_write(actor, ex)
     ex.is_active = False
     audit.record(db, action="exercise.deactivate", entity_type="exercise", entity_id=ex.id, actor_user_id=actor.id, gym_id=ex.gym_id)
     db.commit()

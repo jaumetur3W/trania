@@ -4,6 +4,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from app.modules.training.schemas import CardioOut, WarmupMoveOut
+
 
 class SetIn(BaseModel):
     reps: int = Field(ge=1, le=100)
@@ -109,6 +111,8 @@ class WorkoutLogOut(BaseModel):
     working_sets: int = 0
     volume_kg: float = 0
     duration_seconds: int | None = None
+    warmup: list[WarmupMoveOut] = []  # solo en sesiones de la rutina; orientativos, no se registran
+    cardio: CardioOut | None = None
 
 
 class WorkoutLogSummary(BaseModel):
