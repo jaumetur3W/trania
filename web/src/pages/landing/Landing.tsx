@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import "./landing.css";
 import SetTableDemo from "./SetTableDemo";
 import { DecisionsVisual, ProgressVisual, RecoveryVisual } from "./Visuals";
+import { useInstall } from "./useInstall";
 
 interface Props {
   onRegister: () => void;
@@ -17,13 +18,27 @@ const FAQ = [
   { q: "¿Puedo borrar mi cuenta?", a: "Sí, desde la propia app. Antes puedes descargar una copia de tus datos." },
 ];
 
+function ShareIcon() {
+  return (
+    <svg className="lp-inline-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" />
+    </svg>
+  );
+}
+
 /** Portada pública: lo primero que ve quien llega sin cuenta. La pieza central es una tabla de series que se puede tocar. */
 export default function Landing({ onRegister, onLogin, onPreview }: Props) {
+  const { installed, install } = useInstall();
+  // Diálogo nativo si el navegador lo permite; si no, lleva a la guía paso a paso
+  async function onInstall() {
+    if (!(await install())) document.getElementById("instalar")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   return (
     <div className="lp">
       <header className="lp-top">
         <div className="brand" style={{ padding: 0 }}>Tran<span>IA</span></div>
         <nav className="lp-top-actions" aria-label="Acceso">
+          {!installed && <button type="button" className="lp-btn lp-btn-ghost" onClick={onInstall}>Instala la app</button>}
           <button type="button" className="lp-btn lp-btn-ghost" onClick={onLogin}>Iniciar sesión</button>
           <button type="button" className="lp-btn lp-btn-primary" onClick={onRegister}>Crear mi cuenta</button>
         </nav>
@@ -97,6 +112,34 @@ export default function Landing({ onRegister, onLogin, onPreview }: Props) {
             <li><span className="lp-step-n" aria-hidden="true">3</span><div><h3>Entrena y registra tus series</h3><p>Cada serie con un toque. TranIA se encarga del resto.</p></div></li>
           </ol>
         </section>
+
+        {!installed && (
+          <section className="lp-section" id="instalar" aria-labelledby="lp-install">
+            <h2 id="lp-install" className="lp-h2">Instala TranIA en tu móvil</h2>
+            <p className="lp-install-lead">Sin tienda de aplicaciones: se añade a tu pantalla de inicio y se abre como una app, sin barras del navegador.</p>
+            <div className="lp-install-cols">
+              <div>
+                <h3>iPhone (Safari)</h3>
+                <ol className="lp-install-steps">
+                  <li>Pulsa el botón <strong>Compartir</strong> <ShareIcon /> en la barra inferior de Safari.</li>
+                  <li>Desplaza hacia abajo y elige <strong>Añadir a pantalla de inicio</strong>.</li>
+                  <li>Toca <strong>Añadir</strong>, arriba a la derecha.</li>
+                  <li>Abre TranIA desde el nuevo icono.</li>
+                </ol>
+              </div>
+              <div>
+                <h3>Android (Chrome)</h3>
+                <ol className="lp-install-steps">
+                  <li>Toca el menú <strong>⋮</strong> de Chrome, arriba a la derecha.</li>
+                  <li>Elige <strong>Instalar aplicación</strong> o <strong>Añadir a la pantalla de inicio</strong>.</li>
+                  <li>Confirma con <strong>Instalar</strong>.</li>
+                  <li>Abre TranIA desde el nuevo icono.</li>
+                </ol>
+                <button type="button" className="lp-btn lp-btn-outline" onClick={onInstall}>Instalar ahora</button>
+              </div>
+            </div>
+          </section>
+        )}
 
         <section className="lp-section lp-faq" aria-labelledby="lp-faq">
           <h2 id="lp-faq" className="lp-h2">Preguntas frecuentes</h2>
