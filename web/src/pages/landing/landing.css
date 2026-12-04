@@ -103,6 +103,16 @@
 .lp-steps h3 { font-size: 1.1rem; font-weight: 800; line-height: 1.25; }
 .lp-steps p { color: var(--color-text-secondary); margin-top: 4px; line-height: 1.5; font-size: .95rem; }
 
+/* Instalar la app */
+.lp-install-lead { color: var(--color-text-secondary); line-height: 1.6; max-width: 36rem; margin: calc(clamp(24px, 4vw, 48px) * -.6) 0 clamp(20px, 3vw, 32px); }
+.lp-install-cols { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(20px, 5vw, 64px); }
+.lp-install-cols > div { display: grid; gap: var(--space-3); align-content: start; justify-items: start; }
+.lp-install-cols h3 { font-size: clamp(1.2rem, 2vw, 1.5rem); font-weight: 800; }
+.lp-install-steps { margin: 0; padding-left: 1.3rem; display: grid; gap: var(--space-2); color: var(--color-text-secondary); line-height: 1.55; }
+.lp-install-steps strong { color: var(--color-text-primary); }
+.lp-install-steps li::marker { color: var(--color-primary); font-weight: 800; }
+.lp-inline-icon { vertical-align: -3px; color: var(--color-secondary); }
+
 .lp-faq > div { max-width: 46rem; }
 .lp-faq details { border-bottom: 1px solid var(--color-border); }
 .lp-faq summary { cursor: pointer; padding: var(--space-4) 0; font: 700 1.05rem var(--font-body); list-style: none; display: flex; justify-content: space-between; gap: var(--space-4); align-items: center; }
@@ -129,6 +139,7 @@
   .lp-split-cols > div, .lp-split-cols > div + div { padding: 0; border-left: 0; }
   .lp-split-cols > div + div { border-top: 1px solid var(--color-border); padding-top: var(--space-6); }
   .lp-steps { grid-template-columns: 1fr; }
+  .lp-install-cols { grid-template-columns: 1fr; }
 }
 @media (max-width: 480px) {
   .lp-top-actions { gap: 4px; }
