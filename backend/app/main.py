@@ -1,3 +1,6 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -41,18 +44,24 @@ from app.modules.volume.router import router as volume_router
 from app.modules.wellness.router import router as wellness_router
 
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    login_limiter.clear()
+    yield
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
+    docs = settings.docs_enabled
     app = FastAPI(
         title="TranIA API",
         version=__version__,
-        docs_url=None if settings.env == "production" else "/docs",
+        lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
         redoc_url=None,
+        root_path=settings.root_path,
     )
-
-    @app.on_event("startup")
-    async def _reset_login_limiter() -> None:
-        login_limiter.clear()
 
     app.add_middleware(RequestSizeLimitMiddleware)
     cors_kwargs = {

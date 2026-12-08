@@ -4,9 +4,9 @@ from app.modules.members.importer import _amount_cents, parse_members_csv
 
 def test_glofox_style_headers_and_amounts():
     csv = (
-        "First Name;Last Name;Email;Mobile Phone;Start Date;Amount;Payment Date\n"
-        "Ana;Lopez;ANA@x.es;600123123;2024-03-05;49,90;2024-03-06\n"
-    ).encode()
+        b"First Name;Last Name;Email;Mobile Phone;Start Date;Amount;Payment Date\n"
+        b"Ana;Lopez;ANA@x.es;600123123;2024-03-05;49,90;2024-03-06\n"
+    )
     result = parse_members_csv(csv)
     assert result.errors == []
     m = result.members[0]

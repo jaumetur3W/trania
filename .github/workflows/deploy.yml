@@ -1,12 +1,12 @@
 name: Deploy TranIA
 
+# Encadenado con CI: el despliegue solo arranca cuando el workflow «CI» (pytest, vitest, e2e…) de un push a main
+# ha terminado en verde. Si un test falla (o el CI se cancela por un push posterior), no se publica nada.
 on:
-  push:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
     branches: [main]
-    paths:
-      - 'web/**'
-      - 'backend/**'
-      - 'engines/**'
   workflow_dispatch:
 
 concurrency:
@@ -21,8 +21,11 @@ jobs:
     # Primero la API y su migración: si falla, la web nueva NO se publica (el 26-nov quedó la web nueva con la API
     # antigua porque los dos trabajos corrían en paralelo y solo el de la API falló).
     needs: deploy-backend
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -53,8 +56,11 @@ jobs:
   deploy-backend:
     name: Backend → reiniciar servicio
     runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Configurar SSH
         run: |

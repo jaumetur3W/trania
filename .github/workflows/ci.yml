@@ -35,9 +35,8 @@ jobs:
         env:
           TRANIA_TEST_DATABASE_URL: postgresql+psycopg://trania:trania_dev_pw@127.0.0.1:5432/trania_test_p5
         run: python -m pytest tests -q -p no:warnings
-      - name: "Lint (informativo, hay deuda previa)"
+      - name: Lint (ruff)
         working-directory: backend
-        continue-on-error: true
         run: ruff check app tests
 
   web:

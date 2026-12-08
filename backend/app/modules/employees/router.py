@@ -12,7 +12,8 @@ from app.core.permissions import Permission, Role
 from app.core.plans_guard import ensure_can_add_trainer
 from app.core.security import hash_password
 from app.core.tenancy import GymId, get_scoped
-from app.models import Employee, Member, Role as RoleModel, User
+from app.models import Employee, Member, User
+from app.models import Role as RoleModel
 from app.modules.employees.schemas import EmployeeCreate, EmployeeOut, EmployeeUpdate
 
 router = APIRouter(prefix="/employees", tags=["employees"])

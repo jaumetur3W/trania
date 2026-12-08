@@ -86,7 +86,7 @@ def parse_bank_csv(text: str) -> tuple[list[BankRow], int]:
         if len(rows) + debits >= MAX_ROWS:
             raise ValueError(f"Máximo {MAX_ROWS} movimientos por importación")
 
-        def cell(key: str) -> str | None:
+        def cell(key: str, rec: list[str] = rec) -> str | None:
             i = cols.get(key)
             return rec[i].strip() if i is not None and i < len(rec) and rec[i].strip() else None
 

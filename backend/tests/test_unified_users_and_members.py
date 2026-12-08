@@ -18,10 +18,11 @@ Cubre las 14 especificaciones y requisitos obligatorios:
 """
 
 import uuid
+
 from sqlalchemy import select
 
 from app.core.permissions import Role
-from app.models import Employee, Member, Role as RoleModel, User
+from app.models import Employee, Member, User
 
 
 def test_1_create_member_creates_user(client, world, db):
@@ -84,7 +85,7 @@ def test_3_member_appears_in_members_list(client, world):
     member_id = r_create.json()["id"]
     user_id = r_create.json()["user_id"]
 
-    r_list = client.get(f"/members?q=Daniel", headers=world.h["admin"])
+    r_list = client.get("/members?q=Daniel", headers=world.h["admin"])
     assert r_list.status_code == 200
     members = [m for m in r_list.json() if m["id"] == member_id]
     assert len(members) == 1
