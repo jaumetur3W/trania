@@ -12,7 +12,8 @@ from app.core.deps import DbSession, can_access_gym, is_superadmin, require, rol
 from app.core.permissions import ASSIGNABLE_ROLES, Permission, Role
 from app.core.security import hash_password
 from app.core.sessions import revoke_all_user_sessions
-from app.models import Employee, Gym, Member, Role as RoleModel, User
+from app.models import Employee, Gym, Member, User
+from app.models import Role as RoleModel
 from app.modules.users.schemas import (
     InvitationResendOut,
     ResetPasswordIn,

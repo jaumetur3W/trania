@@ -11,6 +11,12 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="TRANIA_", extra="ignore")
 
     env: Literal["development", "test", "staging", "production"] = "development"
+    # Swagger (/docs) y /openapi.json: solo en desarrollo/test. En staging y producción quedan cerrados salvo que se active
+    # a propósito con TRANIA_ENABLE_DOCS=true (p. ej. para una demo).
+    enable_docs: bool | None = None
+    # Prefijo bajo el que el proxy inverso publica la API (nginx quita «/trania/api» antes de llegar a Uvicorn).
+    # Sin él, Swagger pediría /openapi.json en la raíz del dominio. En local se deja vacío.
+    root_path: str = ""
     database_url: str = "postgresql+psycopg://trania:trania_dev_pw@127.0.0.1:5433/trania"
 
     # Auth. "local": TranIA emite y verifica sus propios JWT (HS256).
@@ -75,6 +81,12 @@ class Settings(BaseSettings):
         "capacitor://localhost",
         "https://localhost",
     ]
+
+    @property
+    def docs_enabled(self) -> bool:
+        if self.enable_docs is not None:
+            return self.enable_docs
+        return self.env in ("development", "test")
 
     @model_validator(mode="after")
     def _check_production(self) -> "Settings":

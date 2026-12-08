@@ -61,3 +61,14 @@ class PasswordResetToken(UUIDPrimaryKeyMixin, Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     user: Mapped[User] = relationship(lazy="joined")
+
+
+class RevokedToken(Base):
+    """Access token (JWT) invalidado con el logout. Se guarda en BD para que un reinicio del servidor no lo
+    vuelva a aceptar; las filas ya caducadas se purgan al revocar otro."""
+
+    __tablename__ = "revoked_tokens"
+    __table_args__ = (Index("ix_revoked_tokens_expires_at", "expires_at"),)
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

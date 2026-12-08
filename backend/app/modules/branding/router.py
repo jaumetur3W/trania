@@ -1,12 +1,12 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 
 from app.core import audit
-from app.core.brand_media import AssetType, delete_brand_asset, get_brand_asset_path, save_brand_asset
+from app.core.brand_media import delete_brand_asset, get_brand_asset_path, save_brand_asset
 from app.core.contrast import evaluate_contrast, validate_branding_accessibility
 from app.core.deps import CurrentUser, DbSession, has_permission, is_superadmin
 from app.core.permissions import Permission

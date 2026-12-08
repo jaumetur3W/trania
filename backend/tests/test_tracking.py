@@ -255,6 +255,7 @@ def test_progress_history_and_staff_views(client, me, world):
 def test_history_reports_which_plan_session_each_workout_was(client, world):
     """La app usa session_id para saber qué sesión del plan toca después."""
     import uuid as _uuid
+
     from tests.test_training import PROFILE, link_member
     h, hm = world.h["admin"], world.h["member"]
     m = link_member(client, h, world.users["member"])

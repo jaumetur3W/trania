@@ -3,6 +3,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
+import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field, field_validator
@@ -193,9 +194,9 @@ def logout(db: DbSession, user: CurrentUser, request: Request, body: LogoutIn | 
     if auth_header.lower().startswith("bearer "):
         token = auth_header.split(" ", 1)[1].strip()
         try:
-            _, _, jti = decode_access_token_claims(token)
-            revoke_jwt(jti)
-        except Exception:
+            _, _, jti, exp = decode_access_token_claims(token)
+            revoke_jwt(db, jti, exp)
+        except jwt.PyJWTError:
             pass
 
     if body and body.refresh_token:

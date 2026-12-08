@@ -21,13 +21,12 @@ from app.core.permissions import Permission, Role
 from app.core.plans_config import COMMERCIAL_PLANS, GYM_PLAN_TIERS, get_plan_definition
 from app.core.plans_guard import get_gym_plan_usage
 from app.core.security import hash_password
-from app.models import Equipment, Gym, GymPlanHistory, GymSaaSInvoice, Role as RoleModel, Room, User
+from app.models import Equipment, Gym, GymPlanHistory, GymSaaSInvoice, Room, User
+from app.models import Role as RoleModel
 from app.modules.checkout.providers import CheckoutProvider, get_provider
 from app.modules.gyms.schemas import (
     GymCreate,
     GymOut,
-    GymPlanHistoryOut,
-    GymSaaSInvoiceOut,
     GymSubscriptionDetailOut,
     GymUpdate,
     OnlinePaymentsUpdate,
