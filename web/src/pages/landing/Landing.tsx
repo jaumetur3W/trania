@@ -38,7 +38,7 @@ export default function Landing({ onRegister, onLogin, onPreview }: Props) {
       <header className="lp-top">
         <div className="brand" style={{ padding: 0 }}>Tran<span>IA</span></div>
         <nav className="lp-top-actions" aria-label="Acceso">
-          {!installed && <button type="button" className="lp-btn lp-btn-ghost" onClick={onInstall}>Instala la app</button>}
+          {!installed && <button type="button" className="lp-btn lp-btn-ghost lp-top-install" onClick={onInstall}>Instala la app</button>}
           <button type="button" className="lp-btn lp-btn-ghost" onClick={onLogin}>Iniciar sesión</button>
           <button type="button" className="lp-btn lp-btn-primary" onClick={onRegister}>Crear mi cuenta</button>
         </nav>
