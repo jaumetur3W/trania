@@ -7,7 +7,7 @@ from app.models.members import Employee, Member
 from app.models.platform import SiteVisit
 from app.models.rbac import Permission, Role, RolePermission
 from app.models.scheduling import AccessLog, Attendance, Booking, GymClass, Schedule
-from app.models.session import PasswordResetToken, UserSession
+from app.models.session import PasswordResetToken, RevokedToken, UserSession
 from app.models.tracking import ExerciseLog, PersonalRecord, Recommendation, SetLog, WorkoutLog
 from app.models.training import (
     Exercise,
@@ -31,6 +31,6 @@ RecoveryCheckIn = RecoveryCheckin
 __all__ = [
     "HealthSample", "HealthSyncConsent", "NutritionTarget", "BodyMeasurement", "RecoveryCheckin", "RecoveryCheckIn", "AccessLog", "Attendance", "AuditLog", "Booking", "CheckoutSession", "Employee", "Equipment", "EquipmentEvent",
     "BankTransaction", "Gym", "GymBranding", "GymPlanHistory", "GymSaaSInvoice", "GymClass", "Invoice", "Member", "Membership", "MembershipPlan", "Payment",
-    "Permission", "Role", "RolePermission", "Room", "Schedule", "SiteVisit", "User", "UserSession", "PasswordResetToken", "Exercise", "MuscleGroup", "SportProfile",
+    "Permission", "Role", "RolePermission", "Room", "Schedule", "SiteVisit", "User", "UserSession", "PasswordResetToken", "RevokedToken", "Exercise", "MuscleGroup", "SportProfile",
     "WorkoutExercise", "WorkoutPlan", "WorkoutSession", "ExerciseLog", "PersonalRecord", "Recommendation", "SetLog", "WorkoutLog",
 ]

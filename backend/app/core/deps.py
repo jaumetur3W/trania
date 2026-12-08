@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.permissions import ROLE_PERMISSIONS, Permission, Role
-from app.core.security import decode_access_token_claims
+from app.core.security import decode_access_token_claims, is_jwt_revoked
 from app.models import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
@@ -24,9 +24,11 @@ _UNAUTHORIZED = HTTPException(
 
 def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], db: DbSession) -> User:
     try:
-        user_id, issued_at, _ = decode_access_token_claims(token)
+        user_id, issued_at, jti, _ = decode_access_token_claims(token)
     except (jwt.PyJWTError, ValueError):
         raise _UNAUTHORIZED from None
+    if is_jwt_revoked(db, jti):
+        raise _UNAUTHORIZED  # token cerrado con logout
     user = db.get(User, user_id)
     if user is None or user.deleted_at is not None or not user.is_active:
         raise _UNAUTHORIZED

@@ -24,7 +24,8 @@ import tempfile  # noqa: E402
 os.environ["TRANIA_MEDIA_DIR"] = tempfile.mkdtemp(prefix="trania-test-media-")
 os.environ["TRANIA_JWT_SECRET"] = "test-secret-test-secret-test-secret-123456"
 
-from pathlib import Path
+from pathlib import Path  # noqa: E402
+
 import pytest  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -63,7 +64,7 @@ def migrated_db():
 @pytest.fixture(autouse=True)
 def clean_tables(migrated_db):
     with get_engine().begin() as conn:
-        conn.execute(text("TRUNCATE audit_logs, users, gyms CASCADE"))
+        conn.execute(text("TRUNCATE audit_logs, users, gyms, revoked_tokens CASCADE"))
     with _session_factory()() as session:  # el CASCADE vacía también el catálogo global: se vuelve a sembrar
         seed_global_exercises(session)
 

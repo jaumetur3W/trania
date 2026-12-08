@@ -117,9 +117,11 @@ server {
         add_header Cache-Control "public";
     }
 
-    # TranIA API — FastAPI :8000
+    # TranIA API — FastAPI :8000. Las rutas de FastAPI NO llevan /api (/auth/login, /members…): nginx quita
+    # «/trania/api/» al reenviar (proxy_pass con «/» final). TRANIA_ROOT_PATH=/trania/api en /opt/trania/.env
+    # hace que Swagger (si se activa) pida /trania/api/openapi.json.
     location /trania/api/ {
-        proxy_pass         http://localhost:8000/api/;
+        proxy_pass         http://127.0.0.1:8000/;
         proxy_http_version 1.1;
         proxy_set_header   Host $host;
         proxy_set_header   X-Real-IP $remote_addr;
@@ -189,8 +191,14 @@ AVISA_IMATGES_DIRECTORI=/opt/avisa/imatges
 ENV
 
 cat > /opt/trania/.env <<ENV
-DATABASE_URL=postgresql+psycopg://trania_user:cambia_esto_trania@localhost:5432/trania
-SECRET_KEY=genera_un_secreto_largo_aqui
+# staging o production (en development/test no se exige el secreto JWT y /docs queda abierto)
+TRANIA_ENV=production
+TRANIA_DATABASE_URL=postgresql+psycopg://trania_user:cambia_esto_trania@localhost:5432/trania
+# Obligatorio (>=32 caracteres): python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+TRANIA_JWT_SECRET=genera_un_secreto_largo_aqui
+TRANIA_ROOT_PATH=/trania/api
+# Pagos: "dev" está prohibido en producción; ver backend/.env.example (Stripe, SMTP, CORS, TRANIA_APP_BASE_URL)
+# Swagger cerrado por defecto fuera de desarrollo; para una demo: TRANIA_ENABLE_DOCS=true
 ENV
 
 echo ""

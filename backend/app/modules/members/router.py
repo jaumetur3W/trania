@@ -2,7 +2,7 @@ import secrets
 import uuid
 from datetime import UTC, date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -31,18 +31,10 @@ def new_access_code() -> str:
     return secrets.token_urlsafe(24)
 
 
-def _trainer_scope_ok(db, actor: User, member: Member) -> bool:
-    """Los entrenadores son generales (dan las clases y atienden a cualquier socio): ven a todos los del gimnasio.
-    `trainer_id` es solo una referencia opcional («su entrenador habitual»); ya no restringe la visibilidad.
-    El aislamiento entre gimnasios lo garantiza `get_scoped`."""
-    return True
-
-
 def _visible(db, actor: User, member_id: uuid.UUID) -> Member:
-    m = get_scoped(db, Member, member_id, actor, "Socio")
-    if not _trainer_scope_ok(db, actor, m):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Socio no encontrado")
-    return m
+    # Los entrenadores son generales (ven a todos los socios de su gimnasio; `trainer_id` es solo «su entrenador
+    # habitual»). El aislamiento entre gimnasios lo garantiza `get_scoped`.
+    return get_scoped(db, Member, member_id, actor, "Socio")
 
 
 def _validate_refs(db, gym_id, trainer_id, user_id, current_member_id=None, actor=None) -> None:

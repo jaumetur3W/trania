@@ -1,6 +1,5 @@
 import io
-import uuid
-import pytest
+
 from PIL import Image
 
 from app.core.contrast import calculate_contrast_ratio, evaluate_contrast
