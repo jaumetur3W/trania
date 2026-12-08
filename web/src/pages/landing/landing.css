@@ -142,7 +142,11 @@
   .lp-install-cols { grid-template-columns: 1fr; }
 }
 @media (max-width: 480px) {
-  .lp-top-actions { gap: 4px; }
+  /* Tres botones no caben en una fila: «Instala la app» sube junto a la marca */
+  .lp-top { position: relative; }
+  .lp-top .brand { min-height: 44px; display: flex; align-items: center; }
+  .lp-top-actions { gap: 4px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+  .lp-top-actions .lp-top-install { position: absolute; top: var(--space-4); right: 0; }
   .lp-top-actions .lp-btn-ghost { padding: 0 8px; }
   .lp-top-actions .lp-btn { font-size: .85rem; padding: 0 12px; }
   .lp-cta { flex-direction: column; align-items: stretch; width: 100%; }

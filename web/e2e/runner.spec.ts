@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { API, apiToken, login } from "./helpers";
 
 // Navegador real + backend real: tabla de series (estilo Hevy) y sugerencia de subir peso al llegar al objetivo.
@@ -9,6 +9,15 @@ const PROFILE = {
   equipment: ["barbell", "dumbbell", "machine", "cable", "bench", "rack", "bodyweight"],
   limitations: [], limitations_note: null, height_cm: null, weight_kg: null, sports_history: null, health_data_consent: true,
 };
+
+// El lápiz solo está en la sesión desplegada, y cuál se despliega al entrar depende del día de la semana:
+// hay que abrir la que se quiere editar (y localizarla por id, porque dos sesiones pueden llamarse igual).
+async function openEditor(page: Page, session: { id: string; name: string; day_index: number }) {
+  const item = page.locator(`[data-session="${session.id}"]`);
+  const toggle = item.locator(".session-toggle");
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  await item.getByRole("button", { name: `Editar ${session.name} (día ${session.day_index})` }).click();
+}
 
 test("al llegar al objetivo de repeticiones se sugiere más peso y se aplica a las series siguientes", async ({ page, request }) => {
   const who = { email: `e2e-runner-${Date.now()}@example.com`, password: PASSWORD };
@@ -96,7 +105,7 @@ test("el lápiz de una sesión edita ejercicios, series y día, y queda guardado
   await page.goto("/training");
   // la tarjeta ya no trae selector de día: se asigna desde el lápiz
   await expect(page.getByLabel(/Día de la semana de/)).toHaveCount(0);
-  await page.getByRole("button", { name: `Editar ${session.name} (día ${session.day_index})` }).click();
+  await openEditor(page, session);
 
   await page.getByLabel("Día de la semana").selectOption("6");                      // domingo
   await page.getByLabel(`Series de ${first}`).fill("5");
@@ -139,7 +148,7 @@ test("en móvil, ni la tabla de series ni el editor de la rutina tienen campos p
   expect(await small(), "tabla de series").toEqual([]);
 
   await page.goto("/training");
-  await page.getByRole("button", { name: `Editar ${plan.sessions[0].name} (día ${plan.sessions[0].day_index})` }).click();
+  await openEditor(page, plan.sessions[0]);
   await expect(page.getByLabel("Día de la semana")).toBeVisible();
   expect(await small(), "editor de la sesión").toEqual([]);
 });
@@ -189,13 +198,12 @@ test("Entrenar enseña la sesión que toca hoy según el día enlazado (no la pr
   // la ÚLTIMA sesión de la rutina es la de hoy y las demás no tienen día
   const sessions = plan.sessions.map((s: { id: string }, i: number) => ({ id: s.id, weekday: i === plan.sessions.length - 1 ? today : null }));
   expect((await request.put(`${API}/workout-plans/${plan.id}/schedule`, { data: { sessions }, headers: h })).ok()).toBeTruthy();
-  const lastIndex = plan.sessions.length;
 
   await login(page, who);
   await page.goto("/training");
   const top = page.locator(".workout").first();
   await expect(top.getByText(`Hoy · ${days[today]}`)).toBeVisible();                   // no «Hoy» a secas: dice qué día es
-  const mine = page.locator("section.card", { hasText: `Día ${lastIndex} ·` });
+  const mine = page.locator(`[data-session="${plan.sessions[plan.sessions.length - 1].id}"]`);
   await expect(mine.getByText("Hoy toca")).toBeVisible();
   await expect(page.getByText("Hoy toca")).toHaveCount(1);
 });
