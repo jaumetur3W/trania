@@ -45,12 +45,31 @@ class RoomOut(BaseModel):
     is_active: bool
 
 
+def _http_url(value: str | None) -> str | None:
+    """El enlace se pinta como <a href>: solo http(s), nunca `javascript:` ni `data:`."""
+    if value is None:
+        return None
+    value = value.strip()
+    if not value:
+        return None
+    if not value.lower().startswith(("http://", "https://")):
+        raise ValueError("El enlace debe empezar por http:// o https://")
+    return value
+
+
 class EquipmentIn(BaseModel):
     name: str = Field(min_length=1, max_length=150)
     category: Category
     room_id: uuid.UUID | None = None
     serial_number: str | None = Field(None, max_length=80)
+    brand: str | None = Field(None, max_length=80)
+    info_url: str | None = Field(None, max_length=500)
     notes: str | None = Field(None, max_length=2000)
+
+    @field_validator("info_url")
+    @classmethod
+    def check_info_url(cls, value: str | None) -> str | None:
+        return _http_url(value)
 
     @field_validator("name")
     @classmethod
@@ -66,8 +85,15 @@ class EquipmentUpdate(BaseModel):
     category: Category | None = None
     room_id: uuid.UUID | None = None
     serial_number: str | None = Field(None, max_length=80)
+    brand: str | None = Field(None, max_length=80)
+    info_url: str | None = Field(None, max_length=500)
     notes: str | None = Field(None, max_length=2000)
     is_active: bool | None = None
+
+    @field_validator("info_url")
+    @classmethod
+    def check_info_url(cls, value: str | None) -> str | None:
+        return _http_url(value)
 
     @field_validator("name")
     @classmethod
@@ -89,8 +115,32 @@ class EquipmentOut(BaseModel):
     category: str
     status: str
     serial_number: str | None
+    brand: str | None
+    info_url: str | None
     notes: str | None
     is_active: bool
+
+
+class ScanIn(BaseModel):
+    """Contenido leído del QR de la máquina: casi siempre un enlace del fabricante."""
+
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class ScanOut(BaseModel):
+    """Propuesta de ficha para que el administrador la revise antes de guardar."""
+
+    source: str                     # lo escaneado, tal cual
+    info_url: str | None            # enlace normalizado (vídeos / instrucciones del fabricante)
+    fetched: bool                   # ¿se pudo leer la página del fabricante?
+    name: str
+    brand: str | None
+    category: Category
+    serial_number: str | None
+    notes: str | None
+    confidence: dict[str, str]      # campo -> high | medium | low
+    warnings: list[str]
+    already_registered: bool        # ya hay un equipo activo con ese enlace en este gimnasio
 
 
 class EventIn(BaseModel):

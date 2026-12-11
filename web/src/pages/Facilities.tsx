@@ -3,6 +3,7 @@ import { http, type Equipment, type Room } from "../api";
 import { useAuth } from "../auth";
 import { useApi } from "../hooks";
 import { Alert, Badge, Button, Card, Field, Input, Modal, Select, Table } from "../ui";
+import { EquipmentQrScanModal } from "./EquipmentQrScan";
 import { FormBody, Loading, PageHead, useAction } from "./common";
 
 const CATS = { machine: "Máquina", bench: "Banco", barbell: "Barra", dumbbell: "Mancuerna", pulley: "Polea", accessory: "Accesorio", other: "Otro" };
@@ -58,7 +59,7 @@ export default function Facilities() {
   const needsGym = me?.role === "SUPERADMIN" && !gymId;
   const rooms = useApi<Room[]>(needsGym ? null : "/rooms");
   const eq = useApi<Equipment[]>(needsGym ? null : "/equipment");
-  const [modal, setModal] = useState<"room" | "eq" | null>(null);
+  const [modal, setModal] = useState<"room" | "eq" | "qr" | null>(null);
   const [renaming, setRenaming] = useState<{ kind: "room" | "equipment"; id: string; name: string } | null>(null);
   const [equipmentFilters, setEquipmentFilters] = useState({ name: "", category: "", roomId: "" });
   const act = useAction();
@@ -76,7 +77,7 @@ export default function Facilities() {
   return (
     <>
       <PageHead title="Instalaciones" subtitle="Salas y equipamiento"
-        action={(manage || manageEq) && <div className="row">{manage && <Button variant="secondary" onClick={() => setModal("room")}>Nueva sala</Button>}{manageEq && <Button icon="plus" onClick={() => setModal("eq")}>Nuevo equipo</Button>}</div>} />
+        action={(manage || manageEq) && <div className="row">{manage && <Button variant="secondary" onClick={() => setModal("room")}>Nueva sala</Button>}{manageEq && <Button variant="secondary" icon="scan" onClick={() => setModal("qr")}>Escanear QR</Button>}{manageEq && <Button icon="plus" onClick={() => setModal("eq")}>Nuevo equipo</Button>}</div>} />
       <Loading error={eq.error} loading={eq.loading} />
       {act.error && <Alert tone="danger">{act.error}</Alert>}
       <Card title="Salas" flush>{rooms.data && <Table rows={rooms.data} rowKey={(r) => r.id} empty="Sin salas" columns={[
@@ -100,7 +101,7 @@ export default function Facilities() {
             <Button variant="ghost" onClick={() => setEquipmentFilters({ name: "", category: "", roomId: "" })}>Limpiar filtros</Button>}
         </div>
         {eq.data && <Table rows={filteredEquipment} rowKey={(e) => e.id} empty="No hay material que coincida con los filtros" columns={[
-        { header: "Equipo", cell: (e) => <div className="row"><strong>{e.name}</strong>{manageEq && <Button size="sm" variant="ghost" icon="edit" aria-label={`Editar nombre de ${e.name}`} onClick={() => setRenaming({ kind: "equipment", id: e.id, name: e.name })} />}</div> },
+        { header: "Equipo", cell: (e) => <div className="row"><strong>{e.name}</strong>{e.brand && <span className="muted">{e.brand}</span>}{e.info_url && <a href={e.info_url} target="_blank" rel="noopener noreferrer">Cómo se usa</a>}{manageEq && <Button size="sm" variant="ghost" icon="edit" aria-label={`Editar nombre de ${e.name}`} onClick={() => setRenaming({ kind: "equipment", id: e.id, name: e.name })} />}</div> },
         { header: "Tipo", cell: (e) => CATS[e.category as keyof typeof CATS] },
         { header: "Sala", cell: (e) => room(e.room_id) },
         { header: "Estado", cell: (e) => { const [t, l] = ST[e.status as keyof typeof ST]; return <Badge tone={t}>{l}</Badge>; } },
@@ -112,6 +113,7 @@ export default function Facilities() {
       </Card>
       {modal === "room" && <RoomForm onDone={rooms.reload} onClose={() => setModal(null)} />}
       {modal === "eq" && <EquipmentForm rooms={rooms.data ?? []} onDone={eq.reload} onClose={() => setModal(null)} />}
+      {modal === "qr" && <EquipmentQrScanModal rooms={rooms.data ?? []} onDone={eq.reload} onClose={() => setModal(null)} />}
       {renaming && <RenameForm title={renaming.kind === "room" ? "Editar nombre de sala" : "Editar nombre de equipo"}
         name={renaming.name}
         onSave={(name) => http.patch(`/${renaming.kind === "room" ? "rooms" : "equipment"}/${renaming.id}`, { name })}

@@ -9,6 +9,7 @@ from app.core.deps import DbSession, require
 from app.core.permissions import Permission
 from app.core.tenancy import GymId, get_in_gym, get_scoped
 from app.models import Equipment, EquipmentEvent, Room, User
+from app.modules.facilities import scan as qr_scan
 from app.modules.facilities.schemas import (
     EquipmentIn,
     EquipmentOut,
@@ -18,6 +19,8 @@ from app.modules.facilities.schemas import (
     RoomIn,
     RoomOut,
     RoomUpdate,
+    ScanIn,
+    ScanOut,
 )
 
 router = APIRouter(tags=["facilities"])
@@ -86,6 +89,21 @@ def create_equipment(body: EquipmentIn, db: DbSession, gym_id: GymId,
                  actor_user_id=actor.id, gym_id=gym_id)
     db.commit()
     return e
+
+
+@router.post("/equipment/scan", response_model=ScanOut)
+def scan_equipment_qr(body: ScanIn, db: DbSession, gym_id: GymId,
+                      actor: User = Depends(require(Permission.EQUIPMENT_MANAGE))) -> dict:
+    """Interpreta el QR de una máquina y propone la ficha. No guarda nada: el administrador la revisa y la crea."""
+    try:
+        proposal = qr_scan.scan(body.content)
+    except qr_scan.ScanError as exc:
+        raise HTTPException(422, str(exc)) from None
+    url = proposal["info_url"]
+    proposal["already_registered"] = bool(url) and db.scalar(
+        select(func.count()).select_from(Equipment).where(
+            Equipment.gym_id == gym_id, Equipment.is_active.is_(True), Equipment.info_url == url)) > 0
+    return proposal
 
 
 @router.get("/equipment", response_model=list[EquipmentOut])

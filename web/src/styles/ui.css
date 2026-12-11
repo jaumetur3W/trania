@@ -184,6 +184,7 @@ button.avatar:hover { border-color: var(--color-primary); }
 .toolbar .field { min-width: 180px; }
 .gym-setup { display: grid; gap: var(--space-3); padding-top: var(--space-2); }
 .gym-counts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); }
+.qr-video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-lg); background: #000; }
 .equipment-filters { padding: var(--space-4); align-items: end; }
 .equipment-filters .field-group { min-width: 160px; }
 .public-page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; padding: var(--space-4) clamp(var(--space-4), 6vw, 80px); }

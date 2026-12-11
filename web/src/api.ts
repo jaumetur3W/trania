@@ -461,7 +461,16 @@ export interface Checkout { id: string; status: string; provider: string; checko
 export interface Room { id: string; name: string; capacity: number }
 export interface Schedule { id: string; class_id: string; room_id: string | null; trainer_id: string | null; starts_at: string; ends_at: string; capacity: number; status: string; booked_count: number; waitlist_count: number }
 export interface Booking { id: string; schedule_id: string; member_id: string; status: string; created_at: string }
-export interface Equipment { id: string; name: string; category: string; status: string; room_id: string | null }
+export interface Equipment {
+  id: string; name: string; category: string; status: string; room_id: string | null;
+  brand?: string | null; info_url?: string | null; serial_number?: string | null; notes?: string | null;
+}
+/** Propuesta de ficha al escanear el QR de una máquina: se revisa y corrige antes de guardar. */
+export interface EquipmentScan {
+  source: string; info_url: string | null; fetched: boolean; name: string; brand: string | null; category: string;
+  serial_number: string | null; notes: string | null; confidence: Record<string, "high" | "medium" | "low">;
+  warnings: string[]; already_registered: boolean;
+}
 export interface AccessLog { id: string; member_id: string | null; direction: string; result: string; reason: string | null; created_at: string }
 
 export interface Exercise {
