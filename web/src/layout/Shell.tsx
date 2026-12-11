@@ -78,7 +78,7 @@ function MyPhotoModal({ onClose }: { onClose: () => void }) {
         </div>
       )}
       <p className="muted" style={{ fontSize: ".8rem", marginTop: 16 }}>
-        <Link to="/terminos" target="_blank" rel="noopener noreferrer">Términos y condiciones</Link> · <Link to="/privacidad" target="_blank" rel="noopener noreferrer">Política de privacidad</Link> · <Link to="/seguridad-datos" target="_blank" rel="noopener noreferrer">Seguridad y tratamiento de datos</Link>
+        <Link to="/terminos" target="_blank" rel="noopener noreferrer">Términos y condiciones</Link> · <Link to="/privacidad" target="_blank" rel="noopener noreferrer">Política de privacidad</Link> · <Link to="/seguridad-datos" target="_blank" rel="noopener noreferrer">Seguridad y tratamiento de datos</Link> · <Link to="/creditos" target="_blank" rel="noopener noreferrer">Créditos</Link>
       </p>
     </Modal>
   );

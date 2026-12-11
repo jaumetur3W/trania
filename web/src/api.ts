@@ -471,6 +471,8 @@ export interface Exercise {
   sets_min: number; sets_max: number; reps_min: number; reps_max: number; rest_seconds: number; rir_recommended: number;
   /** Creado por ti y todavía privado. */
   is_custom?: boolean; review_status?: "pending" | "approved" | "rejected" | null;
+  /** Ilustración (RepDB): id y poses disponibles (start/peak o main); `instructions` y `tips` en español. */
+  repdb_id?: string | null; image_poses?: string[]; instructions?: string[]; tips?: string[];
 }
 export interface ExerciseProposal {
   id: string; name: string; description: string | null; primary_muscle: string; equipment: string[];

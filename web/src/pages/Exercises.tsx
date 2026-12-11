@@ -1,4 +1,4 @@
-import { ExerciseFigure } from "../figures/ExerciseFigure";
+import { ExerciseIllustration, ExerciseTile } from "../exercises/ExerciseImage";
 import { useState } from "react";
 import { http, type Exercise } from "../api";
 import { useAuth } from "../auth";
@@ -11,7 +11,7 @@ function Detail({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
   const alts = useApi<Exercise[]>(`/exercises/${ex.id}/alternatives`);
   return (
     <Modal title={ex.name} onClose={onClose}>
-      <div className="fig-hero"><ExerciseFigure slug={ex.slug} pattern={ex.movement_pattern} muscle={ex.primary_muscle} label={`Cómo se hace: ${ex.name}`} /></div>
+      <ExerciseIllustration ex={ex} name={ex.name} />
       <div className="row"><Badge tone="primary">{label(MUSCLE_LABEL, ex.primary_muscle)}</Badge><Badge tone="info">{ex.exercise_type === "compound" ? "Compuesto" : "Aislamiento"}</Badge><Badge>{DIFFICULTY[ex.difficulty]}</Badge></div>
       {ex.description && <p>{ex.description}</p>}
       <div className="grid two" style={{ gap: "var(--space-3)" }}>
@@ -21,7 +21,9 @@ function Detail({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
         <div><span className="muted">RIR recomendado</span><p className="num">{ex.rir_recommended}</p></div>
       </div>
       <p className="muted">Material: {ex.equipment.map((e) => label(EQUIPMENT, e)).join(", ")}{ex.secondary_muscles.length > 0 && ` · Secundarios: ${ex.secondary_muscles.map((m) => label(MUSCLE_LABEL, m)).join(", ")}`}</p>
-      {ex.technique && <div><h3>Técnica</h3><p>{ex.technique}</p></div>}
+      {ex.instructions && ex.instructions.length > 0 && <div><h3>Cómo se hace</h3><ol>{ex.instructions.map((t, i) => <li key={i}>{t}</li>)}</ol></div>}
+      {ex.tips && ex.tips.length > 0 && <div><h3>Consejos de ejecución</h3><ul>{ex.tips.map((t, i) => <li key={i}>{t}</li>)}</ul></div>}
+      {ex.technique && !(ex.instructions && ex.instructions.length > 0) && <div><h3>Técnica</h3><p>{ex.technique}</p></div>}
       {ex.common_mistakes.length > 0 && <div><h3>Errores frecuentes</h3><ul>{ex.common_mistakes.map((m) => <li key={m}>{m}</li>)}</ul></div>}
       {ex.joint_stress.length > 0 && <Alert tone="warning">Carga especialmente: {ex.joint_stress.map((j) => label(JOINTS, j)).join(", ")}. Evítalo si tienes molestias en esa zona.</Alert>}
       {alts.data && alts.data.length > 0 && <div><h3>Alternativas compatibles</h3><div className="row">{alts.data.slice(0, 5).map((a) => <Badge key={a.id}>{a.name}</Badge>)}</div></div>}
@@ -70,7 +72,7 @@ export function ExerciseCatalogView({ showHeader = false }: { showHeader?: boole
         </div>
         {error && <div style={{ padding: "0 var(--space-4) var(--space-3)" }}><Alert tone="danger">{error}</Alert></div>}
         <Table loading={loading && !data} skeletonRows={6} rows={data ?? []} rowKey={(e) => e.id} empty="Sin ejercicios con esos filtros" columns={[
-          { header: "", cell: (e) => <div className="fig-tile sm"><ExerciseFigure slug={e.slug} pattern={e.movement_pattern} muscle={e.primary_muscle} label="" /></div> },
+          { header: "", cell: (e) => <ExerciseTile ex={e} size="sm" /> },
           { header: "Ejercicio", cell: (e) => <button className="btn ghost sm" onClick={() => setOpen(e)}><strong>{e.name}</strong></button> },
           { header: "Músculo", cell: (e) => label(MUSCLE_LABEL, e.primary_muscle) },
           { header: "Material", cell: (e) => e.equipment.map((x) => label(EQUIPMENT, x)).join(" · ") },
@@ -102,7 +104,7 @@ export default function Exercises() {
         </div>
         {error && <div style={{ padding: "0 var(--space-4) var(--space-3)" }}><Alert tone="danger">{error}</Alert></div>}
         <Table loading={loading && !data} skeletonRows={6} rows={data ?? []} rowKey={(e) => e.id} empty="Sin ejercicios con esos filtros" columns={[
-          { header: "", cell: (e) => <div className="fig-tile sm"><ExerciseFigure slug={e.slug} pattern={e.movement_pattern} muscle={e.primary_muscle} label="" /></div> },
+          { header: "", cell: (e) => <ExerciseTile ex={e} size="sm" /> },
           { header: "Ejercicio", cell: (e) => <button className="btn ghost sm" onClick={() => setOpen(e)}><strong>{e.name}</strong></button> },
           { header: "Músculo", cell: (e) => label(MUSCLE_LABEL, e.primary_muscle) },
           { header: "Material", cell: (e) => e.equipment.map((x) => label(EQUIPMENT, x)).join(" · ") },

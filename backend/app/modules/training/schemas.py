@@ -100,6 +100,10 @@ class ExerciseOut(BaseModel):
     is_active: bool
     is_custom: bool = False
     review_status: str | None = None
+    repdb_id: str | None = None
+    image_poses: list[str] = []
+    instructions: list[str] = []
+    tips: list[str] = []
 
 
 class CustomExerciseIn(BaseModel):

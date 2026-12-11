@@ -34,7 +34,7 @@ export function LegalLayout({ title, children }: { title: string; children: Reac
         {children}
       </article>
       <footer className="legal-footer muted">
-        <Link to="/">Volver a TranIA</Link> · <Link to="/terminos">Términos</Link> · <Link to="/privacidad">Privacidad</Link> · <Link to="/seguridad-datos">Seguridad</Link>
+        <Link to="/">Volver a TranIA</Link> · <Link to="/terminos">Términos</Link> · <Link to="/privacidad">Privacidad</Link> · <Link to="/seguridad-datos">Seguridad</Link> · <Link to="/creditos">Créditos</Link>
       </footer>
     </main>
   );

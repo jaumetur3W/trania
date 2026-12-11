@@ -22,7 +22,7 @@ import { ProgressPanel } from "./Progress";
 import { WEEKDAYS, doneThisWeek, pickBadge, pickHomeSession, weekdayIndex } from "../schedule";
 import { EditSessionModal } from "./EditSession";
 import { ExerciseHelp } from "./ExerciseHelp";
-import { ExerciseThumb } from "../figures/ExerciseThumb";
+import { ExerciseThumb } from "../exercises/ExerciseThumb";
 import { CardioSection, WarmupSection } from "./SessionExtras";
 import { MemberClasses } from "./MemberViews";
 import { ExerciseCatalogView } from "./Exercises";

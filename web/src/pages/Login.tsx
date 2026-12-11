@@ -94,7 +94,7 @@ export default function Login({ onBack, allowRegister = true, audience = "app", 
           </>
         )}
         {onBack && !recovering && <Button type="button" variant="secondary" onClick={onBack}>Volver a la portada</Button>}
-        <p className="muted" style={{ fontSize: ".8rem", textAlign: "center", margin: 0 }}><Link to="/terminos">Términos</Link> · <Link to="/privacidad">Privacidad</Link> · <Link to="/seguridad-datos">Seguridad</Link></p>
+        <p className="muted" style={{ fontSize: ".8rem", textAlign: "center", margin: 0 }}><Link to="/terminos">Términos</Link> · <Link to="/privacidad">Privacidad</Link> · <Link to="/seguridad-datos">Seguridad</Link> · <Link to="/creditos">Créditos</Link></p>
       </form>
     </main>
   );

@@ -60,3 +60,6 @@ desktop/release/
 
 # Capturas y logs del navegador de pruebas (Playwright MCP)
 .playwright-mcp/
+
+# RepDB: ilustraciones y textos del dataset (licencia: no republicar). Se generan con backend/scripts/fetch_repdb.py
+backend/app/static/exercises/

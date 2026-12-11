@@ -138,6 +138,14 @@ npm start
 
 Propiedad de TranIA. Todos los derechos reservados.
 
+### Créditos
+
+Exercise data by [RepDB](https://repdb.co) (repdb.co): ilustraciones y textos en español de la biblioteca de ejercicios.
+
+Esos recursos **no van en git** (la licencia gratuita de RepDB no permite republicar el dataset). Se generan con
+`python backend/scripts/fetch_repdb.py` en `backend/app/static/exercises/` (CI y despliegue lo ejecutan solos); después
+`python -m app.cli seed-exercises` los enlaza al catálogo. Cuando el repo sea privado se podrán versionar. Mapa slug → RepDB: `engines/trania_engines/data/repdb_map.json`.
+
 ---
 
 ## 🖥️ Requisitos de servidor (producción)
