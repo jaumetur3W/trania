@@ -10,7 +10,7 @@ import { CardioSection, WarmupSection } from "./SessionExtras";
 import { RecommendationCard } from "./Progress";
 import { MUSCLE_LABEL, label } from "./labels";
 import { ExerciseHelp } from "./ExerciseHelp";
-import { ExerciseThumb } from "../figures/ExerciseThumb";
+import { ExerciseThumb } from "../exercises/ExerciseThumb";
 import { durationLabel, FEELING, summarize } from "../summary";
 
 function SubstituteModal({ el, logId, onDone, onClose }: { el: ExerciseLog; logId: string; onDone: () => void; onClose: () => void }) {

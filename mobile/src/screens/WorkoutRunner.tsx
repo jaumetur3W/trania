@@ -23,7 +23,7 @@ import { REST_PRESETS, restSecondsFor, useRestPrefs, useRestTimer, type RestPref
 import { AddExerciseModal } from "./AddExerciseModal";
 import { PlateCalculatorModal } from "./PlateCalculatorModal";
 import { ExerciseHelp } from "./ExerciseHelp";
-import { ExerciseThumb } from "../figures/ExerciseThumb";
+import { ExerciseThumb } from "../exercises/ExerciseThumb";
 import { SmartSwapModal } from "./SmartSwapModal";
 import { CardioSection, WarmupSection } from "./SessionExtras";
 import { WorkoutSummaryView } from "./WorkoutSummary";

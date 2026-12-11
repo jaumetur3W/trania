@@ -6,7 +6,7 @@ import { Alert, Badge, Button, Card, Muted, ProgressBar } from "../ui";
 import { useBrand } from "../brand";
 import { shareMessage, workoutStats } from "../lib/liveWorkout";
 import { durationLabel, FEELING, summarize } from "../lib/summary";
-import { ExerciseThumb } from "../figures/ExerciseThumb";
+import { ExerciseThumb } from "../exercises/ExerciseThumb";
 import { MUSCLE_LABEL, label } from "../lib/labels";
 import { color, space } from "../theme/tokens";
 import { fontFamily } from "../theme/typography";

@@ -26,7 +26,7 @@ import UserOnboardingWizard from "./pages/UserOnboardingWizard";
 import ActivateAccount from "./pages/ActivateAccount";
 import ResetPassword from "./pages/ResetPassword";
 import ProgressPage from "./pages/Progress";
-import { LEGAL_ROUTES } from "./pages/legal";
+import { PUBLIC_ROUTES } from "./pages/legal";
 import Login from "./pages/Login";
 import { StaffProfile, WrongSurface } from "./pages/StaffViews";
 import { currentSurface, surfaceForRole } from "./surface";
@@ -96,7 +96,7 @@ export default function App() {
   };
 
   // Los documentos legales son públicos: se leen sin cuenta (y desde el registro, antes de aceptarlos)
-  const LegalPage = LEGAL_ROUTES[pathname.replace(/\/+$/, "")];
+  const LegalPage = PUBLIC_ROUTES[pathname.replace(/\/+$/, "")];
   if (LegalPage) return <LegalPage />;
   if (pathname.startsWith("/activate")) return <ActivateAccount />;
   if (pathname.startsWith("/reset-password")) return <ResetPassword />;

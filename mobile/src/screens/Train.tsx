@@ -34,8 +34,8 @@ import { WorkoutRunner } from "./WorkoutRunner";
 import { ClassesView } from "./Classes";
 import { SessionEditorModal } from "./SessionEditor";
 import { ExerciseHelp } from "./ExerciseHelp";
-import { ExerciseThumb } from "../figures/ExerciseThumb";
-import { ExerciseFigure } from "../figures/ExerciseFigure";
+import { ExerciseThumb } from "../exercises/ExerciseThumb";
+import { ExerciseSteps, ExerciseTile } from "../exercises/ExerciseImage";
 import { CardioSection, WarmupSection } from "./SessionExtras";
 
 export const MEDICAL_NOTICE = "Las rutinas son orientativas y no sustituyen a un profesional sanitario. TranIA no realiza diagnósticos.";
@@ -392,7 +392,7 @@ function ExerciseCatalogView() {
         catalog.data.map((ex) => (
           <Card key={ex.id}>
             <View style={{ flexDirection: "row", gap: space[3], alignItems: "flex-start" }}>
-            <ExerciseFigure slug={ex.slug} pattern={ex.movement_pattern} muscle={ex.primary_muscle} width={84} />
+            <ExerciseTile ex={ex} width={84} />
             <View style={{ flex: 1, minWidth: 0 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: space[2] }}>
               <Heading level={3} style={{ flex: 1 }}>{ex.name}</Heading>
@@ -406,6 +406,7 @@ function ExerciseCatalogView() {
                 Músculos secundarios: {ex.secondary_muscles.map((sm) => label(MUSCLE_LABEL, sm)).join(", ")}
               </Muted>
             )}
+            <ExerciseSteps instructions={ex.instructions} tips={ex.tips} />
             </View>
             </View>
           </Card>

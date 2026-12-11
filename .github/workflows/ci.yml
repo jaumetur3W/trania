@@ -28,6 +28,11 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -e engines -e "backend[dev]"
+      - name: Ilustraciones de ejercicios (RepDB, no van en git por su licencia)
+        run: |
+          pip install -q pillow
+          for i in 1 2 3; do python backend/scripts/fetch_repdb.py && break || { echo "reintento $i"; sleep 10; }; done
+          test -f backend/app/static/exercises/repdb_es.json
       - name: Motores (puros, sin BD)
         run: python -m pytest engines -q
       - name: Backend
@@ -102,6 +107,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: pip install -e engines -e "backend[dev]"
+      - name: Ilustraciones de ejercicios (RepDB, no van en git por su licencia)
+        run: |
+          pip install -q pillow
+          for i in 1 2 3; do python backend/scripts/fetch_repdb.py && break || { echo "reintento $i"; sleep 10; }; done
+          test -f backend/app/static/exercises/repdb_es.json
       - run: npm ci
         working-directory: web
       - run: node node_modules/@playwright/test/cli.js install --with-deps chromium

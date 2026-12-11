@@ -69,6 +69,15 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H ${{ secrets.VM_HOST }} >> ~/.ssh/known_hosts
 
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+
+      - name: Ilustraciones de ejercicios (RepDB, no van en git por su licencia)
+        run: |
+          pip install -q pillow
+          for i in 1 2 3; do python backend/scripts/fetch_repdb.py && break || { echo "reintento $i"; sleep 10; }; done
+          test -f backend/app/static/exercises/repdb_es.json
+
       - name: Subir código a la VM
         run: |
           rsync -az --delete \

@@ -10,6 +10,10 @@ export const LEGAL_LINKS = [
   { key: "security", label: "Seguridad y tratamiento de datos", path: "/seguridad-datos" },
 ] as const;
 
+/** Atribución exigida por la licencia gratuita de RepDB (ilustraciones y textos de los ejercicios). */
+export const CREDITS_LINK = { key: "credits", label: "Créditos", path: "/creditos" } as const;
+export const REPDB_ATTRIBUTION = "Exercise data by RepDB (repdb.co)";
+
 export const legalUrl = (path: string) => `${WEB_URL}${path}`;
 
 /** Palabra que hay que escribir para confirmar la eliminación de la cuenta (igual que en la web). */

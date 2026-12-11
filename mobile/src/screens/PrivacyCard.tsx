@@ -3,7 +3,7 @@ import { Share, View } from "react-native";
 import { Alert, Button, Card, Input, Muted } from "../ui";
 import { useSession } from "../session";
 import { useAction } from "../lib/useLoad";
-import { DELETE_WORD, LEGAL_LINKS } from "../lib/legal";
+import { CREDITS_LINK, DELETE_WORD, LEGAL_LINKS, REPDB_ATTRIBUTION } from "../lib/legal";
 import { openLegal } from "../lib/openLegal";
 import { space } from "../theme/tokens";
 
@@ -33,6 +33,9 @@ export function PrivacyCard() {
           {l.label}
         </Button>
       ))}
+      <Button variant="ghost" size="md" icon="external-link" onPress={() => void openLegal(CREDITS_LINK.path)}>
+        {CREDITS_LINK.label}: {REPDB_ATTRIBUTION}
+      </Button>
 
       <Button variant="secondary" size="md" icon="download" busy={exportAct.busy} onPress={download}>
         Descargar mis datos

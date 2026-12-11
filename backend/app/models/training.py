@@ -68,6 +68,11 @@ class Exercise(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     rest_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
     rir_recommended: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    # Ilustración e instrucciones en español (RepDB): se rellenan al sembrar el catálogo; los ejercicios propios no las tienen
+    repdb_id: Mapped[str | None] = mapped_column(String(80))
+    image_poses: Mapped[list[str]] = mapped_column(ARRAY(String(10)), nullable=False, server_default=text("'{}'"))
+    instructions: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default=text("'{}'"))
+    tips: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default=text("'{}'"))
 
     @property
     def is_custom(self) -> bool:

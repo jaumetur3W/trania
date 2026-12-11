@@ -3,6 +3,7 @@ import unicodedata
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import FileResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from trania_engines.catalog import EQUIPMENT
@@ -14,6 +15,7 @@ from app.core.tenancy import member_of
 from app.models import Exercise, MuscleGroup, User
 from app.modules.training.schemas import ExerciseIn, ExerciseOut, ExerciseUpdate, MuscleOut
 from app.modules.training.service import visible_exercises
+from app.seed import MEDIA_DIR
 
 router = APIRouter(tags=["exercises"])
 
@@ -41,6 +43,19 @@ def _visible_or_404(db, actor: User, ex_id: uuid.UUID) -> Exercise:
     ):
         raise HTTPException(404, "Ejercicio no encontrado")
     return ex
+
+
+_MEDIA_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*\.webp$")
+
+
+@router.get("/exercise-media/{filename}", include_in_schema=False)
+def exercise_media(filename: str) -> FileResponse:
+    """Ilustración de un ejercicio (RepDB), servida desde disco: sin servicios externos. Pública, como un recurso estático:
+    el nombre solo puede ser `<id>-<pose>[-t].webp`, así que no hay forma de salirse de la carpeta."""
+    path = MEDIA_DIR / filename
+    if not _MEDIA_NAME.match(filename) or not path.is_file():
+        raise HTTPException(404, "Imagen no encontrada")
+    return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "public, max-age=2592000, immutable"})
 
 
 @router.get("/muscle-groups", response_model=list[MuscleOut])

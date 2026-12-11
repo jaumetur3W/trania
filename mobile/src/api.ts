@@ -270,6 +270,11 @@ export interface ExerciseCatalogItem {
   reps_max?: number;
   /** Creado por ti y todavía privado. */
   is_custom?: boolean;
+  /** Ilustración (RepDB): id y poses disponibles; `instructions` y `tips` en español. */
+  repdb_id?: string | null;
+  image_poses?: string[];
+  instructions?: string[];
+  tips?: string[];
 }
 
 export interface CustomExerciseInput {
